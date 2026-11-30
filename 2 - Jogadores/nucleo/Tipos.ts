@@ -1,0 +1,238 @@
+/**
+ * Tipos compartilhados do sistema de personagens.
+ *
+ * Este arquivo concentra enums e interfaces que atravessam várias camadas do
+ * projeto. Ele não deve conhecer regras de negócio: apenas contratos.
+ */
+
+import type { ContextoDeCombate } from './ContextoDeCombate';
+import type { EfeitoDeStatus } from './EfeitoDeStatus';
+
+// ---------------------------------------------------------------------------
+// Atributos e classes
+// ---------------------------------------------------------------------------
+
+/** Atributos gerais de um personagem. FE é exclusivo do Clérigo. */
+export enum Atributo {
+  FORCA = 'FORCA',
+  AGILIDADE = 'AGILIDADE',
+  RESISTENCIA = 'RESISTENCIA',
+  VITALIDADE = 'VITALIDADE',
+  INTELIGENCIA = 'INTELIGENCIA',
+  CARISMA = 'CARISMA',
+  FE = 'FE',
+}
+
+/** Classes jogáveis do RPG. */
+export enum ClasseDePersonagem {
+  GUERREIRO = 'GUERREIRO',
+  MAGO = 'MAGO',
+  ARQUEIRO = 'ARQUEIRO',
+  CURANDEIRO = 'CURANDEIRO',
+  CLERIGO = 'CLERIGO',
+  BARBARO = 'BARBARO',
+  PALADINO = 'PALADINO',
+}
+
+/** Lista ordenada de todas as classes jogáveis. */
+export const TODAS_AS_CLASSES: readonly ClasseDePersonagem[] = Object.freeze([
+  ClasseDePersonagem.GUERREIRO,
+  ClasseDePersonagem.MAGO,
+  ClasseDePersonagem.ARQUEIRO,
+  ClasseDePersonagem.CURANDEIRO,
+  ClasseDePersonagem.CLERIGO,
+  ClasseDePersonagem.BARBARO,
+  ClasseDePersonagem.PALADINO,
+]);
+
+/** Modo de jogo. Em SOLO, o próprio personagem ocupa o papel de aliado. */
+export enum ModoDeJogo {
+  SOLO = 'SOLO',
+  PARTY = 'PARTY',
+}
+
+/** Elementos usados pelas magias do Mago. */
+export enum Elemento {
+  FOGO = 'FOGO',
+  GELO = 'GELO',
+  RAIO = 'RAIO',
+}
+
+// ---------------------------------------------------------------------------
+// Combate
+// ---------------------------------------------------------------------------
+
+/** Tipos de dano aceitos pelas habilidades e ataques. */
+export enum TipoDeDano {
+  FISICO = 'FISICO',
+  MAGICO = 'MAGICO',
+  SAGRADO = 'SAGRADO',
+  FOGO = 'FOGO',
+  GELO = 'GELO',
+  RAIO = 'RAIO',
+  VENENO = 'VENENO',
+  SANGRAMENTO = 'SANGRAMENTO',
+}
+
+/** Distância do ataque, usada por Postura Defensiva, Arqueiro e Mão de Deus. */
+export enum Distancia {
+  CORPO_A_CORPO = 'CORPO_A_CORPO',
+  DISTANCIA = 'DISTANCIA',
+}
+
+/** Tags de combate consultadas por habilidades sagradas e por efeitos. */
+export enum TagDeCombate {
+  MORTO_VIVO = 'MORTO_VIVO',
+  DEMONIO = 'DEMONIO',
+  FRACO = 'FRACO',
+  FRACO_A_SAGRADO = 'FRACO_A_SAGRADO',
+  CHEFE = 'CHEFE',
+  MOLHADO = 'MOLHADO',
+  ATORDOADO = 'ATORDOADO',
+}
+
+/** Tipos de alvo que uma habilidade pode declarar. */
+export enum TipoDeAlvo {
+  SI_MESMO = 'SI_MESMO',
+  ALIADO = 'ALIADO',
+  ALIADOS_EM_GRUPO = 'ALIADOS_EM_GRUPO',
+  INIMIGO = 'INIMIGO',
+  INIMIGOS_EM_AREA = 'INIMIGOS_EM_AREA',
+}
+
+/** Flags opcionais que alteram a resolução de um ataque. */
+export interface FlagsDeAtaque {
+  /** Ignora completamente a defesa do alvo. */
+  readonly ignorarDefesa?: boolean;
+  /** Marca um dano que já foi redirecionado pelo Paladino (evita recursão). */
+  readonly danoRedirecionado?: boolean;
+  /** Impede que o ataque dispare outro contra-ataque. */
+  readonly contraAtaque?: boolean;
+  /** Ignora a rolagem de acerto (usado por efeitos internos). */
+  readonly ignorarAcerto?: boolean;
+  /** Impede a rolagem de crítico. */
+  readonly semCritico?: boolean;
+}
+
+/** Estrutura de um ataque, produzida por ataques básicos ou habilidades. */
+export interface Ataque {
+  readonly origem: Combatente;
+  readonly danoBruto: number;
+  readonly tipo: TipoDeDano;
+  readonly distancia: Distancia;
+  /** Chance de acerto já calculada pelo atacante (0 a 1). */
+  readonly chanceDeAcerto: number;
+  /** Chance de crítico já calculada pelo atacante (0 a 1). */
+  readonly chanceDeCritico: number;
+  /** Multiplicador aplicado quando o ataque é crítico. */
+  readonly multiplicadorCritico: number;
+  readonly flags?: FlagsDeAtaque;
+}
+
+/** Opções para o Personagem montar um Ataque com os modificadores corretos. */
+export interface OpcoesDeAtaque {
+  readonly alvo: Combatente;
+  readonly danoBruto: number;
+  readonly tipo: TipoDeDano;
+  readonly distancia?: Distancia;
+  readonly chanceDeCritico?: number;
+  readonly multiplicadorCritico?: number;
+  readonly flags?: FlagsDeAtaque;
+}
+
+/** Resultado detalhado de um ataque recebido. */
+export interface ResultadoDeDano {
+  readonly danoBruto: number;
+  readonly danoMitigado: number;
+  readonly danoInterceptado: number;
+  readonly danoFinal: number;
+  readonly esquivou: boolean;
+  readonly critico: boolean;
+  readonly morreu: boolean;
+}
+
+/** Resultado de uma tentativa de usar habilidade. */
+export interface ResultadoDeHabilidade {
+  readonly sucesso: boolean;
+  readonly mensagem: string;
+  readonly efeitos: readonly EfeitoDeStatus[];
+  readonly danoCausado: number;
+  readonly curaRealizada: number;
+  readonly alvosAfetados: readonly string[];
+}
+
+/**
+ * Contrato mínimo de qualquer ser que participa do combate.
+ * Personagem e Inimigo implementam esta interface.
+ */
+export interface Combatente {
+  readonly nome: string;
+  readonly tags: ReadonlySet<TagDeCombate>;
+  readonly pontosDeVida: number;
+  readonly pontosDeVidaMaximos: number;
+  readonly defesaFisica: number;
+  readonly defesaMagica: number;
+  readonly esquiva: number;
+
+  estaVivo(): boolean;
+  temTag(tag: TagDeCombate): boolean;
+  receberDano(ataque: Ataque, contexto?: ContextoDeCombate): ResultadoDeDano;
+  sofrerDanoDireto(quantidade: number, tipo?: TipoDeDano, origem?: Combatente): number;
+  aplicarEfeito(efeito: EfeitoDeStatus): boolean;
+  removerEfeito(tipo: TipoDeEfeito): boolean;
+
+  /** Cura opcional: inimigos simples não precisam implementar. */
+  curar?(quantidade: number, origem?: Combatente): number;
+
+  /** Consulta opcional de efeito ativo. */
+  temEfeito?(tipo: TipoDeEfeito): boolean;
+
+  /**
+   * Registro opcional de dano causado. Usado por efeitos como Berserk, mas
+   * não é obrigatório para inimigos simples.
+   */
+  registrarDanoCausado?(quantidade: number): void;
+
+  /** Empurra o combatente (Mão de Deus). Inimigos simples implementam. */
+  empurrar?(): void;
+}
+
+// ---------------------------------------------------------------------------
+// Efeitos de status
+// ---------------------------------------------------------------------------
+
+/** Identificador estável de cada efeito. Usado por removerEfeito(). */
+export enum TipoDeEfeito {
+  QUEIMADURA = 'QUEIMADURA',
+  SANGRAMENTO = 'SANGRAMENTO',
+  VENENO = 'VENENO',
+  LENTIDAO = 'LENTIDAO',
+  ATORDOADO = 'ATORDOADO',
+  MOLHADO = 'MOLHADO',
+  REGENERACAO = 'REGENERACAO',
+  BENCAO = 'BENCAO',
+  POSTURA_DEFENSIVA = 'POSTURA_DEFENSIVA',
+  GOLPE_PRECISO = 'GOLPE_PRECISO',
+  BERSERK = 'BERSERK',
+  PROTECAO_DIVINA = 'PROTECAO_DIVINA',
+}
+
+/** Política de empilhamento quando o mesmo efeito é aplicado novamente. */
+export enum Empilhamento {
+  /** Mantém a maior duração existente. */
+  NENHUM = 'NENHUM',
+  /** Soma a nova duração à duração restante. */
+  RENOVAR_DURACAO = 'RENOVAR_DURACAO',
+  /** Acumula potência e soma a duração. */
+  ACUMULAR = 'ACUMULAR',
+}
+
+// ---------------------------------------------------------------------------
+// Progressão
+// ---------------------------------------------------------------------------
+
+/** Requisito para desbloquear uma classe. */
+export interface RequisitoDeDesbloqueio {
+  readonly classe: ClasseDePersonagem;
+  readonly runs: number;
+}
