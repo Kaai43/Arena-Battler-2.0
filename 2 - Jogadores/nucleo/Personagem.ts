@@ -6,8 +6,8 @@
  * concretas apenas definem status, habilidades e pequenos ganchos.
  */
 
-import type { ContextoDeCombate } from './ContextoDeCombate';
-import type { Equipe } from './ContextoDeCombate';
+import type { ContextoDeHabilidade } from './Tipos';
+import type { Equipe } from './Equipe';
 import type { EfeitoDeStatus } from './EfeitoDeStatus';
 import type { Habilidade } from './Habilidade';
 import type {
@@ -42,11 +42,6 @@ import {
   limitar,
   xpNecessarioParaProximoNivel,
 } from './Config';
-import { GeradorAleatorioPadrao } from './GeradorAleatorio';
-
-/** Gerador usado apenas quando receberDano é chamado sem contexto. */
-const GERADOR_PADRAO = new GeradorAleatorioPadrao();
-
 export abstract class Personagem implements Combatente {
   private readonly nomeInterno: string;
   private nivelAtual: number;
@@ -253,18 +248,18 @@ export abstract class Personagem implements Combatente {
 
   public receberDano(
     ataque: Ataque,
-    contexto?: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
   ): ResultadoDeDano {
     if (!this.estaVivo()) {
       return this.resultadoVazio();
     }
 
-    const rng = contexto?.rng ?? GERADOR_PADRAO;
+    // A fonte de aleatoriedade é sempre fornecida pelo módulo de combate.
     const flags = ataque.flags ?? {};
 
     if (!flags.ignorarAcerto) {
       const chance = limitar(ataque.chanceDeAcerto, 0, 1);
-      if (rng.proximo() > chance) {
+      if (contexto.proximoAleatorio() > chance) {
         return {
           danoBruto: ataque.danoBruto,
           danoMitigado: ataque.danoBruto,
@@ -278,7 +273,9 @@ export abstract class Personagem implements Combatente {
     }
 
     let danoBruto = Math.max(0, ataque.danoBruto);
-    const critico = !flags.semCritico && rng.proximo() < ataque.chanceDeCritico;
+    const critico =
+      !flags.semCritico &&
+      contexto.proximoAleatorio() < ataque.chanceDeCritico;
     if (critico) {
       danoBruto *= ataque.multiplicadorCritico;
     }
@@ -555,7 +552,7 @@ export abstract class Personagem implements Combatente {
   // Turnos
   // -----------------------------------------------------------------------
 
-  public iniciarTurno(contexto: ContextoDeCombate): void {
+  public iniciarTurno(contexto: ContextoDeHabilidade): void {
     if (!this.estaVivo()) return;
 
     const regeneracao = this.recuperacaoDeManaPorTurno();
@@ -565,7 +562,7 @@ export abstract class Personagem implements Combatente {
     this.aoIniciarTurno(contexto);
   }
 
-  public finalizarTurno(contexto: ContextoDeCombate): void {
+  public finalizarTurno(contexto: ContextoDeHabilidade): void {
     if (!this.estaVivo()) return;
 
     // 1) Efeitos de dano/cura por turno, ainda com a duração atual.
@@ -600,7 +597,7 @@ export abstract class Personagem implements Combatente {
 
   public usarHabilidade(
     nome: string,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos?: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const habilidade = this.obterHabilidade(nome);
@@ -619,7 +616,7 @@ export abstract class Personagem implements Combatente {
 
   public atacarBasico(
     alvo: Combatente,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
   ): ResultadoDeDano {
     if (!this.estaVivo() || !this.podeAgir || !alvo.estaVivo()) {
       return this.resultadoVazio();
@@ -645,7 +642,7 @@ export abstract class Personagem implements Combatente {
    * efeitos ativos. É a única porta de entrada para ataques de habilidades.
    */
   public montarAtaque(
-    contexto: ContextoDeCombate | undefined,
+    contexto: ContextoDeHabilidade | undefined,
     opcoes: OpcoesDeAtaque,
   ): Ataque {
     let chanceDeAcerto = calcularChanceDeAcerto(
@@ -719,7 +716,7 @@ export abstract class Personagem implements Combatente {
   public interceptarDanoDeAliado(
     _alvo: Personagem,
     ataque: Ataque,
-    _contexto?: ContextoDeCombate,
+    _contexto?: ContextoDeHabilidade,
   ): number {
     return ataque.danoBruto;
   }
@@ -752,16 +749,16 @@ export abstract class Personagem implements Combatente {
   protected aoReceberAtaque(
     _ataque: Ataque,
     _resultado: ResultadoDeDano,
-    _contexto?: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
   ): void {
     // Gancho opcional.
   }
 
-  protected aoIniciarTurno(_contexto: ContextoDeCombate): void {
+  protected aoIniciarTurno(_contexto: ContextoDeHabilidade): void {
     // Gancho opcional.
   }
 
-  protected aoFinalizarTurno(_contexto: ContextoDeCombate): void {
+  protected aoFinalizarTurno(_contexto: ContextoDeHabilidade): void {
     // Gancho opcional.
   }
 
@@ -774,7 +771,7 @@ export abstract class Personagem implements Combatente {
   }
 
   /** Multiplicador global de dano (Berserk pode usar). */
-  protected modificadoresDeDano(_contexto?: ContextoDeCombate): number {
+  protected modificadoresDeDano(_contexto?: ContextoDeHabilidade): number {
     return 1;
   }
 

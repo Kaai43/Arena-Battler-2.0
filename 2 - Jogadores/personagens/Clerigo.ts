@@ -3,10 +3,11 @@
  *
  * Fé (FE) substitui Inteligência e cresce automaticamente a cada nível, além
  * dos pontos distribuíveis. Benção Divina tem comportamento SOLO/PARTY e Mão
- * de Deus causa dano extra contra mortos-vivos e demônios.
+ * de Deus causa dano extra contra mortos-vivos e demônios; contra alvos sem
+ * essa vulnerabilidade, o dano é físico e depende apenas da FORÇA.
  */
 
-import type { ContextoDeCombate } from '../nucleo/ContextoDeCombate';
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type { EfeitoDeStatus } from '../nucleo/EfeitoDeStatus';
 import type {
   Combatente,
@@ -45,7 +46,7 @@ class BencaoDivina extends HabilidadeComAliados {
 
   protected executarEmSolo(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     return this.aplicar(
@@ -58,7 +59,7 @@ class BencaoDivina extends HabilidadeComAliados {
 
   protected executarEmParty(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const aliados = alvos.filter(
@@ -74,7 +75,7 @@ class BencaoDivina extends HabilidadeComAliados {
   private aplicar(
     usuario: Personagem,
     alvos: readonly Personagem[],
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     multiplicadorDeDuracao: number,
   ): ResultadoDeHabilidade {
     const config = CONFIG.clerigo.bencaoDivina;
@@ -139,18 +140,27 @@ class MaoDeDeus extends Habilidade {
 
   protected executar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const config = CONFIG.clerigo.maoDeDeus;
     const eficiencia = this.eficiencia(usuario.nivel);
-    const danoBase =
+
+    // Contra alvos vulneráveis ao sagrado, mantém-se o dano elevado (Fé +
+    // eficiência + bônus). Contra os demais, o dano é puramente físico e
+    // calculado a partir da FORÇA do Clérigo, sem escala mágica.
+    const danoVulneravel =
       (usuario.ataqueMagico * config.multiplicadorDeAtaque + config.danoBase) *
-      eficiencia;
+      eficiencia *
+      (1 + config.bonusContraTagsSagradas * eficiencia);
+    const danoResistente =
+      usuario.atributo(Atributo.FORCA) *
+      config.multiplicadorDeForcaContraResistente;
 
     let danoTotal = 0;
     const afetados: string[] = [];
     const empurrados: string[] = [];
+    let resistentes = 0;
 
     for (const alvo of alvos) {
       if (!alvo.estaVivo()) continue;
@@ -159,17 +169,19 @@ class MaoDeDeus extends Habilidade {
         alvo.temTag(TagDeCombate.MORTO_VIVO) ||
         alvo.temTag(TagDeCombate.DEMONIO) ||
         alvo.temTag(TagDeCombate.FRACO_A_SAGRADO);
+      if (!vulneravel) resistentes += 1;
 
-      const dano = vulneravel
-        ? danoBase * (1 + config.bonusContraTagsSagradas * eficiencia)
-        : danoBase;
+      const dano = vulneravel ? danoVulneravel : danoResistente;
+      // Vulneráveis recebem dano sagrado; resistentes recebem dano físico
+      // proporcional à FORÇA, sem escala mágica.
+      const tipo = vulneravel ? TipoDeDano.SAGRADO : TipoDeDano.FISICO;
 
       const resultado = this.causarDano(
         usuario,
         alvo,
         contexto,
         dano,
-        TipoDeDano.SAGRADO,
+        tipo,
         { chanceDeCritico: usuario.chanceDeCriticoBase },
       );
       danoTotal += resultado.danoFinal;
@@ -185,11 +197,15 @@ class MaoDeDeus extends Habilidade {
       empurrados.length > 0
         ? ` Empurrados: ${empurrados.join(', ')}.`
         : '';
+    const textoResistencia =
+      resistentes > 0
+        ? ` ${resistentes} alvo(s) sem vulnerabilidade sagrada receberam dano baseado em FORÇA.`
+        : '';
 
     return this.sucesso(
       `${usuario.nome} invoca Mão de Deus: ${Math.round(
         danoTotal,
-      )} de dano sagrado em ${afetados.join(', ')}.${textoEmpurrao}`,
+      )} de dano em ${afetados.join(', ')}.${textoEmpurrao}${textoResistencia}`,
       { danoCausado: danoTotal, alvosAfetados: afetados },
     );
   }

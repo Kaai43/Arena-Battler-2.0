@@ -1,81 +1,17 @@
 /**
- * Contexto de combate e equipe.
+ * Grupo de personagens.
  *
- * O contexto é passado explicitamente para habilidades e efeitos, mantendo o
- * núcleo desacoplado de um motor de batalha completo. A Equipe implementa a
- * interceptação de dano consultando os ganchos dos próprios personagens.
+ * A equipe é uma estrutura de gerenciamento dos personagens (não um motor de
+ * combate): ela mantém até quatro membros e delega a interceptação de dano aos
+ * ganchos dos próprios personagens. O Paladino é quem implementa a resposta.
  */
 
-import type { Ataque, Combatente } from './Tipos';
-import { ModoDeJogo } from './Tipos';
+import type { Ataque, ContextoDeHabilidade } from './Tipos';
 import type { Personagem } from './Personagem';
-import type { GeradorAleatorio } from './GeradorAleatorio';
-import { GeradorAleatorioPadrao } from './GeradorAleatorio';
-
-export class ContextoDeCombate {
-  public turnoAtual: number;
-
-  public constructor(
-    public readonly modo: ModoDeJogo,
-    public readonly aliados: readonly Personagem[],
-    public readonly inimigos: readonly Combatente[],
-    public readonly rng: GeradorAleatorio = new GeradorAleatorioPadrao(),
-    turnoAtual = 1,
-  ) {
-    this.turnoAtual = Math.max(1, Math.floor(turnoAtual));
-  }
-
-  public get aliadosVivos(): readonly Personagem[] {
-    return this.aliados.filter((aliado) => aliado.estaVivo());
-  }
-
-  public get inimigosVivos(): readonly Combatente[] {
-    return this.inimigos.filter((inimigo) => inimigo.estaVivo());
-  }
-
-  public avancarTurno(): number {
-    this.turnoAtual += 1;
-    return this.turnoAtual;
-  }
-
-  /** Cria um contexto SOLO com o próprio personagem como único aliado. */
-  public static criarSolo(
-    usuario: Personagem,
-    inimigos: readonly Combatente[],
-    rng?: GeradorAleatorio,
-  ): ContextoDeCombate {
-    return new ContextoDeCombate(
-      ModoDeJogo.SOLO,
-      [usuario],
-      inimigos,
-      rng ?? new GeradorAleatorioPadrao(),
-    );
-  }
-
-  /** Cria um contexto PARTY a partir dos membros vivos da equipe. */
-  public static criarParty(
-    equipe: Equipe,
-    inimigos: readonly Combatente[],
-    rng?: GeradorAleatorio,
-  ): ContextoDeCombate {
-    return new ContextoDeCombate(
-      ModoDeJogo.PARTY,
-      equipe.membros,
-      inimigos,
-      rng ?? new GeradorAleatorioPadrao(),
-    );
-  }
-}
 
 /** Capacidade máxima de uma equipe, conforme a especificação. */
 export const LIMITE_DE_MEMBROS_POR_EQUIPE = 4;
 
-/**
- * Grupo de até 4 personagens.
- *
- * A equipe não conhece regras específicas de classe: apenas pergunta a cada
- * membro se ele intercepta o dano. O Paladino é quem implementa a resposta.
- */
 export class Equipe {
   private readonly membrosInternos: Personagem[] = [];
 
@@ -139,7 +75,7 @@ export class Equipe {
   public interceptarDano(
     alvo: Personagem,
     ataque: Ataque,
-    contexto?: ContextoDeCombate,
+    contexto?: ContextoDeHabilidade,
   ): number {
     let restante = Math.max(0, ataque.danoBruto);
 

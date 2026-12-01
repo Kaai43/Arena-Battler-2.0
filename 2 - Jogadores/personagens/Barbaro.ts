@@ -5,7 +5,7 @@
  * ao dano causado no turno. O custo nunca mata o Bárbaro.
  */
 
-import type { ContextoDeCombate } from '../nucleo/ContextoDeCombate';
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type { ResultadoDeHabilidade } from '../nucleo/Tipos';
 import { Habilidade } from '../nucleo/Habilidade';
 import { Personagem } from '../nucleo/Personagem';
@@ -37,7 +37,7 @@ class BerserkHabilidade extends Habilidade {
 
   protected executar(
     usuario: Personagem,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const config = CONFIG.barbaro.berserk;
@@ -91,11 +91,11 @@ export class Barbaro extends Personagem {
     this.danoCausadoNoTurno += quantidade;
   }
 
-  protected override aoIniciarTurno(_contexto: ContextoDeCombate): void {
+  protected override aoIniciarTurno(_contexto: ContextoDeHabilidade): void {
     this.danoCausadoNoTurno = 0;
   }
 
-  protected override aoFinalizarTurno(_contexto: ContextoDeCombate): void {
+  protected override aoFinalizarTurno(_contexto: ContextoDeHabilidade): void {
     if (
       this.temEfeito(TipoDeEfeito.BERSERK) &&
       this.danoCausadoNoTurno > 0 &&

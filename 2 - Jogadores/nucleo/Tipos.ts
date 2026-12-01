@@ -5,8 +5,8 @@
  * projeto. Ele não deve conhecer regras de negócio: apenas contratos.
  */
 
-import type { ContextoDeCombate } from './ContextoDeCombate';
 import type { EfeitoDeStatus } from './EfeitoDeStatus';
+import type { Personagem } from './Personagem';
 
 // ---------------------------------------------------------------------------
 // Atributos e classes
@@ -163,7 +163,10 @@ export interface ResultadoDeHabilidade {
 
 /**
  * Contrato mínimo de qualquer ser que participa do combate.
- * Personagem e Inimigo implementam esta interface.
+ *
+ * O módulo de personagens fornece a implementação `Personagem`; os demais
+ * combatentes (inimigos, invocações, etc.) são implementados pelo módulo de
+ * combate do jogo e apenas precisam respeitar este contrato.
  */
 export interface Combatente {
   readonly nome: string;
@@ -176,12 +179,12 @@ export interface Combatente {
 
   estaVivo(): boolean;
   temTag(tag: TagDeCombate): boolean;
-  receberDano(ataque: Ataque, contexto?: ContextoDeCombate): ResultadoDeDano;
+  receberDano(ataque: Ataque, contexto: ContextoDeHabilidade): ResultadoDeDano;
   sofrerDanoDireto(quantidade: number, tipo?: TipoDeDano, origem?: Combatente): number;
   aplicarEfeito(efeito: EfeitoDeStatus): boolean;
   removerEfeito(tipo: TipoDeEfeito): boolean;
 
-  /** Cura opcional: inimigos simples não precisam implementar. */
+  /** Cura opcional: combatentes que não possuem vida curável podem omitir. */
   curar?(quantidade: number, origem?: Combatente): number;
 
   /** Consulta opcional de efeito ativo. */
@@ -189,12 +192,29 @@ export interface Combatente {
 
   /**
    * Registro opcional de dano causado. Usado por efeitos como Berserk, mas
-   * não é obrigatório para inimigos simples.
+   * não é obrigatório para todo combatente.
    */
   registrarDanoCausado?(quantidade: number): void;
 
-  /** Empurra o combatente (Mão de Deus). Inimigos simples implementam. */
+  /** Empurra o combatente (Mão de Deus). */
   empurrar?(): void;
+}
+
+/**
+ * Contrato mínimo consumido pelas habilidades.
+ *
+ * O módulo de personagens NÃO implementa contexto de combate, fila de turnos
+ * nem gerador aleatório. Ele apenas declara o que precisa receber do módulo de
+ * combate: o modo (SOLO/PARTY), os aliados, os inimigos e uma fonte de números
+ * aleatórios. A implementação concreta fica fora deste módulo; `demo.ts`
+ * fornece apenas uma simulação local para exercitar as habilidades.
+ */
+export interface ContextoDeHabilidade {
+  readonly modo: ModoDeJogo;
+  readonly aliados: readonly Personagem[];
+  readonly inimigos: readonly Combatente[];
+  /** Retorna um número em [0, 1). Fornecido pelo módulo de combate. */
+  proximoAleatorio(): number;
 }
 
 // ---------------------------------------------------------------------------
