@@ -1,0 +1,194 @@
+/**
+ * Paladino: tanque.
+ *
+ * Em PARTY, Proteção Divina redireciona para o Paladino o dano que seria dos
+ * aliados, com grande redução e teto de absorção. Em SOLO, vira uma barreira
+ * pessoal com a mesma redução e o mesmo teto.
+ */
+
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
+import type {
+  Ataque,
+  Combatente,
+  ResultadoDeHabilidade,
+} from '../nucleo/Tipos';
+import { HabilidadeComAliados } from '../nucleo/Habilidade';
+import { Personagem } from '../nucleo/Personagem';
+import {
+  CONFIG,
+  STATUS_BASE,
+  duracaoAjustadaPorCarisma,
+} from '../nucleo/Config';
+import {
+  Atributo,
+  ClasseDePersonagem,
+  ModoDeJogo,
+  TipoDeAlvo,
+  TipoDeEfeito,
+} from '../nucleo/Tipos';
+import { ProtecaoDivina } from '../nucleo/EfeitoDeStatus';
+
+class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
+  public constructor() {
+    super({
+      nome: 'Proteção Divina',
+      descricao:
+        'Em PARTY, absorve dano dos aliados com redução e teto. Em SOLO, vira barreira pessoal.',
+      tipoDeAlvo: TipoDeAlvo.SI_MESMO,
+      custoDeManaBase: 0,
+      cooldownBase: CONFIG.paladino.protecaoDivina.cooldown,
+    });
+  }
+
+  protected executarEmSolo(
+    usuario: Personagem,
+    _contexto: ContextoDeHabilidade,
+    _alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    return this.ativar(usuario, ModoDeJogo.SOLO);
+  }
+
+  protected executarEmParty(
+    usuario: Personagem,
+    _contexto: ContextoDeHabilidade,
+    _alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    return this.ativar(usuario, ModoDeJogo.PARTY);
+  }
+
+  private ativar(
+    usuario: Personagem,
+    modo: ModoDeJogo,
+  ): ResultadoDeHabilidade {
+    if (!(usuario instanceof Paladino)) {
+      return this.falha('Apenas o Paladino pode usar Proteção Divina.');
+    }
+
+    const config = CONFIG.paladino.protecaoDivina;
+    const resistencia = usuario.atributo(Atributo.RESISTENCIA);
+    const reducao = Math.min(
+      config.reducaoMaxima,
+      config.reducaoDeDano + (usuario.nivel - 1) * config.reducaoPorNivel,
+    );
+    const capacidade =
+      resistencia * config.capacidadePorResistencia +
+      usuario.nivel * config.capacidadePorNivel;
+
+    const duracao = duracaoAjustadaPorCarisma(
+      config.duracao,
+      usuario.atributo(Atributo.CARISMA),
+    );
+    const efeito = new ProtecaoDivina(
+      reducao,
+      capacidade,
+      duracao,
+      usuario,
+    );
+    usuario.definirModoDaProtecao(modo);
+    usuario.aplicarEfeito(efeito);
+
+    const descricaoModo =
+      modo === ModoDeJogo.SOLO
+        ? 'barreira pessoal'
+        : 'proteção dos aliados';
+
+    return this.sucesso(
+      `${usuario.nome} ativa Proteção Divina (${descricaoModo}) por ${
+        duracao
+      } turnos: -${Math.round(reducao * 100)}% de dano, teto de ${Math.round(
+        capacidade,
+      )}.`,
+      { efeitos: [efeito], alvosAfetados: [usuario.nome] },
+    );
+  }
+}
+
+export class Paladino extends Personagem {
+  private modoDaProtecao: ModoDeJogo | null = null;
+
+  public constructor(nome: string, nivelInicial = 1) {
+    super(nome, nivelInicial);
+  }
+
+  public get classe(): ClasseDePersonagem {
+    return ClasseDePersonagem.PALADINO;
+  }
+
+  public get usaMana(): boolean {
+    return false;
+  }
+
+  protected definirAtributosBase(): Readonly<Record<Atributo, number>> {
+    return STATUS_BASE[ClasseDePersonagem.PALADINO];
+  }
+
+  protected criarHabilidades(): HabilidadeComAliados[] {
+    return [new ProtecaoDivinaHabilidade()];
+  }
+
+  /** Necessário para a habilidade informar se a proteção é SOLO ou PARTY. */
+  public definirModoDaProtecao(modo: ModoDeJogo): void {
+    this.modoDaProtecao = modo;
+  }
+
+  /**
+   * Em PARTY, absorve o dano dos aliados até o teto. Em SOLO este gancho não é
+   * chamado (o Paladino é o próprio alvo).
+   */
+  public override interceptarDanoDeAliado(
+    alvo: Personagem,
+    ataque: Ataque,
+    _contexto?: ContextoDeHabilidade,
+  ): number {
+    if (alvo === this || !this.estaVivo()) {
+      return ataque.danoBruto;
+    }
+    if (this.modoDaProtecao !== ModoDeJogo.PARTY) {
+      return ataque.danoBruto;
+    }
+
+    const efeito = this.obterEfeito(TipoDeEfeito.PROTECAO_DIVINA);
+    if (!(efeito instanceof ProtecaoDivina)) {
+      return ataque.danoBruto;
+    }
+
+    const absorcao = efeito.absorverDano(ataque.danoBruto);
+
+    if (absorcao.custo > 0) {
+      this.sofrerDanoDireto(absorcao.custo);
+    }
+    if (absorcao.esgotou || !this.estaVivo()) {
+      this.removerEfeito(TipoDeEfeito.PROTECAO_DIVINA);
+    }
+
+    return absorcao.restante;
+  }
+
+  /** Em SOLO, a Proteção Divina reduz o dano recebido pelo próprio Paladino. */
+  protected override calcularMitigacao(
+    ataque: Ataque,
+    danoBruto: number,
+  ): number {
+    const base = super.calcularMitigacao(ataque, danoBruto);
+    if (this.modoDaProtecao !== ModoDeJogo.SOLO) {
+      return base;
+    }
+
+    const efeito = this.obterEfeito(TipoDeEfeito.PROTECAO_DIVINA);
+    if (!(efeito instanceof ProtecaoDivina)) {
+      return base;
+    }
+
+    const aposDefesa = Math.max(0, danoBruto - base);
+    const absorcao = efeito.absorverDano(aposDefesa);
+    // O Paladino ainda paga o custo (dano reduzido) da parte absorvida;
+    // a barreira mitiga a diferença entre o dano bruto absorvido e esse custo.
+    const mitigacaoExtra = Math.max(0, absorcao.absorvido - absorcao.custo);
+
+    if (absorcao.esgotou) {
+      this.removerEfeito(TipoDeEfeito.PROTECAO_DIVINA);
+    }
+
+    return Math.min(danoBruto, base + mitigacaoExtra);
+  }
+}
