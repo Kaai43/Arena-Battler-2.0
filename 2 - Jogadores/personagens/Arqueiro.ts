@@ -5,7 +5,7 @@
  * com alvos extras e com a manutenção de distância.
  */
 
-import type { ContextoDeCombate } from '../nucleo/ContextoDeCombate';
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type {
   Ataque,
   Combatente,
@@ -37,7 +37,7 @@ class TiroCritico extends Habilidade {
 
   protected executar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const config = CONFIG.arqueiro.tiroCritico;
@@ -126,7 +126,7 @@ export class Arqueiro extends Personagem {
   protected override aoReceberAtaque(
     ataque: Ataque,
     _resultado: ResultadoDeDano,
-    _contexto?: ContextoDeCombate,
+    _contexto?: ContextoDeHabilidade,
   ): void {
     if (ataque.distancia === Distancia.CORPO_A_CORPO) {
       this.atingidoCorpoACorpoNoTurno = true;
@@ -134,11 +134,11 @@ export class Arqueiro extends Personagem {
     }
   }
 
-  protected override aoIniciarTurno(_contexto: ContextoDeCombate): void {
+  protected override aoIniciarTurno(_contexto: ContextoDeHabilidade): void {
     // A distância do turno anterior é consolidada em aoFinalizarTurno.
   }
 
-  protected override aoFinalizarTurno(_contexto: ContextoDeCombate): void {
+  protected override aoFinalizarTurno(_contexto: ContextoDeHabilidade): void {
     if (!this.atingidoCorpoACorpoNoTurno) {
       this.definirDistanciaMantida(true);
     }

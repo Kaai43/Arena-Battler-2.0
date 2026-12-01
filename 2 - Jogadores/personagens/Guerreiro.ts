@@ -6,7 +6,7 @@
  *  - Postura Defensiva: reduz dano e contra-ataca ataques corpo a corpo.
  */
 
-import type { ContextoDeCombate } from '../nucleo/ContextoDeCombate';
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type { ResultadoDeHabilidade } from '../nucleo/Tipos';
 import { Habilidade } from '../nucleo/Habilidade';
 import { Personagem } from '../nucleo/Personagem';
@@ -48,7 +48,7 @@ class GolpePreciso extends Habilidade {
 
   protected executar(
     usuario: Personagem,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const eficiencia = this.eficiencia(usuario.nivel);
@@ -85,7 +85,7 @@ class PosturaDefensivaHabilidade extends Habilidade {
 
   protected executar(
     usuario: Personagem,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const duracao = duracaoAjustadaPorCarisma(
@@ -129,7 +129,7 @@ export class Guerreiro extends Personagem {
   protected override aoReceberAtaque(
     ataque: Ataque,
     _resultado: ResultadoDeDano,
-    contexto?: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
   ): void {
     if (!this.estaVivo()) return;
     if (ataque.flags?.contraAtaque) return;

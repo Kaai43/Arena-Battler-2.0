@@ -84,13 +84,25 @@ export const CONFIG = {
   // --- Mago ---------------------------------------------------------------
   mago: {
     regeneracaoDeManaPorTurno: 0.03,
-    afinidadePorFeiticoBasico: 1,
-    afinidadePorFeiticoAvancado: 2,
-    afinidadeAoSubirDeNivel: 1,
-    limiarDeFoco: 15,
-    limiarHibrido: 8,
-    nivelMinimoMagiaAvancada: 5,
-    nivelMinimoCataclismo: 12,
+    /**
+     * Afinidade baseada em nível + uso real dos elementos.
+     *
+     * A magia avançada de um elemento exige nível mínimo, quantidade mínima de
+     * conjurações daquele elemento e participação mínima no total (ou seja, ele
+     * precisa estar entre os elementos mais utilizados). As magias híbridas
+     * exigem uso distribuído entre todos os elementos.
+     */
+    afinidade: {
+      nivelMinimoMagiaAvancada: 10,
+      usosMinimosFoco: 18,
+      participacaoMinimaFoco: 0.4,
+      nivelMinimoHibrida: 20,
+      usosMinimosPorElementoHibrida: 10,
+      totalMinimoHibrida: 40,
+      nivelMinimoCataclismo: 30,
+      usosMinimosPorElementoCataclismo: 20,
+      totalMinimoCataclismo: 75,
+    },
     feiticos: {
       bolaDeFogo: {
         custoDeMana: 8,
@@ -211,6 +223,11 @@ export const CONFIG = {
       multiplicadorDeAtaque: 1.3,
       danoBase: 10,
       bonusContraTagsSagradas: 0.75,
+      /**
+       * Contra alvos sem vulnerabilidade sagrada o dano é calculado apenas a
+       * partir da FORÇA do Clérigo, sem escalar com Fé ou eficiência mágica.
+       */
+      multiplicadorDeForcaContraResistente: 1.6,
       duracaoDoEmpurrao: 1,
     },
   },

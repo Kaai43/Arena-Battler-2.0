@@ -5,7 +5,7 @@
  * Em SOLO, o alvo é sempre o próprio Curandeiro.
  */
 
-import type { ContextoDeCombate } from '../nucleo/ContextoDeCombate';
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type { EfeitoDeStatus } from '../nucleo/EfeitoDeStatus';
 import type {
   Combatente,
@@ -55,7 +55,7 @@ class CuraSimples extends HabilidadeComAliados {
 
   protected executarEmSolo(
     usuario: Personagem,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const bonus = CONFIG.curandeiro.curaSimples.bonusModoSolo;
@@ -64,7 +64,7 @@ class CuraSimples extends HabilidadeComAliados {
 
   protected executarEmParty(
     usuario: Personagem,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const alvo = alvos.find((candidato): candidato is Personagem =>
@@ -107,7 +107,7 @@ class CuraRestauradora extends HabilidadeComAliados {
 
   protected executarEmSolo(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     return this.restaurar(usuario, [usuario], contexto);
@@ -115,7 +115,7 @@ class CuraRestauradora extends HabilidadeComAliados {
 
   protected executarEmParty(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const candidatos = alvos.filter(
@@ -136,7 +136,7 @@ class CuraRestauradora extends HabilidadeComAliados {
   private restaurar(
     usuario: Personagem,
     alvos: readonly Personagem[],
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
   ): ResultadoDeHabilidade {
     const config = CONFIG.curandeiro.curaRestauradora;
     const eficiencia = usuario.eficienciaDasHabilidades;

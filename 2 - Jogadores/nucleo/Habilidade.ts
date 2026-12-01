@@ -5,7 +5,7 @@
  * de alvos. As habilidades concretas apenas implementam o efeito em si.
  */
 
-import type { ContextoDeCombate } from './ContextoDeCombate';
+import type { ContextoDeHabilidade } from './Tipos';
 import type { EfeitoDeStatus } from './EfeitoDeStatus';
 import type { Personagem } from './Personagem';
 import type {
@@ -125,7 +125,7 @@ export abstract class Habilidade {
   /** Verifica todas as condições de uso. */
   public podeUsar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos?: readonly Combatente[],
   ): boolean {
     return this.motivoParaNaoUsar(usuario, contexto, alvos) === null;
@@ -134,7 +134,7 @@ export abstract class Habilidade {
   /** Retorna uma mensagem explicando o bloqueio, ou null se estiver tudo ok. */
   public motivoParaNaoUsar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos?: readonly Combatente[],
   ): string | null {
     if (!usuario.estaVivo()) {
@@ -169,7 +169,7 @@ export abstract class Habilidade {
    */
   public usar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos?: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const motivo = this.motivoParaNaoUsar(usuario, contexto, alvos);
@@ -197,7 +197,7 @@ export abstract class Habilidade {
 
   protected abstract executar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade;
 
@@ -210,7 +210,7 @@ export abstract class Habilidade {
 
   protected resolverAlvos(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos?: readonly Combatente[],
   ):
     | { readonly alvos: readonly Combatente[] }
@@ -294,7 +294,7 @@ export abstract class Habilidade {
   protected causarDano(
     usuario: Personagem,
     alvo: Combatente,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     danoBruto: number,
     tipo: TipoDeDano,
     opcoes: {
@@ -357,7 +357,7 @@ export abstract class Habilidade {
 export abstract class HabilidadeComAliados extends Habilidade {
   protected override executar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     return contexto.modo === ModoDeJogo.SOLO
@@ -367,13 +367,13 @@ export abstract class HabilidadeComAliados extends Habilidade {
 
   protected abstract executarEmSolo(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade;
 
   protected abstract executarEmParty(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade;
 }

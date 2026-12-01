@@ -1,12 +1,13 @@
 /**
  * Mago: dano elemental em área e gestão de mana.
  *
- * Cada feitiço é uma classe de Habilidade própria. O Mago acumula afinidade
- * por elemento ao conjurar; a afinidade, combinada com o nível, desbloqueia as
- * magias avançadas de foco único e as magias híbridas.
+ * Cada feitiço é uma classe de Habilidade própria. A afinidade é medida pelo
+ * uso real de cada elemento ao longo da progressão; o nível do personagem e a
+ * distribuição desses usos determinam o desbloqueio das magias avançadas e
+ * híbridas. Os limites ficam em CONFIG.mago.afinidade.
  */
 
-import type { ContextoDeCombate } from '../nucleo/ContextoDeCombate';
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type { EfeitoDeStatus } from '../nucleo/EfeitoDeStatus';
 import type { ResultadoDeHabilidade } from '../nucleo/Tipos';
 import { Habilidade } from '../nucleo/Habilidade';
@@ -34,6 +35,18 @@ const NOME_NEVASCA = 'Nevasca';
 const NOME_TEMPESTADE = 'Tempestade de Raios';
 const NOME_RESSONANCIA = 'Ressonância Elemental';
 const NOME_CATACLISMO = 'Cataclismo Arcano';
+
+const ELEMENTOS: readonly Elemento[] = Object.freeze([
+  Elemento.FOGO,
+  Elemento.GELO,
+  Elemento.RAIO,
+]);
+
+const NOMES_DOS_ELEMENTOS: Readonly<Record<Elemento, string>> = Object.freeze({
+  [Elemento.FOGO]: 'Fogo',
+  [Elemento.GELO]: 'Gelo',
+  [Elemento.RAIO]: 'Raio',
+});
 
 /** Opções compartilhadas pelos feitiços. */
 interface OpcoesFeitico {
@@ -101,18 +114,13 @@ class FeiticoDeDano extends Habilidade {
 
   protected override aoUsarComSucesso(usuario: Personagem): void {
     if (usuario instanceof Mago) {
-      usuario.registrarAfinidade(
-        this.elemento,
-        this.avancado
-          ? CONFIG.mago.afinidadePorFeiticoAvancado
-          : CONFIG.mago.afinidadePorFeiticoBasico,
-      );
+      usuario.registrarUsoDeElemento(this.elemento);
     }
   }
 
   protected executar(
     usuario: Personagem,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     const eficiencia = this.eficiencia(usuario.nivel);
@@ -187,7 +195,7 @@ class FeiticoDeDano extends Habilidade {
   private aplicarEfeitosEspecificos(
     usuario: Personagem,
     alvo: Combatente,
-    contexto: ContextoDeCombate,
+    contexto: ContextoDeHabilidade,
     eficiencia: number,
   ): EfeitoDeStatus[] {
     const aplicados: EfeitoDeStatus[] = [];
@@ -222,7 +230,7 @@ class FeiticoDeDano extends Habilidade {
     if (
       this.chanceDeAtordoarLento > 0 &&
       alvoEstavaLento &&
-      contexto.rng.proximo() < this.chanceDeAtordoarLento * eficiencia
+      contexto.proximoAleatorio() < this.chanceDeAtordoarLento * eficiencia
     ) {
       const efeito = new Atordoado(1, usuario);
       if (alvo.aplicarEfeito(efeito)) aplicados.push(efeito);
@@ -378,13 +386,18 @@ class CataclismoArcano extends FeiticoDeDano {
 // ---------------------------------------------------------------------------
 
 export class Mago extends Personagem {
-  private readonly afinidades = new Map<Elemento, number>();
+  /**
+   * Contagem de conjurações bem-sucedidas por elemento. A afinidade deixou de
+   * ser um contador arbitrário: ela é o uso real combinado com o nível.
+   */
+  private readonly usosPorElemento = new Map<Elemento, number>([
+    [Elemento.FOGO, 0],
+    [Elemento.GELO, 0],
+    [Elemento.RAIO, 0],
+  ]);
 
   public constructor(nome: string, nivelInicial = 1) {
     super(nome, nivelInicial);
-    this.afinidades.set(Elemento.FOGO, 0);
-    this.afinidades.set(Elemento.GELO, 0);
-    this.afinidades.set(Elemento.RAIO, 0);
   }
 
   public get classe(): ClasseDePersonagem {
@@ -412,35 +425,60 @@ export class Mago extends Personagem {
     ];
   }
 
-  public registrarAfinidade(elemento: Elemento, pontos: number): void {
-    if (!Number.isFinite(pontos) || pontos <= 0) {
-      throw new Error('A afinidade recebida deve ser um valor positivo.');
-    }
-    const atual = this.afinidades.get(elemento) ?? 0;
-    this.afinidades.set(elemento, atual + Math.floor(pontos));
+  /** Registra uma conjuração bem-sucedida do elemento. */
+  public registrarUsoDeElemento(elemento: Elemento): void {
+    this.usosPorElemento.set(elemento, this.usosDoElemento(elemento) + 1);
   }
 
-  public afinidadeDe(elemento: Elemento): number {
-    return this.afinidades.get(elemento) ?? 0;
+  public usosDoElemento(elemento: Elemento): number {
+    return this.usosPorElemento.get(elemento) ?? 0;
   }
 
-  public get afinidadesPorElemento(): Readonly<Record<Elemento, number>> {
-    return Object.freeze({
-      [Elemento.FOGO]: this.afinidadeDe(Elemento.FOGO),
-      [Elemento.GELO]: this.afinidadeDe(Elemento.GELO),
-      [Elemento.RAIO]: this.afinidadeDe(Elemento.RAIO),
-    });
+  public get totalDeConjuracoes(): number {
+    return ELEMENTOS.reduce(
+      (total, elemento) => total + this.usosDoElemento(elemento),
+      0,
+    );
   }
 
   /**
-   * Regra de desbloqueio testável:
-   *  - foco em um elemento (>= 15) e nível 5 desbloqueia a magia avançada dele;
-   *  - 8 pontos em cada elemento desbloqueia as híbridas;
-   *  - Cataclismo exige 15 em cada e nível 12.
+   * Elemento(s) mais utilizado(s). Em caso de empate, todos os empatados são
+   * retornados na ordem canônica Fogo, Gelo, Raio.
+   */
+  public get elementosMaisUsados(): readonly Elemento[] {
+    const maior = Math.max(
+      ...ELEMENTOS.map((elemento) => this.usosDoElemento(elemento)),
+    );
+    if (maior <= 0) {
+      return Object.freeze([]);
+    }
+    return Object.freeze(
+      ELEMENTOS.filter(
+        (elemento) => this.usosDoElemento(elemento) === maior,
+      ),
+    );
+  }
+
+  /** Fração das conjurações totais feitas com o elemento (0 a 1). */
+  public participacaoDoElemento(elemento: Elemento): number {
+    const total = this.totalDeConjuracoes;
+    return total === 0 ? 0 : this.usosDoElemento(elemento) / total;
+  }
+
+  /**
+   * Regras de desbloqueio (lentas de propósito):
+   *  - magia avançada: nível >= 10, >= 18 usos do elemento e >= 40% de
+   *    participação (o elemento precisa estar entre os mais usados);
+   *  - híbrida Ressonância: nível >= 20, >= 10 usos de cada elemento e >= 40
+   *    conjurações totais;
+   *  - Cataclismo: nível >= 30, >= 20 usos de cada elemento e >= 75
+   *    conjurações totais.
    */
   public magiasAvancadasDisponiveis(): readonly string[] {
+    const config = CONFIG.mago.afinidade;
     const disponiveis: string[] = [];
-    if (this.nivel < CONFIG.mago.nivelMinimoMagiaAvancada) {
+
+    if (this.nivel < config.nivelMinimoMagiaAvancada) {
       return Object.freeze(disponiveis);
     }
 
@@ -449,25 +487,40 @@ export class Mago extends Personagem {
       [Elemento.GELO, NOME_NEVASCA],
       [Elemento.RAIO, NOME_TEMPESTADE],
     ];
+    const maisUsados = this.elementosMaisUsados;
     for (const [elemento, nome] of focos) {
-      if (this.afinidadeDe(elemento) >= CONFIG.mago.limiarDeFoco) {
+      if (
+        maisUsados.includes(elemento) &&
+        this.usosDoElemento(elemento) >= config.usosMinimosFoco &&
+        this.participacaoDoElemento(elemento) >= config.participacaoMinimaFoco
+      ) {
         disponiveis.push(nome);
       }
     }
 
-    const todosComLimiarHibrido = focos.every(
-      ([elemento]) => this.afinidadeDe(elemento) >= CONFIG.mago.limiarHibrido,
+    const usouTodosOsElementos = ELEMENTOS.every(
+      (elemento) =>
+        this.usosDoElemento(elemento) >=
+        config.usosMinimosPorElementoHibrida,
     );
-    if (todosComLimiarHibrido) {
+    if (
+      this.nivel >= config.nivelMinimoHibrida &&
+      usouTodosOsElementos &&
+      this.totalDeConjuracoes >= config.totalMinimoHibrida
+    ) {
       disponiveis.push(NOME_RESSONANCIA);
     }
 
-    const todosComFoco =
-      focos.every(
-        ([elemento]) => this.afinidadeDe(elemento) >= CONFIG.mago.limiarDeFoco,
-      ) &&
-      this.nivel >= CONFIG.mago.nivelMinimoCataclismo;
-    if (todosComFoco) {
+    const dominouTodosOsElementos = ELEMENTOS.every(
+      (elemento) =>
+        this.usosDoElemento(elemento) >=
+        config.usosMinimosPorElementoCataclismo,
+    );
+    if (
+      this.nivel >= config.nivelMinimoCataclismo &&
+      dominouTodosOsElementos &&
+      this.totalDeConjuracoes >= config.totalMinimoCataclismo
+    ) {
       disponiveis.push(NOME_CATACLISMO);
     }
 
@@ -475,28 +528,20 @@ export class Mago extends Personagem {
   }
 
   public get resumoDeAfinidade(): string {
-    const afinidades = this.afinidadesPorElemento;
-    return `Fogo ${afinidades[Elemento.FOGO]}, Gelo ${afinidades[Elemento.GELO]}, Raio ${afinidades[Elemento.RAIO]}`;
+    const total = this.totalDeConjuracoes;
+    const partes = ELEMENTOS.map((elemento) => {
+      const usos = this.usosDoElemento(elemento);
+      const percentual = total === 0 ? 0 : Math.round((usos / total) * 100);
+      return `${NOMES_DOS_ELEMENTOS[elemento]} ${usos} (${percentual}%)`;
+    });
+    const foco =
+      this.elementosMaisUsados
+        .map((elemento) => NOMES_DOS_ELEMENTOS[elemento])
+        .join(', ') || 'nenhum';
+    return `Nível ${this.nivel} | ${partes.join(' | ')} | mais usado(s): ${foco}`;
   }
 
   protected override recuperacaoDeManaPorTurno(): number {
     return CONFIG.mago.regeneracaoDeManaPorTurno;
-  }
-
-  /** Ao subir de nível, o elemento mais usado ganha afinidade extra. */
-  protected override aoSubirDeNivel(): void {
-    let elementoMaisUsado = Elemento.FOGO;
-    let maior = -1;
-    for (const elemento of [Elemento.FOGO, Elemento.GELO, Elemento.RAIO]) {
-      const valor = this.afinidadeDe(elemento);
-      if (valor > maior) {
-        maior = valor;
-        elementoMaisUsado = elemento;
-      }
-    }
-    this.registrarAfinidade(
-      elementoMaisUsado,
-      CONFIG.mago.afinidadeAoSubirDeNivel,
-    );
   }
 }

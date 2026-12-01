@@ -6,7 +6,7 @@
  * pessoal com a mesma redução e o mesmo teto.
  */
 
-import type { ContextoDeCombate } from '../nucleo/ContextoDeCombate';
+import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type {
   Ataque,
   Combatente,
@@ -42,7 +42,7 @@ class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
 
   protected executarEmSolo(
     usuario: Personagem,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     return this.ativar(usuario, ModoDeJogo.SOLO);
@@ -50,7 +50,7 @@ class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
 
   protected executarEmParty(
     usuario: Personagem,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
     _alvos: readonly Combatente[],
   ): ResultadoDeHabilidade {
     return this.ativar(usuario, ModoDeJogo.PARTY);
@@ -138,7 +138,7 @@ export class Paladino extends Personagem {
   public override interceptarDanoDeAliado(
     alvo: Personagem,
     ataque: Ataque,
-    _contexto?: ContextoDeCombate,
+    _contexto?: ContextoDeHabilidade,
   ): number {
     if (alvo === this || !this.estaVivo()) {
       return ataque.danoBruto;

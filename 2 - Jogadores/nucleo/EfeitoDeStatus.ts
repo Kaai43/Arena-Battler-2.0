@@ -6,7 +6,7 @@
  * uma classe podem ficar no arquivo da classe, reutilizando esta base.
  */
 
-import type { ContextoDeCombate } from './ContextoDeCombate';
+import type { ContextoDeHabilidade } from './Tipos';
 import type { Personagem } from './Personagem';
 import type { Ataque, Combatente } from './Tipos';
 import {
@@ -79,7 +79,7 @@ export abstract class EfeitoDeStatus {
   }
 
   /** Executado no fim do turno do portador. */
-  public aoTodoTurno(_portador: Combatente, _contexto: ContextoDeCombate): void {
+  public aoTodoTurno(_portador: Combatente, _contexto: ContextoDeHabilidade): void {
     // Gancho opcional.
   }
 
@@ -161,7 +161,7 @@ abstract class DanoPorTurno extends EfeitoDeStatus {
 
   public override aoTodoTurno(
     portador: Combatente,
-    _contexto: ContextoDeCombate,
+    _contexto: ContextoDeHabilidade,
   ): void {
     portador.sofrerDanoDireto(this.potencia, this.tipoDeDano(), this.origem);
   }
@@ -320,7 +320,7 @@ export class Regeneracao extends EfeitoDeStatus {
     return this.potencia;
   }
 
-  public override aoTodoTurno(portador: Combatente, _contexto: ContextoDeCombate): void {
+  public override aoTodoTurno(portador: Combatente, _contexto: ContextoDeHabilidade): void {
     portador.curar?.(this.potencia, this.origem);
   }
 
