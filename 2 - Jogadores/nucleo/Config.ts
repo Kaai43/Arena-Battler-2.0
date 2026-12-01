@@ -63,6 +63,12 @@ export const CONFIG = {
     [ClasseDePersonagem.PALADINO]: [
       { classe: ClasseDePersonagem.CLERIGO, runs: 1 },
     ],
+    [ClasseDePersonagem.INVOCADOR]: [
+      { classe: ClasseDePersonagem.MAGO, runs: 1 },
+    ],
+    [ClasseDePersonagem.NECROMANTE]: [
+      { classe: ClasseDePersonagem.MAGO, runs: 1 },
+    ],
   } satisfies Readonly<Record<ClasseDePersonagem, readonly RequisitoDeDesbloqueio[]>>,
 
   // --- Guerreiro ----------------------------------------------------------
@@ -165,6 +171,44 @@ export const CONFIG = {
         lentidao: { reducaoDeAgilidade: 0.4, duracao: 3 },
         bonusContraVulneravel: 0.6,
       },
+    },
+  },
+
+  // --- Invocador (subclasse de Mago) --------------------------------------
+  invocador: {
+    regeneracaoDeManaPorTurno: 0.04,
+    limiteDeInvocacoes: 3,
+    bonusDeDanoPorInvocacao: 0.12,
+    invocarFamiliar: {
+      custoDeMana: 10,
+      cooldown: 2,
+      multiplicadorDeAtaque: 0.9,
+      danoBase: 7,
+    },
+    enxameEspiritual: {
+      custoDeMana: 18,
+      cooldown: 4,
+      multiplicadorDeAtaque: 1.15,
+      danoBase: 10,
+    },
+  },
+
+  // --- Necromante (subclasse de Mago) -------------------------------------
+  necromante: {
+    regeneracaoDeManaPorTurno: 0.025,
+    fracaoDeDrenoNaVida: 0.35,
+    drenarVida: {
+      custoDeMana: 11,
+      cooldown: 2,
+      multiplicadorDeAtaque: 0.95,
+      danoBase: 8,
+    },
+    pesteSombria: {
+      custoDeMana: 16,
+      cooldown: 4,
+      multiplicadorDeAtaque: 1.0,
+      danoBase: 9,
+      veneno: { potencia: 5, duracao: 3 },
     },
   },
 
@@ -346,6 +390,24 @@ export const STATUS_BASE: Readonly<
     [Atributo.INTELIGENCIA]: E.MEDIO,
     [Atributo.CARISMA]: E.MEDIO,
     [Atributo.FE]: E.NENHUM,
+  }),
+  [ClasseDePersonagem.INVOCADOR]: Object.freeze({
+    [Atributo.FORCA]: E.QUASE_NADA,
+    [Atributo.AGILIDADE]: E.BAIXO,
+    [Atributo.RESISTENCIA]: E.QUASE_NADA,
+    [Atributo.VITALIDADE]: E.BAIXO,
+    [Atributo.INTELIGENCIA]: E.ALTO,
+    [Atributo.CARISMA]: E.MEDIO,
+    [Atributo.FE]: E.NENHUM,
+  }),
+  [ClasseDePersonagem.NECROMANTE]: Object.freeze({
+    [Atributo.FORCA]: E.QUASE_NADA,
+    [Atributo.AGILIDADE]: E.QUASE_NADA,
+    [Atributo.RESISTENCIA]: E.BAIXO,
+    [Atributo.VITALIDADE]: E.MEDIO,
+    [Atributo.INTELIGENCIA]: E.MUITO_ALTO,
+    [Atributo.CARISMA]: E.NENHUM,
+    [Atributo.FE]: E.QUASE_NADA,
   }),
 });
 
