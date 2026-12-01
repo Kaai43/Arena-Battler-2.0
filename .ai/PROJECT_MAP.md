@@ -24,6 +24,8 @@
 | `2 - Jogadores/personagens/personagens.ts` | `REGISTRO_DE_CLASSES`, `FabricaDePersonagens`, `MetadadosDeClasse`, `ClasseListada` | **ponto único para registrar personagem novo** |
 | `2 - Jogadores/personagens/Guerreiro.ts` | `Guerreiro` | base do exercício |
 | `2 - Jogadores/personagens/Mago.ts` | `Mago` | maior arquivo de personagem (afinidades elementais) |
+| `2 - Jogadores/personagens/Invocador.ts` | `Invocador` (extends `Mago`) | familiares arcanos e enxame espiritual |
+| `2 - Jogadores/personagens/Necromante.ts` | `Necromante` (extends `Mago`) | drenar vida e peste sombria |
 | `2 - Jogadores/personagens/Arqueiro.ts` | `Arqueiro` | crítico/distância |
 | `2 - Jogadores/personagens/Curandeiro.ts` | `Curandeiro` + habilidades internas de cura | cura em aliados |
 | `2 - Jogadores/personagens/Clerigo.ts` | `Clerigo` | dano sagrado/contra mortos-vivos |
@@ -32,6 +34,10 @@
 | `2 - Jogadores/progressao/ProgressoDoJogador.ts` | `ProgressoDoJogador` | XP, níveis e desbloqueios persistentes |
 | `2 - Jogadores/demo.ts` | `AlvoSimulado`, `ContextoSimulado` + cenários `cenario*()` | script manual de verificação (~1000 linhas) — **não leia inteiro**, use grep pelo `cenario<Nome>` |
 | `3 - Mecanicas/` | vazio (só `.gitkeep`) | destino de `Jogo`, modos de batalha e exceções |
+| `1 - Design/index.html` | Página HTML base | carrega `styles.css` e `main.js` |
+| `1 - Design/styles.css` | CSS base | tela branca com `#app` centralizado |
+| `1 - Design/main.ts` | Script TS inicial | renderiza `"teste"` em `#app` |
+| `.github/workflows/pages.yml` | Workflow GitHub Pages | compila `1 - Design/main.ts` e publica |
 | `1 - Design/` | vazio (só `.gitkeep`) | destino de HTML/CSS/assets |
 
 ## Onde mexer por tarefa
@@ -47,4 +53,6 @@
 | Tela/estilo | `1 - Design/design site/` |
 
 ## Últimas alterações (mais recente no topo)
+- Base web inicial (`1 - Design/index.html`, `styles.css`, `main.ts`) + workflow `.github/workflows/pages.yml` para GitHub Pages.
+- Adicionados `Invocador` e `Necromante` (subclasses de `Mago`) e registrados em `Tipos.ts`, `Config.ts` e `personagens.ts`.
 - `AGENTS.md` + `.ai/PROJECT_MAP.md` criados (regras + mapa de leitura).
