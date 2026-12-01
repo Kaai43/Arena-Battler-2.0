@@ -43,13 +43,23 @@ Nada além disso, salvo se o usuário pedir explicação.
 
 ### Estrutura de pastas (manter os nomes atuais)
 ```
-1 - Design/        -> HTML, CSS, assets, telas e identidade visual
-2 - Jogadores/     -> hierarquia de personagens (domínio)
-3 - Mecanicas/     -> batalha, modos, exceções, classe Jogo
-tests/             -> testes automatizados em TypeScript
-.ai/               -> PROJECT_MAP.md (mapa para economia de tokens)
+1 - Design/               -> HTML, CSS, assets, telas e identidade visual
+2 - Jogadores/nucleo/     -> Personagem, Habilidade, EfeitoDeStatus, Equipe, Tipos, Config
+2 - Jogadores/personagens/-> Guerreiro, Mago, Arqueiro, Curandeiro, Clerigo, Barbaro, Paladino + registro/fábrica
+2 - Jogadores/progressao/ -> ProgressoDoJogador (XP, níveis, desbloqueios)
+2 - Jogadores/demo.ts     -> script manual de cenários (~1000 linhas, NÃO ler inteiro)
+3 - Mecanicas/            -> batalha, modos, exceções, classe Jogo (a implementar)
+tests/                    -> testes automatizados em TypeScript (a criar)
+.ai/                      -> PROJECT_MAP.md (mapa para economia de tokens)
 ```
 Renomear/mover pastas existentes exige aprovação explícita.
+
+### Estado do domínio (evita leitura desnecessária)
+- Já implementado: `Personagem`, `Habilidade`/`HabilidadeComAliados`, `EfeitoDeStatus` (12 efeitos), `Equipe`, `ProgressoDoJogador`, 7 personagens e `FabricaDePersonagens`.
+- Ainda não existe: `package.json`, `tsconfig.json`, exceções, `Jogo`/modos, interface web, testes, README.
+- Todo balanceamento (números) fica em `nucleo/Config.ts`; toda assinatura pública em `nucleo/Tipos.ts`.
+- Personagem novo = arquivo em `personagens/` + registro em `personagens/personagens.ts`.
+- Arquivos grandes (`demo.ts`, `Config.ts`, `Mago.ts`, `Personagem.ts`): localizar por `grep` do símbolo/cenário e ler só o intervalo.
 
 ### Convenções de código
 - Classes em `PascalCase`, arquivos com o nome da classe (`Personagem.ts`).
@@ -89,10 +99,11 @@ Renomear/mover pastas existentes exige aprovação explícita.
   - `BatalhaInvalidaError` (modo/batalha inválida)
 - [ ] Toda exceção tratada chega à interface como mensagem clara (nunca `console.log` como única saída)
 
-### 2.4 Personagens
-- [ ] `Guerreiro` e `Mago` (base do exercício original)
-- [ ] **Mínimo 3 novos tipos** com comportamento próprio (não só nome/atributo diferente)
-- [ ] Cada novo personagem tem habilidade sobrescrita/regra distinta (ex.: crítico, cura, redução de dano, lifesteal, esquiva)
+### 2.4 Personagens — **status: feito** (7 classes)
+- [x] `Guerreiro` e `Mago` (base do exercício original)
+- [x] **Mínimo 3 novos tipos** com comportamento próprio: `Arqueiro`, `Curandeiro`, `Clerigo`, `Barbaro`, `Paladino`
+- [x] Cada novo personagem tem habilidade/regra distinta
+- [ ] Faltam exceções, modos de batalha, interface, testes (ver 2.3, 2.5, 2.6)
 
 ### 2.5 Modos de batalha
 - [ ] **Mínimo 3 modos**, incluindo o **Duelo** tradicional

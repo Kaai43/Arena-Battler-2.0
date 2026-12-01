@@ -1,34 +1,50 @@
 # PROJECT_MAP — Arena de Batalha 2.0
 
-> Mapa de leitura rápida para a IA. Atualize a cada mudança estrutural (1 linha por arquivo).
-> Regra: consulte este arquivo antes de abrir código. Se o alvo não estiver aqui, use busca por símbolo.
+> **Leia este arquivo antes de abrir qualquer código.** Aqui está "onde está o quê".
+> Atualize a seção "Últimas alterações" + a tabela ao criar/mover/remover arquivos (regra T10 do `AGENTS.md`).
 
 ## Estado atual
-- Fase: estrutura inicial (baseline), sem código de domínio implementado.
 - Branch de trabalho: `personagens`.
+- Domínio de personagens **implementado** (núcleo + 7 classes + progressão + demo manual).
+- **Não existe** ainda: `package.json`, `tsconfig.json`, exceções personalizadas, modos de batalha/classe `Jogo`, interface web, testes, README.
+- Não há build configurado; arquivos TS são executados direto (ex.: `npx tsx "2 - Jogadores/demo.ts"`).
 
-## Estrutura
-```
-AGENTS.md                        Regras do projeto e economia de tokens
-.ai/PROJECT_MAP.md               Este mapa
-1 - Design/design itens/         assets de itens (vazio)
-1 - Design/design jogadores/     assets de personagens (vazio)
-1 - Design/design site/          HTML/CSS/telas (vazio)
-2 - Jogadores/                   hierarquia de personagens (vazio)
-3 - Mecanicas/                   batalha, modos, exceções, Jogo (vazio)
-```
+## Mapa de arquivos (1 linha por arquivo)
 
-## Arquivos e símbolos
-<!-- formato: caminho — classes/funções principais — observação -->
-| Arquivo | Contém | Notas |
+| Arquivo | Contém | Observação |
 |---|---|---|
-| — | — | preencher conforme implementação |
+| `AGENTS.md` | Regras do projeto, requisitos, Git, economia de tokens | regra raiz |
+| `.ai/PROJECT_MAP.md` | Este mapa | atualizar sempre |
+| `2 - Jogadores/nucleo/Tipos.ts` | `Atributo`, `ClasseDePersonagem`, `ModoDeJogo`, `Elemento`, `TipoDeDano`, `Distancia`, `TagDeCombate`, `TipoDeAlvo`, `TipoDeEfeito`, `Empilhamento` (enums); interfaces `FlagsDeAtaque`, `Ataque`, `OpcoesDeAtaque`, `ResultadoDeDano`, `ResultadoDeHabilidade`, `Combatente`, `ContextoDeHabilidade`, `RequisitoDeDesbloqueio` | contratos base — mexa aqui antes de mudar assinaturas |
+| `2 - Jogadores/nucleo/Config.ts` | `CONFIG` (balanceamento), `ESCALA_DESCRITIVA`, `STATUS_BASE`, fórmulas `calcular*`, `limitar`, `xpNecessarioParaProximoNivel`, `duracaoAjustadaPorCarisma` | **todo número de balanceamento fica aqui**, não nas classes |
+| `2 - Jogadores/nucleo/Personagem.ts` | `abstract class Personagem implements Combatente` | base: vida/mana, atributos, XP/nível, efeitos, equipa, ataque/dano, `usarHabilidade`, hooks `protected ao*` |
+| `2 - Jogadores/nucleo/Habilidade.ts` | `abstract Habilidade`, `abstract HabilidadeComAliados`, `OpcoesHabilidade`, `DadosDoResultado` | ciclo usar/validar/resolver alvos/executar |
+| `2 - Jogadores/nucleo/EfeitoDeStatus.ts` | `abstract EfeitoDeStatus`, `DanoPorTurno`, `Queimadura`, `Sangramento`, `Veneno`, `Lentidao`, `Atordoado`, `Molhado`, `Regeneracao`, `Bencao`, `PosturaDefensiva`, `GolpePrecisoPreparado`, `Berserk`, `ProtecaoDivina`, `ResultadoDeAbsorcao` | buffs/debuffs por turno |
+| `2 - Jogadores/nucleo/Equipe.ts` | `Equipe`, `LIMITE_DE_MEMBROS_POR_EQUIPE = 4` | interceptação de dano entre aliados |
+| `2 - Jogadores/personagens/personagens.ts` | `REGISTRO_DE_CLASSES`, `FabricaDePersonagens`, `MetadadosDeClasse`, `ClasseListada` | **ponto único para registrar personagem novo** |
+| `2 - Jogadores/personagens/Guerreiro.ts` | `Guerreiro` | base do exercício |
+| `2 - Jogadores/personagens/Mago.ts` | `Mago` | maior arquivo de personagem (afinidades elementais) |
+| `2 - Jogadores/personagens/Arqueiro.ts` | `Arqueiro` | crítico/distância |
+| `2 - Jogadores/personagens/Curandeiro.ts` | `Curandeiro` + habilidades internas de cura | cura em aliados |
+| `2 - Jogadores/personagens/Clerigo.ts` | `Clerigo` | dano sagrado/contra mortos-vivos |
+| `2 - Jogadores/personagens/Barbaro.ts` | `Barbaro` + `BerserkHabilidade` | força cresce ao perder vida |
+| `2 - Jogadores/personagens/Paladino.ts` | `Paladino` | redução de dano/proteção |
+| `2 - Jogadores/progressao/ProgressoDoJogador.ts` | `ProgressoDoJogador` | XP, níveis e desbloqueios persistentes |
+| `2 - Jogadores/demo.ts` | `AlvoSimulado`, `ContextoSimulado` + cenários `cenario*()` | script manual de verificação (~1000 linhas) — **não leia inteiro**, use grep pelo `cenario<Nome>` |
+| `3 - Mecanicas/` | vazio (só `.gitkeep`) | destino de `Jogo`, modos de batalha e exceções |
+| `1 - Design/` | vazio (só `.gitkeep`) | destino de HTML/CSS/assets |
 
-## Pendências mapeadas
-- [ ] `Personagem` base + `Guerreiro`, `Mago`
-- [ ] 3 novos personagens com habilidades próprias
-- [ ] Exceções personalizadas (mín. 3)
-- [ ] Classe `Jogo` + 3 modos de batalha (incl. Duelo)
-- [ ] Interface web (cadastro, seleção, atributos, batalha, erros)
-- [ ] Testes automatizados (mín. 5)
-- [ ] README + diagrama de classes
+## Onde mexer por tarefa
+
+| Tarefa | Arquivos |
+|---|---|
+| Novo personagem | `personagens/<Nome>.ts` → registrar em `personagens/personagens.ts` → habilidade em `nucleo/Habilidade.ts` (se reutilizável) |
+| Novo efeito (veneno, buff...) | `nucleo/EfeitoDeStatus.ts` + `enum TipoDeEfeito` em `nucleo/Tipos.ts` |
+| Balanceamento | `nucleo/Config.ts` |
+| Nova exceção | `3 - Mecanicas/excecoes/<Nome>Error.ts` |
+| Novo modo de batalha | `3 - Mecanicas/modos/<Modo>.ts` + `enum ModoDeJogo` |
+| Orquestração da partida | `3 - Mecanicas/Jogo.ts` |
+| Tela/estilo | `1 - Design/design site/` |
+
+## Últimas alterações (mais recente no topo)
+- `AGENTS.md` + `.ai/PROJECT_MAP.md` criados (regras + mapa de leitura).
