@@ -3,11 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arena de Batalha 2.0</title>
+    <title>Arena de Batalha 2.0 — Criar Personagem</title>
     <link rel="stylesheet" href="./styles.css" />
     <script type="module" src="./main.js"></script>
   </head>
   <body>
-    <main id="app" aria-live="polite"></main>
+    <main id="app">
+      <section class="card-criacao" aria-labelledby="titulo-criacao">
+        <h1 id="titulo-criacao">Criar Personagem</h1>
+        <form id="form-personagem" class="form-personagem">
+          <div class="campo">
+            <label for="nome-personagem">Nome do personagem</label>
+            <input
+              id="nome-personagem"
+              name="nome"
+              type="text"
+              placeholder="Digite o nome..."
+              autocomplete="off"
+            />
+          </div>
+
+          <div class="campo">
+            <label for="classe-personagem">Classe</label>
+            <select id="classe-personagem" name="classe">
+              <option value="">Selecione uma classe...</option>
+            </select>
+          </div>
+
+          <button type="submit" class="btn-criar">Criar Personagem</button>
+        </form>
+      </section>
+    </main>
   </body>
 </html>

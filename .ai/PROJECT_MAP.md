@@ -34,9 +34,9 @@
 | `2 - Jogadores/progressao/ProgressoDoJogador.ts` | `ProgressoDoJogador` | XP, níveis e desbloqueios persistentes |
 | `2 - Jogadores/demo.ts` | `AlvoSimulado`, `ContextoSimulado` + cenários `cenario*()` | script manual de verificação (~1000 linhas) — **não leia inteiro**, use grep pelo `cenario<Nome>` |
 | `3 - Mecanicas/` | vazio (só `.gitkeep`) | destino de `Jogo`, modos de batalha e exceções |
-| `1 - Design/index.html` | Página HTML base | carrega `styles.css` e `main.js` |
-| `1 - Design/styles.css` | CSS base | tela branca com `#app` centralizado |
-| `1 - Design/main.ts` | Script TS inicial | renderiza `"teste"` em `#app` |
+| `1 - Design/index.html` | Página HTML base | esqueleto de criação de personagem (nome e classe) |
+| `1 - Design/styles.css` | CSS base | tela branca com formulário centralizado |
+| `1 - Design/main.ts` | Script TS inicial | popula classes no `<select>` (sem lógica funcional) |
 | `.github/workflows/pages.yml` | Workflow GitHub Pages | compila `1 - Design/main.ts` e publica |
 | `1 - Design/` | vazio (só `.gitkeep`) | destino de HTML/CSS/assets |
 
@@ -53,6 +53,7 @@
 | Tela/estilo | `1 - Design/design site/` |
 
 ## Últimas alterações (mais recente no topo)
+- Esqueleto de criação de personagem (nome + classe) em `1 - Design/` (`index.html`, `styles.css`, `main.ts`).
 - Base web inicial (`1 - Design/index.html`, `styles.css`, `main.ts`) + workflow `.github/workflows/pages.yml` para GitHub Pages.
 - Adicionados `Invocador` e `Necromante` (subclasses de `Mago`) e registrados em `Tipos.ts`, `Config.ts` e `personagens.ts`.
 - `AGENTS.md` + `.ai/PROJECT_MAP.md` criados (regras + mapa de leitura).
