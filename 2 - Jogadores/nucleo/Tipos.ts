@@ -27,6 +27,8 @@ export enum Atributo {
 export enum ClasseDePersonagem {
   GUERREIRO = 'GUERREIRO',
   MAGO = 'MAGO',
+  INVOCADOR = 'INVOCADOR',
+  NECROMANTE = 'NECROMANTE',
   ARQUEIRO = 'ARQUEIRO',
   CURANDEIRO = 'CURANDEIRO',
   CLERIGO = 'CLERIGO',
@@ -38,6 +40,8 @@ export enum ClasseDePersonagem {
 export const TODAS_AS_CLASSES: readonly ClasseDePersonagem[] = Object.freeze([
   ClasseDePersonagem.GUERREIRO,
   ClasseDePersonagem.MAGO,
+  ClasseDePersonagem.INVOCADOR,
+  ClasseDePersonagem.NECROMANTE,
   ClasseDePersonagem.ARQUEIRO,
   ClasseDePersonagem.CURANDEIRO,
   ClasseDePersonagem.CLERIGO,

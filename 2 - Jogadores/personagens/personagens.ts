@@ -22,10 +22,14 @@ import { Curandeiro } from './Curandeiro';
 import { Clerigo } from './Clerigo';
 import { Barbaro } from './Barbaro';
 import { Paladino } from './Paladino';
+import { Invocador } from './Invocador';
+import { Necromante } from './Necromante';
 
 export { Personagem } from '../nucleo/Personagem';
 export { Guerreiro } from './Guerreiro';
 export { Mago } from './Mago';
+export { Invocador } from './Invocador';
+export { Necromante } from './Necromante';
 export { Arqueiro } from './Arqueiro';
 export { Curandeiro } from './Curandeiro';
 export { Clerigo } from './Clerigo';
@@ -76,6 +80,24 @@ export const REGISTRO_DE_CLASSES: Readonly<
     papel: 'Dano mágico / área',
     requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.MAGO],
     criar: (nome, nivelInicial = 1) => new Mago(nome, nivelInicial),
+  }),
+  [ClasseDePersonagem.INVOCADOR]: congelar({
+    classe: ClasseDePersonagem.INVOCADOR,
+    nomeExibido: 'Invocador',
+    descricao:
+      'Subclasse de Mago que conjura familiares arcanos para ampliar seus ataques.',
+    papel: 'Dano mágico / invocações',
+    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.INVOCADOR],
+    criar: (nome, nivelInicial = 1) => new Invocador(nome, nivelInicial),
+  }),
+  [ClasseDePersonagem.NECROMANTE]: congelar({
+    classe: ClasseDePersonagem.NECROMANTE,
+    nomeExibido: 'Necromante',
+    descricao:
+      'Subclasse de Mago focada em drenar vida e espalhar peste sombria.',
+    papel: 'Dano mágico / drenagem',
+    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.NECROMANTE],
+    criar: (nome, nivelInicial = 1) => new Necromante(nome, nivelInicial),
   }),
   [ClasseDePersonagem.ARQUEIRO]: congelar({
     classe: ClasseDePersonagem.ARQUEIRO,
