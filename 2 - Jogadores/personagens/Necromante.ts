@@ -21,7 +21,9 @@ import {
 import { CONFIG, STATUS_BASE } from '../nucleo/Config';
 import { Mago } from './Mago';
 
+/** Dano sombrio com conversão parcial em cura do próprio Necromante. */
 class DrenarVida extends Habilidade {
+  /** Lê custo e cooldown da configuração da classe. */
   public constructor() {
     const cfg = CONFIG.necromante.drenarVida;
     super({
@@ -34,6 +36,10 @@ class DrenarVida extends Habilidade {
     });
   }
 
+  /**
+   * Aplica o dano e cura uma fração do dano efetivo.
+   * A cura usa o dano final (depois de defesas e esquiva), não o dano bruto.
+   */
   protected executar(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -75,7 +81,9 @@ class DrenarVida extends Habilidade {
   }
 }
 
+/** Área sombria que envenena os alvos sobreviventes. */
 class PesteSombria extends Habilidade {
+  /** Lê custo e cooldown da configuração da classe. */
   public constructor() {
     const cfg = CONFIG.necromante.pesteSombria;
     super({
@@ -88,6 +96,10 @@ class PesteSombria extends Habilidade {
     });
   }
 
+  /**
+   * Aplica dano em cada alvo vivo e envenena apenas quem sobrevive.
+   * O veneno escala com a eficiência do nível, como os demais efeitos.
+   */
   protected executar(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -142,6 +154,7 @@ class PesteSombria extends Habilidade {
   }
 }
 
+/** Necromante: Mago com drenagem de vida e veneno em área. */
 export class Necromante extends Mago {
   public constructor(nome: string, nivelInicial = 1) {
     super(nome, nivelInicial);

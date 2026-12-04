@@ -18,11 +18,17 @@ import {
 
 /** Opções aceitas por qualquer efeito concreto. */
 export interface OpcoesEfeito {
+  /** Identificador estável do efeito (usado para empilhar/remover). */
   readonly tipo: TipoDeEfeito;
+  /** Nome exibido em logs e mensagens. */
   readonly nome: string;
+  /** Duração em turnos; valores menores que 1 viram 1. */
   readonly duracao: number;
+  /** Indica se o efeito é benéfico (usado pela Cura Restauradora). */
   readonly positivo?: boolean;
+  /** Quem aplicou o efeito, quando relevante para dano/cura. */
   readonly origem?: Combatente;
+  /** Política usada quando o mesmo efeito é aplicado de novo. */
   readonly empilhamento?: Empilhamento;
 }
 
@@ -50,23 +56,33 @@ export abstract class EfeitoDeStatus {
     this.empilhamento = opcoes.empilhamento ?? Empilhamento.RENOVAR_DURACAO;
   }
 
+  /** Duração restante em turnos. */
   public get duracao(): number {
     return this.duracaoRestante;
   }
 
+  /** Verdadeiro enquanto ainda houver duração. */
   public get ativo(): boolean {
     return this.duracaoRestante > 0;
   }
 
+  /** Reduz a duração em `quantidade` turnos, sem ficar negativa. */
   public reduzirDuracao(quantidade = 1): void {
     this.duracaoRestante = Math.max(0, this.duracaoRestante - quantidade);
   }
 
+  /**
+   * Renova a duração mantendo o maior valor entre a atual e a nova.
+   * É usada pela política de empilhamento `NENHUM`.
+   */
   public renovarDuracao(duracao: number): void {
     this.duracaoRestante = Math.max(this.duracaoRestante, Math.floor(duracao));
   }
 
-  /** Soma duração e delega o acúmulo de potência para a subclasse. */
+  /**
+   * Soma a duração do novo efeito e delega o acúmulo de potência para a
+   * subclasse (usado pela política `ACUMULAR`).
+   */
   public acumular(outro: EfeitoDeStatus): void {
     this.duracaoRestante += outro.duracao;
     this.aoAcumular(outro);
@@ -74,6 +90,7 @@ export abstract class EfeitoDeStatus {
 
   // --- Ganchos ------------------------------------------------------------
 
+  /** Executado uma única vez, quando o efeito entra no personagem. */
   public aoAplicar(_portador: Personagem): void {
     // Gancho opcional.
   }
@@ -147,6 +164,10 @@ export abstract class EfeitoDeStatus {
 abstract class DanoPorTurno extends EfeitoDeStatus {
   protected potencia: number;
 
+  /**
+   * @param opcoes Dados comuns do efeito (tipo, nome, duração, origem...).
+   * @param potencia Dano aplicado a cada turno; mínimo 1.
+   */
   protected constructor(
     opcoes: OpcoesEfeito,
     potencia: number,
@@ -155,10 +176,12 @@ abstract class DanoPorTurno extends EfeitoDeStatus {
     this.potencia = Math.max(1, potencia);
   }
 
+  /** Dano aplicado a cada turno. */
   public get danoPorTurno(): number {
     return this.potencia;
   }
 
+  /** Aplica o dano direto no portador (sem defesa nem esquiva). */
   public override aoTodoTurno(
     portador: Combatente,
     _contexto: ContextoDeHabilidade,
@@ -166,8 +189,10 @@ abstract class DanoPorTurno extends EfeitoDeStatus {
     portador.sofrerDanoDireto(this.potencia, this.tipoDeDano(), this.origem);
   }
 
+  /** Tipo de dano específico de cada efeito concreto. */
   protected abstract tipoDeDano(): TipoDeDano;
 
+  /** Ao acumular, soma a potência do novo efeito. */
   protected override aoAcumular(outro: EfeitoDeStatus): void {
     if (outro instanceof DanoPorTurno) {
       this.potencia += outro.potencia;
@@ -177,6 +202,7 @@ abstract class DanoPorTurno extends EfeitoDeStatus {
 
 /** Queimadura: dano de fogo por turno. */
 export class Queimadura extends DanoPorTurno {
+  /** @param potencia Dano por turno; @param duracao Turnos; @param origem Quem aplicou. */
   public constructor(potencia: number, duracao: number, origem?: Combatente) {
     super(
       {
@@ -197,6 +223,7 @@ export class Queimadura extends DanoPorTurno {
 
 /** Sangramento: dano físico contínuo, removível por Cura Restauradora. */
 export class Sangramento extends DanoPorTurno {
+  /** @param potencia Dano por turno; @param duracao Turnos; @param origem Quem aplicou. */
   public constructor(potencia: number, duracao: number, origem?: Combatente) {
     super(
       {
@@ -217,6 +244,7 @@ export class Sangramento extends DanoPorTurno {
 
 /** Veneno: dano contínuo, removível por Cura Restauradora. */
 export class Veneno extends DanoPorTurno {
+  /** @param potencia Dano por turno; @param duracao Turnos; @param origem Quem aplicou. */
   public constructor(potencia: number, duracao: number, origem?: Combatente) {
     super(
       {
@@ -243,6 +271,11 @@ export class Veneno extends DanoPorTurno {
 export class Lentidao extends EfeitoDeStatus {
   private readonly reducaoDeAgilidade: number;
 
+  /**
+   * @param reducaoDeAgilidade Fração de redução (0 a 0.9).
+   * @param duracao Turnos de duração.
+   * @param origem Quem aplicou.
+   */
   public constructor(
     reducaoDeAgilidade = 0.35,
     duracao = 2,
@@ -272,6 +305,7 @@ export class Lentidao extends EfeitoDeStatus {
 
 /** Atordoado: o portador perde o turno. */
 export class Atordoado extends EfeitoDeStatus {
+  /** @param duracao Turnos de duração; @param origem Quem aplicou. */
   public constructor(duracao = 1, origem?: Combatente) {
     super({
       tipo: TipoDeEfeito.ATORDOADO,
@@ -285,6 +319,7 @@ export class Atordoado extends EfeitoDeStatus {
 
 /** Molhado: marca de vulnerabilidade a raio. */
 export class Molhado extends EfeitoDeStatus {
+  /** @param duracao Turnos de duração; @param origem Quem aplicou. */
   public constructor(duracao = 2, origem?: Combatente) {
     super({
       tipo: TipoDeEfeito.MOLHADO,
@@ -304,6 +339,7 @@ export class Molhado extends EfeitoDeStatus {
 export class Regeneracao extends EfeitoDeStatus {
   private potencia: number;
 
+  /** @param potencia Cura por turno; @param duracao Turnos; @param origem Quem aplicou. */
   public constructor(potencia: number, duracao: number, origem?: Combatente) {
     super({
       tipo: TipoDeEfeito.REGENERACAO,
@@ -336,6 +372,12 @@ export class Bencao extends EfeitoDeStatus {
   public readonly bonusDeDano: number;
   public readonly reducaoDeDano: number;
 
+  /**
+   * @param bonusDeDano Fração de aumento de dano (ex.: 0.15 = +15%).
+   * @param reducaoDeDano Fração de redução de dano recebido.
+   * @param duracao Turnos de duração.
+   * @param origem Quem aplicou.
+   */
   public constructor(
     bonusDeDano: number,
     reducaoDeDano: number,
@@ -375,6 +417,11 @@ export class Bencao extends EfeitoDeStatus {
 export class PosturaDefensiva extends EfeitoDeStatus {
   public readonly reducaoDeDano: number;
 
+  /**
+   * @param reducaoDeDano Fração de redução do dano recebido.
+   * @param duracao Turnos de duração.
+   * @param origem Quem aplicou.
+   */
   public constructor(reducaoDeDano: number, duracao: number, origem?: Combatente) {
     super({
       tipo: TipoDeEfeito.POSTURA_DEFENSIVA,
@@ -401,6 +448,12 @@ export class GolpePrecisoPreparado extends EfeitoDeStatus {
   public readonly bonusDeDano: number;
   public readonly bonusDeAcerto: number;
 
+  /**
+   * @param bonusDeDano Fração de aumento de dano.
+   * @param bonusDeAcerto Bônus somado à chance de acerto (0 a 1).
+   * @param duracao Turnos de duração.
+   * @param origem Quem aplicou.
+   */
   public constructor(
     bonusDeDano: number,
     bonusDeAcerto: number,
@@ -448,6 +501,11 @@ export class GolpePrecisoPreparado extends EfeitoDeStatus {
 export class Berserk extends EfeitoDeStatus {
   private readonly multiplicadorDeForca: number;
 
+  /**
+   * @param multiplicadorDeForca Fator aplicado à FORÇA (mínimo 1).
+   * @param duracao Turnos de duração.
+   * @param origem Quem aplicou.
+   */
   public constructor(
     multiplicadorDeForca: number,
     duracao: number,
@@ -501,6 +559,12 @@ export class ProtecaoDivina extends EfeitoDeStatus {
   public readonly capacidadeTotal: number;
   private absorvidoTotal = 0;
 
+  /**
+   * @param reducaoDeDano Fração de redução aplicada ao custo pago (0 a 0.95).
+   * @param capacidadeTotal Dano bruto máximo que pode ser absorvido.
+   * @param duracao Turnos de duração.
+   * @param origem Quem aplicou.
+   */
   public constructor(
     reducaoDeDano: number,
     capacidadeTotal: number,

@@ -28,7 +28,9 @@ import {
 } from '../nucleo/Tipos';
 import { ProtecaoDivina } from '../nucleo/EfeitoDeStatus';
 
+/** Ativa a Proteção Divina no modo apropriado ao contexto. */
 class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
+  /** Configura a habilidade como alvo próprio e sem mana. */
   public constructor() {
     super({
       nome: 'Proteção Divina',
@@ -40,6 +42,7 @@ class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
     });
   }
 
+  /** Em SOLO, a proteção vira uma barreira pessoal. */
   protected executarEmSolo(
     usuario: Personagem,
     _contexto: ContextoDeHabilidade,
@@ -48,6 +51,7 @@ class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
     return this.ativar(usuario, ModoDeJogo.SOLO);
   }
 
+  /** Em PARTY, a proteção redireciona o dano dos aliados para o Paladino. */
   protected executarEmParty(
     usuario: Personagem,
     _contexto: ContextoDeHabilidade,
@@ -56,6 +60,10 @@ class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
     return this.ativar(usuario, ModoDeJogo.PARTY);
   }
 
+  /**
+   * Cria o efeito conforme o modo. A redução cresce com o nível (até um teto)
+   * e a capacidade absorvida cresce com a resistência e o nível.
+   */
   private ativar(
     usuario: Personagem,
     modo: ModoDeJogo,
@@ -103,7 +111,9 @@ class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
   }
 }
 
+/** Paladino: tanque que absorve dano dos aliados em PARTY. */
 export class Paladino extends Personagem {
+  /** Modo em que a proteção foi ativada; null quando não está ativa. */
   private modoDaProtecao: ModoDeJogo | null = null;
 
   public constructor(nome: string, nivelInicial = 1) {

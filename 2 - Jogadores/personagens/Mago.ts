@@ -70,7 +70,7 @@ interface OpcoesFeitico {
   readonly avancado?: boolean;
 }
 
-/** Base de todos os feitiços de dano. */
+/** Base de todos os feitiços de dano: concentra o fluxo comum das magias. */
 class FeiticoDeDano extends Habilidade {
   protected readonly elemento: Elemento;
   private readonly multiplicadorDeAtaque: number;
@@ -83,6 +83,10 @@ class FeiticoDeDano extends Habilidade {
   private readonly consomeMolhado: boolean;
   private readonly avancado: boolean;
 
+  /**
+   * Copia as opções do feitiço para os campos internos.
+   * Valores opcionais recebem padrões seguros para evitar `undefined` no uso.
+   */
   public constructor(opcoes: OpcoesFeitico) {
     super({
       nome: opcoes.nome,
@@ -112,12 +116,17 @@ class FeiticoDeDano extends Habilidade {
     );
   }
 
+  /** Toda conjuração bem-sucedida conta para a afinidade do elemento. */
   protected override aoUsarComSucesso(usuario: Personagem): void {
     if (usuario instanceof Mago) {
       usuario.registrarUsoDeElemento(this.elemento);
     }
   }
 
+  /**
+   * Executa o feitiço em cada alvo: calcula dano, aplica efeitos e monta um
+   * texto único com o total. A ordem dos efeitos segue a declaração do feitiço.
+   */
   protected executar(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -192,6 +201,12 @@ class FeiticoDeDano extends Habilidade {
     );
   }
 
+  /**
+   * Aplica os efeitos extras do feitiço (queimadura, lentidão, molhado e
+   * atordoamento). O atordoamento só é sorteado se o alvo já estava lento ou
+   * atordoado, o que torna o controle de grupo uma recompensa por combinar
+   * elementos.
+   */
   private aplicarEfeitosEspecificos(
     usuario: Personagem,
     alvo: Combatente,
@@ -239,6 +254,7 @@ class FeiticoDeDano extends Habilidade {
     return aplicados;
   }
 
+  /** Alvos molhados ou atordoados recebem o bônus elemental. */
   private ehVulneravel(alvo: Combatente): boolean {
     return (
       alvo.temTag(TagDeCombate.MOLHADO) ||
@@ -246,6 +262,7 @@ class FeiticoDeDano extends Habilidade {
     );
   }
 
+  /** Converte o elemento do feitiço no tipo de dano usado pelo combate. */
   private tipoDeDano(): TipoDeDano {
     switch (this.elemento) {
       case Elemento.FOGO:
@@ -385,6 +402,7 @@ class CataclismoArcano extends FeiticoDeDano {
 // Mago
 // ---------------------------------------------------------------------------
 
+/** Mago: dano elemental, controle de grupo e desbloqueio por afinidade. */
 export class Mago extends Personagem {
   /**
    * Contagem de conjurações bem-sucedidas por elemento. A afinidade deixou de
@@ -430,10 +448,12 @@ export class Mago extends Personagem {
     this.usosPorElemento.set(elemento, this.usosDoElemento(elemento) + 1);
   }
 
+  /** Número de usos registrados para o elemento. */
   public usosDoElemento(elemento: Elemento): number {
     return this.usosPorElemento.get(elemento) ?? 0;
   }
 
+  /** Total de conjurações bem-sucedidas, somando os três elementos. */
   public get totalDeConjuracoes(): number {
     return ELEMENTOS.reduce(
       (total, elemento) => total + this.usosDoElemento(elemento),
@@ -527,6 +547,7 @@ export class Mago extends Personagem {
     return Object.freeze(disponiveis);
   }
 
+  /** Texto único com o estado de afinidade, usado na demonstração. */
   public get resumoDeAfinidade(): string {
     const total = this.totalDeConjuracoes;
     const partes = ELEMENTOS.map((elemento) => {
@@ -541,6 +562,7 @@ export class Mago extends Personagem {
     return `Nível ${this.nivel} | ${partes.join(' | ')} | mais usado(s): ${foco}`;
   }
 
+  /** O Mago recupera uma fração da mana máxima por turno. */
   protected override recuperacaoDeManaPorTurno(): number {
     return CONFIG.mago.regeneracaoDeManaPorTurno;
   }

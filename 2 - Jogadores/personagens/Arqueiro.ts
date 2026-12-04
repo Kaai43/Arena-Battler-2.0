@@ -24,6 +24,7 @@ import {
 } from '../nucleo/Tipos';
 
 class TiroCritico extends Habilidade {
+  /** Configura o disparo em área sem custo de mana. */
   public constructor() {
     super({
       nome: 'Tiro Crítico',
@@ -35,6 +36,12 @@ class TiroCritico extends Habilidade {
     });
   }
 
+  /**
+   * Dispara em todos os alvos vivos.
+   *
+   * O multiplicador de crítico cresce com alvos extras (até um teto) e recebe
+   * um bônus se o Arqueiro conseguiu manter distância no turno anterior.
+   */
   protected executar(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -96,7 +103,9 @@ class TiroCritico extends Habilidade {
   }
 }
 
+/** Arqueiro: ataca à distância e ganha bônus enquanto mantém distância. */
 export class Arqueiro extends Personagem {
+  /** Marca se o Arqueiro levou algum ataque corpo a corpo neste turno. */
   private atingidoCorpoACorpoNoTurno = false;
 
   public constructor(nome: string, nivelInicial = 1) {
@@ -119,10 +128,12 @@ export class Arqueiro extends Personagem {
     return [new TiroCritico()];
   }
 
+  /** O ataque básico do Arqueiro é feito à distância. */
   protected override distanciaDoAtaqueBasico(): Distancia {
     return Distancia.DISTANCIA;
   }
 
+  /** Ser atingido corpo a corpo quebra a distância até o fim do turno. */
   protected override aoReceberAtaque(
     ataque: Ataque,
     _resultado: ResultadoDeDano,
@@ -138,6 +149,10 @@ export class Arqueiro extends Personagem {
     // A distância do turno anterior é consolidada em aoFinalizarTurno.
   }
 
+  /**
+   * Se o Arqueiro não foi alcançado corpo a corpo no turno, ele recupera a
+   * distância para o próximo turno.
+   */
   protected override aoFinalizarTurno(_contexto: ContextoDeHabilidade): void {
     if (!this.atingidoCorpoACorpoNoTurno) {
       this.definirDistanciaMantida(true);

@@ -53,6 +53,7 @@ export interface ClasseListada {
   readonly desbloqueada: boolean;
 }
 
+/** Congela os metadados e a lista de requisitos para evitar mutação externa. */
 function congelar(metadados: MetadadosDeClasse): MetadadosDeClasse {
   return Object.freeze({
     ...metadados,
@@ -188,6 +189,7 @@ export class FabricaDePersonagens {
     );
   }
 
+  /** Devolve os metadados de uma classe, lançando erro se ela não existir. */
   public static metadados(classe: ClasseDePersonagem): MetadadosDeClasse {
     const metadados = REGISTRO_DE_CLASSES[classe];
     if (metadados === undefined) {
@@ -197,6 +199,10 @@ export class FabricaDePersonagens {
   }
 }
 
+/**
+ * Monta a descrição textual dos requisitos de uma classe.
+ * É usada na mensagem de erro da fábrica quando a classe ainda está bloqueada.
+ */
 function descreverRequisitos(
   requisitos: readonly RequisitoDeDesbloqueio[],
 ): string {

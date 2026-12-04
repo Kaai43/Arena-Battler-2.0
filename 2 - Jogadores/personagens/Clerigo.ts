@@ -32,7 +32,9 @@ import {
 } from '../nucleo/Tipos';
 import { Bencao } from '../nucleo/EfeitoDeStatus';
 
+/** Buff de grupo que aumenta dano causado e reduz dano recebido. */
 class BencaoDivina extends HabilidadeComAliados {
+  /** Configura a habilidade com custo e cooldown da classe. */
   public constructor() {
     super({
       nome: 'Benção Divina',
@@ -44,6 +46,7 @@ class BencaoDivina extends HabilidadeComAliados {
     });
   }
 
+  /** Em SOLO, afeta apenas o Clérigo e dura mais (bônus de modo). */
   protected executarEmSolo(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -57,6 +60,7 @@ class BencaoDivina extends HabilidadeComAliados {
     );
   }
 
+  /** Em PARTY, aplica a bênção em todos os aliados vivos. */
   protected executarEmParty(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -72,6 +76,10 @@ class BencaoDivina extends HabilidadeComAliados {
     return this.aplicar(usuario, aliados, contexto, 1);
   }
 
+  /**
+   * Monta o efeito de bênção. A duração cresce com nível e Fé, e o carisma
+   * ajusta o resultado final; a potência escala com a eficiência do nível.
+   */
   private aplicar(
     usuario: Personagem,
     alvos: readonly Personagem[],
@@ -126,7 +134,9 @@ class BencaoDivina extends HabilidadeComAliados {
   }
 }
 
+/** Ataque sagrado em área com dano extra contra vulneráveis. */
 class MaoDeDeus extends Habilidade {
+  /** Configura a habilidade com custo e cooldown da classe. */
   public constructor() {
     super({
       nome: 'Mão de Deus',
@@ -138,6 +148,13 @@ class MaoDeDeus extends Habilidade {
     });
   }
 
+  /**
+   * Resolve o dano por alvo e empurra quem sobrevive.
+   *
+   * A vulnerabilidade é decidida por tags de combate. Alvos sem a tag recebem
+   * dano físico baseado apenas na FORÇA, evitando que a magia sagrada seja
+   * eficiente contra qualquer oponente.
+   */
   protected executar(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -211,6 +228,7 @@ class MaoDeDeus extends Habilidade {
   }
 }
 
+/** Clérigo: usa Fé em vez de Inteligência e combina buffs com dano sagrado. */
 export class Clerigo extends Personagem {
   public constructor(nome: string, nivelInicial = 1) {
     super(nome, nivelInicial);

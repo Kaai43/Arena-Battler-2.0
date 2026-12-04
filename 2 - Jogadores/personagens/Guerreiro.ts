@@ -35,6 +35,7 @@ import type {
 
 /** Golpe Preciso: prepara o próximo ataque básico. */
 class GolpePreciso extends Habilidade {
+  /** Configura a habilidade sem custo de mana e com o cooldown da classe. */
   public constructor() {
     super({
       nome: 'Golpe Preciso',
@@ -46,6 +47,10 @@ class GolpePreciso extends Habilidade {
     });
   }
 
+  /**
+   * Cria o efeito do próximo ataque. Os bônus escalam com a eficiência do
+   * nível, por isso um Guerreiro de nível alto recebe mais acerto e dano.
+   */
   protected executar(
     usuario: Personagem,
     _contexto: ContextoDeHabilidade,
@@ -72,6 +77,7 @@ class GolpePreciso extends Habilidade {
 
 /** Postura Defensiva: cria o efeito que habilita contra-ataques. */
 class PosturaDefensivaHabilidade extends Habilidade {
+  /** Configura a habilidade sem custo de mana. */
   public constructor() {
     super({
       nome: 'Postura Defensiva',
@@ -105,6 +111,7 @@ class PosturaDefensivaHabilidade extends Habilidade {
   }
 }
 
+/** Guerreiro: combatente corpo a corpo com preparação e contra-ataque. */
 export class Guerreiro extends Personagem {
   public constructor(nome: string, nivelInicial = 1) {
     super(nome, nivelInicial);
@@ -126,6 +133,11 @@ export class Guerreiro extends Personagem {
     return [new GolpePreciso(), new PosturaDefensivaHabilidade()];
   }
 
+  /**
+   * Contra-ataca ataques corpo a corpo recebidos enquanto a Postura Defensiva
+   * estiver ativa. A flag `contraAtaque` impede que um contra-ataque dispare
+   * outro contra-ataque em cadeia.
+   */
   protected override aoReceberAtaque(
     ataque: Ataque,
     _resultado: ResultadoDeDano,

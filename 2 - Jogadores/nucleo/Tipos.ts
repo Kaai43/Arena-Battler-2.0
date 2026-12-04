@@ -146,22 +146,35 @@ export interface OpcoesDeAtaque {
 
 /** Resultado detalhado de um ataque recebido. */
 export interface ResultadoDeDano {
+  /** Dano antes de defesa, mitigação e interceptação. */
   readonly danoBruto: number;
+  /** Dano evitado por defesa/efeitos do próprio alvo. */
   readonly danoMitigado: number;
+  /** Dano desviado para outro membro da equipe. */
   readonly danoInterceptado: number;
+  /** Dano efetivamente descontado da vida. */
   readonly danoFinal: number;
+  /** Verdadeiro quando a rolagem de acerto falhou. */
   readonly esquivou: boolean;
+  /** Verdadeiro quando a rolagem de crítico foi bem-sucedida. */
   readonly critico: boolean;
+  /** Verdadeiro quando o ataque zerou a vida do alvo. */
   readonly morreu: boolean;
 }
 
 /** Resultado de uma tentativa de usar habilidade. */
 export interface ResultadoDeHabilidade {
+  /** Falso quando a validação ou a execução falhou. */
   readonly sucesso: boolean;
+  /** Texto pronto para exibição no log/interface. */
   readonly mensagem: string;
+  /** Efeitos aplicados com sucesso. */
   readonly efeitos: readonly EfeitoDeStatus[];
+  /** Soma do dano efetivo causado pela habilidade. */
   readonly danoCausado: number;
+  /** Soma da cura efetiva realizada pela habilidade. */
   readonly curaRealizada: number;
+  /** Nomes dos alvos afetados, na ordem de aplicação. */
   readonly alvosAfetados: readonly string[];
 }
 

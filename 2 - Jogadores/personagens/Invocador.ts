@@ -20,7 +20,9 @@ import {
 import { CONFIG, STATUS_BASE } from '../nucleo/Config';
 import { Mago } from './Mago';
 
+/** Invoca um familiar que ataca o alvo e conta para o Enxame Espiritual. */
 class InvocarFamiliar extends Habilidade {
+  /** Lê custo e cooldown da configuração da classe. */
   public constructor() {
     const cfg = CONFIG.invocador.invocarFamiliar;
     super({
@@ -33,6 +35,7 @@ class InvocarFamiliar extends Habilidade {
     });
   }
 
+  /** Causa dano mágico à distância e registra a invocação no Invocador. */
   protected executar(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -72,7 +75,9 @@ class InvocarFamiliar extends Habilidade {
   }
 }
 
+/** Libera os familiares em área; o dano cresce com a quantidade ativa. */
 class EnxameEspiritual extends Habilidade {
+  /** Lê custo e cooldown da configuração da classe. */
   public constructor() {
     const cfg = CONFIG.invocador.enxameEspiritual;
     super({
@@ -85,6 +90,11 @@ class EnxameEspiritual extends Habilidade {
     });
   }
 
+  /**
+   * Aplica o multiplicador de invocações a cada alvo vivo.
+   * Invocações ativas são um recurso acumulado: quanto mais familiares, maior
+   * o dano do enxame.
+   */
   protected executar(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -132,7 +142,9 @@ class EnxameEspiritual extends Habilidade {
   }
 }
 
+/** Invocador: Mago com familiares acumuláveis e magias próprias. */
 export class Invocador extends Mago {
+  /** Quantidade de familiares ativos, limitada pela configuração. */
   private _invocacoesAtivas = 0;
 
   public constructor(nome: string, nivelInicial = 1) {
@@ -143,10 +155,12 @@ export class Invocador extends Mago {
     return ClasseDePersonagem.INVOCADOR;
   }
 
+  /** Quantidade atual de familiares ativos. */
   public get invocacoesAtivas(): number {
     return this._invocacoesAtivas;
   }
 
+  /** Soma uma invocação, respeitando o limite configurado. */
   public registrarInvocacao(): void {
     this._invocacoesAtivas = Math.min(
       CONFIG.invocador.limiteDeInvocacoes,

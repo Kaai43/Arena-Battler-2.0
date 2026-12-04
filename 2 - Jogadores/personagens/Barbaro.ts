@@ -23,7 +23,9 @@ import {
 import { Berserk } from '../nucleo/EfeitoDeStatus';
 import type { Combatente } from '../nucleo/Tipos';
 
+/** Ativa o Berserk: buff de FORÇA com custo de vida no fim do turno. */
 class BerserkHabilidade extends Habilidade {
+  /** Configura a habilidade como alvo próprio e sem mana. */
   public constructor() {
     super({
       nome: 'Berserk',
@@ -35,6 +37,10 @@ class BerserkHabilidade extends Habilidade {
     });
   }
 
+  /**
+   * O multiplicador cresce com a VITALIDADE e com a eficiência do nível: quanto
+   * mais tanque o Bárbaro for, mais FORÇA ganha ao entrar em fúria.
+   */
   protected executar(
     usuario: Personagem,
     _contexto: ContextoDeHabilidade,
@@ -64,7 +70,9 @@ class BerserkHabilidade extends Habilidade {
   }
 }
 
+/** Bárbaro: classe sem mana, especializada em dano bruto e risco calculado. */
 export class Barbaro extends Personagem {
+  /** Acumula o dano do turno para calcular o custo do Berserk. */
   private danoCausadoNoTurno = 0;
 
   public constructor(nome: string, nivelInicial = 1) {
@@ -87,6 +95,7 @@ export class Barbaro extends Personagem {
     return [new BerserkHabilidade()];
   }
 
+  /** Soma o dano efetivo causado para cobrar o custo no fim do turno. */
   protected override aoCausarDano(quantidade: number): void {
     this.danoCausadoNoTurno += quantidade;
   }
@@ -95,6 +104,13 @@ export class Barbaro extends Personagem {
     this.danoCausadoNoTurno = 0;
   }
 
+  /**
+   * Cobra o custo do Berserk no fim do turno.
+   *
+   * A vida nunca chega a zero por esse custo: o dano é limitado para deixar ao
+   * menos `vidaMinimaGarantida` PV. Se o custo calculado excederia esse piso, o
+   * efeito é encerrado na hora, representando o Bárbaro saindo da fúria.
+   */
   protected override aoFinalizarTurno(_contexto: ContextoDeHabilidade): void {
     if (
       this.temEfeito(TipoDeEfeito.BERSERK) &&
