@@ -31,6 +31,7 @@ import {
   TipoDeDano,
 } from '../nucleo/Tipos';
 import { Bencao } from '../nucleo/EfeitoDeStatus';
+import { criarHabilidadesDeClerigo } from './ClerigoHabilidades';
 
 /** Buff de grupo que aumenta dano causado e reduz dano recebido. */
 class BencaoDivina extends HabilidadeComAliados {
@@ -254,7 +255,11 @@ export class Clerigo extends Personagem {
   }
 
   protected criarHabilidades(): Habilidade[] {
-    return [new BencaoDivina(), new MaoDeDeus()];
+    return [
+      new BencaoDivina(),
+      new MaoDeDeus(),
+      ...criarHabilidadesDeClerigo(),
+    ];
   }
 
   /** Fé substitui Inteligência: o Clérigo não pode ler nem distribuir INT. */
