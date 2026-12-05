@@ -180,6 +180,11 @@ export class Invocador extends Mago {
     ];
   }
 
+  /** Não herda as magias elementais novas do Mago. */
+  protected override incluirMagiasElementais(): boolean {
+    return false;
+  }
+
   protected override recuperacaoDeManaPorTurno(): number {
     return CONFIG.invocador.regeneracaoDeManaPorTurno;
   }

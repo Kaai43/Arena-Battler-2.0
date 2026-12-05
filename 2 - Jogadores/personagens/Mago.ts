@@ -12,6 +12,7 @@ import type { EfeitoDeStatus } from '../nucleo/EfeitoDeStatus';
 import type { ResultadoDeHabilidade } from '../nucleo/Tipos';
 import { Habilidade } from '../nucleo/Habilidade';
 import { Personagem } from '../nucleo/Personagem';
+import { criarMagiasElementais } from './MagoHabilidades';
 import { CONFIG, STATUS_BASE } from '../nucleo/Config';
 import {
   Atributo,
@@ -431,7 +432,7 @@ export class Mago extends Personagem {
   }
 
   protected criarHabilidades(): Habilidade[] {
-    return [
+    const basicas: Habilidade[] = [
       new BolaDeFogo(),
       new LancaDeGelo(),
       new DescargaEletrica(),
@@ -441,6 +442,54 @@ export class Mago extends Personagem {
       new RessonanciaElemental(),
       new CataclismoArcano(),
     ];
+    if (!this.incluirMagiasElementais()) {
+      return basicas;
+    }
+    return [
+      ...basicas,
+      ...criarMagiasElementais({
+        focoFogo: (usuario) =>
+          usuario instanceof Mago && usuario.focoEmElemento(Elemento.FOGO),
+        focoGelo: (usuario) =>
+          usuario instanceof Mago && usuario.focoEmElemento(Elemento.GELO),
+        focoRaio: (usuario) =>
+          usuario instanceof Mago && usuario.focoEmElemento(Elemento.RAIO),
+        maestria: (usuario) =>
+          usuario instanceof Mago && usuario.temMaestriaElemental,
+      }),
+    ];
+  }
+
+  /**
+   * Gancho de herança: Invocador e Necromante sobrescrevem para `false` e não
+   * recebem as magias elementais novas.
+   */
+  protected incluirMagiasElementais(): boolean {
+    return true;
+  }
+
+  /**
+   * Foco em um elemento: usos suficientes e pelo menos o dobro de cada outro.
+   * Método puro para ser testável sem combate.
+   */
+  public focoEmElemento(elemento: Elemento): boolean {
+    const config = CONFIG.mago.desbloqueio;
+    const usos = this.usosDoElemento(elemento);
+    if (usos < config.usosParaFoco) {
+      return false;
+    }
+    return ELEMENTOS.filter((outro) => outro !== elemento).every(
+      (outro) =>
+        usos >= config.razaoMinimaParaFoco * this.usosDoElemento(outro),
+    );
+  }
+
+  /** Maestria: usos mínimos em cada um dos três elementos. */
+  public get temMaestriaElemental(): boolean {
+    const minimo = CONFIG.mago.desbloqueio.usosPorElementoParaMaestria;
+    return ELEMENTOS.every(
+      (elemento) => this.usosDoElemento(elemento) >= minimo,
+    );
   }
 
   /** Registra uma conjuração bem-sucedida do elemento. */
