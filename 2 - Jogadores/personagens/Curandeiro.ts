@@ -25,7 +25,7 @@ import {
   TipoDeAlvo,
   TipoDeEfeito,
 } from '../nucleo/Tipos';
-import { Regeneracao } from '../nucleo/EfeitoDeStatus';
+import { Regeneracao, EfeitoDeBarreira } from '../nucleo/EfeitoDeStatus';
 
 /** Potência base de uma cura do Curandeiro. */
 function potenciaDeCura(usuario: Personagem, eficiencia: number): number {
@@ -218,6 +218,204 @@ class CuraRestauradora extends HabilidadeComAliados {
   }
 }
 
+/** Cura em grupo: versão de área da Cura Simples. */
+class CuraEmGrupo extends HabilidadeComAliados {
+  public constructor() {
+    const cfg = CONFIG.curandeiro.curaEmGrupo;
+    super({
+      nome: 'Cura em Grupo',
+      descricao:
+        'Cura todos os aliados vivos com metade da potência da Cura Simples.',
+      tipoDeAlvo: TipoDeAlvo.ALIADOS_EM_GRUPO,
+      custoDeManaBase:
+        CONFIG.curandeiro.curaSimples.custoDeMana *
+        cfg.multiplicadorDeCustoDaCuraSimples,
+      cooldownBase: cfg.cooldown,
+      nivelMinimoDesbloqueio: cfg.nivelMinimo,
+    });
+  }
+
+  protected executarEmSolo(
+    usuario: Personagem,
+    contexto: ContextoDeHabilidade,
+    _alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    return this.curar(
+      usuario,
+      [usuario],
+      contexto,
+      CONFIG.curandeiro.curaSimples.bonusModoSolo,
+    );
+  }
+
+  protected executarEmParty(
+    usuario: Personagem,
+    contexto: ContextoDeHabilidade,
+    alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    const aliados = alvos.filter(
+      (alvo): alvo is Personagem =>
+        alvo instanceof Personagem && alvo.estaVivo(),
+    );
+    if (aliados.length === 0) {
+      return this.falha('Nenhum aliado vivo para Cura em Grupo.');
+    }
+    return this.curar(usuario, aliados, contexto, 1);
+  }
+
+  private curar(
+    usuario: Personagem,
+    alvos: readonly Personagem[],
+    _contexto: ContextoDeHabilidade,
+    multiplicadorDeModo: number,
+  ): ResultadoDeHabilidade {
+    const cfg = CONFIG.curandeiro.curaEmGrupo;
+    const potencia =
+      potenciaDeCura(usuario, usuario.eficienciaDasHabilidades) *
+      cfg.multiplicadorDePotencia *
+      multiplicadorDeModo;
+
+    let curaTotal = 0;
+    const afetados: string[] = [];
+    for (const alvo of alvos) {
+      if (!alvo.estaVivo()) continue;
+      curaTotal += alvo.curar(potencia, usuario);
+      afetados.push(alvo.nome);
+    }
+
+    if (afetados.length === 0) {
+      return this.falha('Nenhum aliado pôde ser curado.');
+    }
+    return this.sucesso(
+      `${usuario.nome} usa Cura em Grupo em ${afetados.join(
+        ', ',
+      )}: +${Math.round(curaTotal)} PV.`,
+      { curaRealizada: curaTotal, alvosAfetados: afetados },
+    );
+  }
+}
+
+/** Escudo de Luz: barreira em um aliado, proporcional à potência de cura. */
+class EscudoDeLuz extends HabilidadeComAliados {
+  public constructor() {
+    const cfg = CONFIG.curandeiro.escudoDeLuz;
+    super({
+      nome: 'Escudo de Luz',
+      descricao:
+        'Cria uma barreira que absorve dano de um aliado por 3 turnos.',
+      tipoDeAlvo: TipoDeAlvo.ALIADO,
+      custoDeManaBase: cfg.custoDeMana,
+      cooldownBase: cfg.cooldown,
+      nivelMinimoDesbloqueio: cfg.nivelMinimo,
+    });
+  }
+
+  protected executarEmSolo(
+    usuario: Personagem,
+    _contexto: ContextoDeHabilidade,
+    _alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    return this.aplicar(usuario, usuario);
+  }
+
+  protected executarEmParty(
+    usuario: Personagem,
+    _contexto: ContextoDeHabilidade,
+    alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    const alvo = alvos.find(
+      (candidato): candidato is Personagem =>
+        candidato instanceof Personagem && candidato.estaVivo(),
+    );
+    if (alvo === undefined) {
+      return this.falha('Nenhum aliado válido para Escudo de Luz.');
+    }
+    return this.aplicar(usuario, alvo);
+  }
+
+  private aplicar(
+    usuario: Personagem,
+    alvo: Personagem,
+  ): ResultadoDeHabilidade {
+    const cfg = CONFIG.curandeiro.escudoDeLuz;
+    const capacidade =
+      potenciaDeCura(usuario, usuario.eficienciaDasHabilidades) *
+      cfg.multiplicadorDePotencia;
+
+    alvo.removerEfeito(TipoDeEfeito.BARREIRA_DE_LUZ);
+    const barreira = new EfeitoDeBarreira(
+      TipoDeEfeito.BARREIRA_DE_LUZ,
+      'Escudo de Luz',
+      capacidade,
+      cfg.duracao,
+      usuario,
+    );
+    alvo.aplicarEfeito(barreira);
+
+    return this.sucesso(
+      `${usuario.nome} envolve ${alvo.nome} em Escudo de Luz: ${Math.round(
+        capacidade,
+      )} de absorção por ${cfg.duracao} turnos.`,
+      { efeitos: [barreira], alvosAfetados: [alvo.nome] },
+    );
+  }
+}
+
+/** Reviver: traz um aliado morto de volta em PARTY, uma vez por combate. */
+class Reviver extends HabilidadeComAliados {
+  public constructor() {
+    const cfg = CONFIG.curandeiro.reviver;
+    super({
+      nome: 'Reviver',
+      descricao:
+        'Revive um aliado morto com 30% da vida máxima. Indisponível em SOLO.',
+      tipoDeAlvo: TipoDeAlvo.ALIADO,
+      custoDeManaBase: cfg.custoDeMana,
+      cooldownBase: cfg.cooldown,
+      nivelMinimoDesbloqueio: cfg.nivelMinimo,
+      usosMaximosPorCombate: cfg.usosMaximosPorCombate,
+    });
+  }
+
+  protected permiteAlvoMorto(): boolean {
+    return true;
+  }
+
+  protected executarEmSolo(
+    _usuario: Personagem,
+    _contexto: ContextoDeHabilidade,
+    _alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    return this.falha('Reviver é indisponível em SOLO.');
+  }
+
+  protected executarEmParty(
+    usuario: Personagem,
+    _contexto: ContextoDeHabilidade,
+    alvos: readonly Combatente[],
+  ): ResultadoDeHabilidade {
+    const alvo = alvos.find(
+      (candidato): candidato is Personagem =>
+        candidato instanceof Personagem && !candidato.estaVivo(),
+    );
+    if (alvo === undefined) {
+      return this.falha('Nenhum aliado morto válido para Reviver.');
+    }
+
+    const cfg = CONFIG.curandeiro.reviver;
+    if (!alvo.revivir(cfg.fracaoDaVidaMaxima)) {
+      return this.falha(`${alvo.nome} não pôde ser revivido.`);
+    }
+
+    return this.sucesso(
+      `${usuario.nome} revive ${alvo.nome} com ${Math.round(
+        alvo.pontosDeVida,
+      )} PV.`,
+      { curaRealizada: alvo.pontosDeVida, alvosAfetados: [alvo.nome] },
+    );
+  }
+}
+
 /** Curandeiro: suporte com cura direta e limpeza de efeitos. */
 export class Curandeiro extends Personagem {
   public constructor(nome: string, nivelInicial = 1) {
@@ -237,6 +435,12 @@ export class Curandeiro extends Personagem {
   }
 
   protected criarHabilidades(): HabilidadeComAliados[] {
-    return [new CuraSimples(), new CuraRestauradora()];
+    return [
+      new CuraSimples(),
+      new CuraRestauradora(),
+      new CuraEmGrupo(),
+      new EscudoDeLuz(),
+      new Reviver(),
+    ];
   }
 }
