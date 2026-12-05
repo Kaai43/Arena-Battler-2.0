@@ -1,0 +1,10 @@
+{
+  "name": "arena-de-batalha-2.0",
+  "version": "0.0.0",
+  "private": true,
+  "description": "RPG de batalhas por turnos em TypeScript puro (domínio + testes).",
+  "scripts": {
+    "test": "npx -y -p typescript tsc -p tsconfig.json && node .tmp-tests/tests/run.js",
+    "typecheck": "npx -y -p typescript tsc -p tsconfig.json --noEmit"
+  }
+}

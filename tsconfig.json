@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "commonjs",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true,
+    "rootDir": ".",
+    "outDir": ".tmp-tests"
+  },
+  "include": ["tests/**/*.ts", "2 - Jogadores/**/*.ts", "3 - Mecanicas/**/*.ts"],
+  "exclude": ["1 - Design/**"]
+}
