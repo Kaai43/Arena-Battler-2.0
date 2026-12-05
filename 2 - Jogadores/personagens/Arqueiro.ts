@@ -21,7 +21,9 @@ import {
   Distancia,
   TipoDeAlvo,
   TipoDeDano,
+  TipoDeEfeito,
 } from '../nucleo/Tipos';
+import { criarHabilidadesDeArqueiro } from './ArqueiroHabilidades';
 
 class TiroCritico extends Habilidade {
   /** Configura o disparo em área sem custo de mana. */
@@ -59,10 +61,13 @@ class TiroCritico extends Habilidade {
       ? config.bonusSeMantiverDistancia
       : 0;
 
-    const chanceCritica = Math.min(
-      1,
-      usuario.chanceDeCriticoBase + config.bonusDeChanceCritica * eficiencia,
-    );
+    const chanceCritica = usuario.temEfeito(TipoDeEfeito.MIRA_AFIADA)
+      ? 1
+      : Math.min(
+          1,
+          usuario.chanceDeCriticoBase +
+            config.bonusDeChanceCritica * eficiencia,
+        );
     const multiplicadorCritico =
       config.multiplicadorCriticoBase + bonusPorAlvos + bonusDistancia;
 
@@ -92,6 +97,9 @@ class TiroCritico extends Habilidade {
     }
 
     const detalhesDistancia = bonusDistancia > 0 ? ' (distância mantida)' : '';
+    if (usuario.temEfeito(TipoDeEfeito.MIRA_AFIADA)) {
+      usuario.removerEfeito(TipoDeEfeito.MIRA_AFIADA);
+    }
     return this.sucesso(
       `${usuario.nome} dispara um Tiro Crítico${detalhesDistancia} em ${atingidos.join(
         ', ',
@@ -125,7 +133,7 @@ export class Arqueiro extends Personagem {
   }
 
   protected criarHabilidades(): Habilidade[] {
-    return [new TiroCritico()];
+    return [new TiroCritico(), ...criarHabilidadesDeArqueiro()];
   }
 
   /** O ataque básico do Arqueiro é feito à distância. */
