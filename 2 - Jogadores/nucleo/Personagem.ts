@@ -1,9 +1,14 @@
 /**
  * Classe base abstrata de todos os personagens.
  *
- * Toda a lógica comum do jogo vive aqui: vida, mana, XP, níveis, atributos,
- * efeitos de status, cooldowns, dano, cura e uso de habilidades. As classes
- * concretas apenas definem status, habilidades e pequenos ganchos.
+ * Este arquivo concentra o que é comum a qualquer personagem: vida, mana, XP,
+ * níveis, atributos, efeitos de status, cooldowns, dano, cura e uso de
+ * habilidades. As classes concretas (Guerreiro, Mago etc.) definem apenas os
+ * atributos iniciais, as habilidades e alguns ganchos de comportamento.
+ *
+ * Regra importante: nenhuma regra de combate "de fora" vive aqui. A classe
+ * recebe um ContextoDeHabilidade (modo, aliados, inimigos e RNG) e devolve
+ * resultados; quem orquestra a batalha é o módulo de combate.
  */
 
 import type { ContextoDeHabilidade } from './Tipos';
@@ -42,6 +47,41 @@ import {
   limitar,
   xpNecessarioParaProximoNivel,
 } from './Config';
+
+/**
+ * Efeitos que também precisam existir como "tag" de combate.
+ *
+ * Exemplo: ficar Molhado permite que ataques de raio causem dano extra, e essa
+ * consulta é feita por tag. O efeito continua sendo a fonte da verdade; a tag é
+ * apenas uma forma rápida de consulta.
+ */
+const TAGS_DE_EFEITO: Partial<Record<TipoDeEfeito, TagDeCombate>> = {
+  [TipoDeEfeito.MOLHADO]: TagDeCombate.MOLHADO,
+  [TipoDeEfeito.ATORDOADO]: TagDeCombate.ATORDOADO,
+};
+
+/** Resultado interno da etapa de interceptação de dano pela equipe. */
+interface DanoAposInterceptacao {
+  /** Quanto do dano ainda precisa ser aplicado ao alvo original. */
+  readonly restante: number;
+  /** Quanto foi efetivamente desviado para outros membros. */
+  readonly interceptado: number;
+}
+
+/** Resultado interno do cálculo de dano bruto, antes da defesa do alvo. */
+interface DanoBrutoCalculado {
+  readonly valor: number;
+  readonly critico: boolean;
+}
+
+/**
+ * Base de todos os personagens jogáveis.
+ *
+ * A classe implementa o contrato `Combatente` e oferece métodos públicos para
+ * consultar estado, receber dano, curar, ganhar XP, distribuir pontos, aplicar
+ * efeitos, usar habilidades e atacar. Subclasses customizam o comportamento
+ * sobrescrevendo os ganchos `protected` no fim do arquivo.
+ */
 export abstract class Personagem implements Combatente {
   private readonly nomeInterno: string;
   private nivelAtual: number;
@@ -57,6 +97,13 @@ export abstract class Personagem implements Combatente {
   private readonly tagsInternas: Set<TagDeCombate>;
   private distanciaMantidaFlag: boolean;
 
+  /**
+   * Inicializa o estado comum do personagem.
+   *
+   * @param nome Nome exibido; não pode ser vazio.
+   * @param nivelInicial Nível inicial; é arredondado para baixo e limitado
+   *   entre 1 e `CONFIG.nivelMaximo`.
+   */
   protected constructor(nome: string, nivelInicial = 1) {
     const nomeLimpo = nome.trim();
     if (nomeLimpo.length === 0) {
@@ -77,6 +124,8 @@ export abstract class Personagem implements Combatente {
     this.tagsInternas = new Set<TagDeCombate>();
     this.distanciaMantidaFlag = true;
 
+    // A vida e a mana começam cheias. As habilidades são criadas por último
+    // porque algumas dependem dos atributos já definidos.
     this.pontosDeVidaAtuais = this.pontosDeVidaMaximos;
     this.manaAtual = this.manaMaxima;
     this.habilidadesInternas = [...this.criarHabilidades()];
@@ -86,44 +135,53 @@ export abstract class Personagem implements Combatente {
   // Contrato abstrato
   // -----------------------------------------------------------------------
 
+  /** Classe do personagem (usada em mensagens e no registro da fábrica). */
   public abstract get classe(): ClasseDePersonagem;
 
+  /** Indica se a classe usa mana; quem não usa tem mana máxima zero. */
   public abstract get usaMana(): boolean;
 
-  /** Define o mapa de status base nível 1 da classe. */
+  /** Define os atributos base da classe no nível 1. */
   protected abstract definirAtributosBase(): Readonly<Record<Atributo, number>>;
 
-  /** Cria as habilidades da classe. */
+  /** Cria a lista de habilidades da classe. */
   protected abstract criarHabilidades(): Habilidade[];
 
   // -----------------------------------------------------------------------
   // Getters públicos
   // -----------------------------------------------------------------------
 
+  /** Nome exibido do personagem. */
   public get nome(): string {
     return this.nomeInterno;
   }
 
+  /** Nível atual (de 1 a `CONFIG.nivelMaximo`). */
   public get nivel(): number {
     return this.nivelAtual;
   }
 
+  /** XP acumulado em direção ao próximo nível. */
   public get xp(): number {
     return this.xpAtual;
   }
 
+  /** XP necessário para alcançar o próximo nível. */
   public get xpParaProximoNivel(): number {
     return xpNecessarioParaProximoNivel(this.nivelAtual);
   }
 
+  /** Pontos de atributo ainda não distribuídos. */
   public get pontosDisponiveis(): number {
     return this.pontosDisponiveisAtuais;
   }
 
+  /** Vida atual (nunca negativa). */
   public get pontosDeVida(): number {
     return this.pontosDeVidaAtuais;
   }
 
+  /** Vida máxima considerando vitalidade e nível. */
   public get pontosDeVidaMaximos(): number {
     return calcularPontosDeVidaMaximos(
       this.atributo(Atributo.VITALIDADE),
@@ -131,23 +189,28 @@ export abstract class Personagem implements Combatente {
     );
   }
 
+  /** Mana atual. */
   public get mana(): number {
     return this.manaAtual;
   }
 
+  /** Mana máxima; zero para classes que não usam mana. */
   public get manaMaxima(): number {
     if (!this.usaMana) return 0;
     return calcularManaMaxima(this.atributoDeFoco(), this.nivelAtual);
   }
 
+  /** Ataque físico calculado a partir da FORÇA e do nível. */
   public get ataqueFisico(): number {
     return calcularAtaqueFisico(this.atributo(Atributo.FORCA), this.nivelAtual);
   }
 
+  /** Ataque mágico calculado a partir do atributo de foco e do nível. */
   public get ataqueMagico(): number {
     return calcularAtaqueMagico(this.atributoDeFoco(), this.nivelAtual);
   }
 
+  /** Defesa contra dano físico. */
   public get defesaFisica(): number {
     return calcularDefesaFisica(
       this.atributo(Atributo.RESISTENCIA),
@@ -155,6 +218,7 @@ export abstract class Personagem implements Combatente {
     );
   }
 
+  /** Defesa contra dano mágico. */
   public get defesaMagica(): number {
     return calcularDefesaMagica(
       this.atributoDeFoco(),
@@ -162,71 +226,89 @@ export abstract class Personagem implements Combatente {
     );
   }
 
+  /** Valor de esquiva (fração usada no cálculo de acerto). */
   public get esquiva(): number {
     return calcularEsquiva(this.atributo(Atributo.AGILIDADE));
   }
 
+  /** Iniciativa, usada pelo módulo de combate para ordenar turnos. */
   public get iniciativa(): number {
     return this.atributo(Atributo.AGILIDADE);
   }
 
+  /** Chance de crítico base, antes de bônus de efeitos. */
   public get chanceDeCriticoBase(): number {
     return calcularChanceDeCritico(this.atributo(Atributo.AGILIDADE));
   }
 
+  /** Eficiência das habilidades, que cresce com o nível. */
   public get eficienciaDasHabilidades(): number {
     return eficienciaHabilidade(this.nivelAtual);
   }
 
+  /** Cópia imutável das habilidades conhecidas. */
   public get habilidades(): readonly Habilidade[] {
     return Object.freeze([...this.habilidadesInternas]);
   }
 
+  /** Cópia imutável dos efeitos ativos. */
   public get efeitosAtivos(): readonly EfeitoDeStatus[] {
     return Object.freeze([...this.efeitosInternos]);
   }
 
+  /** Cópia das tags de combate ativas. */
   public get tags(): ReadonlySet<TagDeCombate> {
     return new Set(this.tagsInternas);
   }
 
+  /** O personagem só age se estiver vivo e não estiver atordoado. */
   public get podeAgir(): boolean {
     return this.estaVivo() && !this.temEfeito(TipoDeEfeito.ATORDOADO);
   }
 
+  /** Equipe à qual o personagem pertence, ou null. */
   public get equipe(): Equipe | null {
     return this.equipeInterna;
   }
 
+  /** Indica se o personagem está mantendo distância dos inimigos. */
   public get estaMantendoDistancia(): boolean {
     return this.distanciaMantidaFlag;
   }
 
+  /** Retorna true enquanto houver vida. */
   public estaVivo(): boolean {
     return this.pontosDeVidaAtuais > 0;
   }
 
+  /** Consulta uma tag de combate pelo identificador. */
   public temTag(tag: TagDeCombate): boolean {
     return this.tagsInternas.has(tag);
   }
 
+  /** Consulta se existe algum efeito ativo do tipo informado. */
   public temEfeito(tipo: TipoDeEfeito): boolean {
     return this.efeitosInternos.some((efeito) => efeito.tipo === tipo);
   }
 
+  /** Devolve o primeiro efeito ativo do tipo informado, se existir. */
   public obterEfeito(tipo: TipoDeEfeito): EfeitoDeStatus | undefined {
     return this.efeitosInternos.find((efeito) => efeito.tipo === tipo);
   }
 
+  /** Procura uma habilidade pelo nome, ignorando maiúsculas/minúsculas. */
   public obterHabilidade(nome: string): Habilidade | undefined {
+    const nomeProcurado = nome.trim().toLowerCase();
     return this.habilidadesInternas.find(
-      (habilidade) => habilidade.nome.toLowerCase() === nome.trim().toLowerCase(),
+      (habilidade) => habilidade.nome.toLowerCase() === nomeProcurado,
     );
   }
 
   /**
-   * Retorna o atributo efetivo (base + pontos distribuídos + efeitos).
-   * Lança erro para atributos que a classe não possui.
+   * Retorna o valor efetivo de um atributo.
+   *
+   * O valor soma: base da classe + pontos distribuídos + modificadores de
+   * efeitos. Lança erro se a classe não utiliza o atributo.
    */
   public atributo(atributo: Atributo): number {
     if (!this.atributoEhPermitido(atributo)) {
@@ -237,7 +319,7 @@ export abstract class Personagem implements Combatente {
     return this.atributosEfetivos()[atributo];
   }
 
-  /** Cópia imutável dos atributos efetivos. */
+  /** Cópia imutável de todos os atributos efetivos. */
   public atributos(): Readonly<Record<Atributo, number>> {
     return Object.freeze({ ...this.atributosEfetivos() });
   }
@@ -246,6 +328,16 @@ export abstract class Personagem implements Combatente {
   // Dano e cura
   // -----------------------------------------------------------------------
 
+  /**
+   * Aplica um ataque ao personagem e devolve o detalhamento do dano.
+   *
+   * A ordem das etapas é importante para preservar o balanceamento:
+   * 1. rolagem de acerto (pode esquivar);
+   * 2. cálculo do dano bruto e do crítico;
+   * 3. interceptação por aliados (Paladino), antes da defesa do alvo;
+   * 4. mitigação pela defesa e por efeitos;
+   * 5. aplicação do dano e chamada do gancho `aoReceberAtaque`.
+   */
   public receberDano(
     ataque: Ataque,
     contexto: ContextoDeHabilidade,
@@ -254,53 +346,24 @@ export abstract class Personagem implements Combatente {
       return this.resultadoVazio();
     }
 
-    // A fonte de aleatoriedade é sempre fornecida pelo módulo de combate.
     const flags = ataque.flags ?? {};
 
-    if (!flags.ignorarAcerto) {
-      const chance = limitar(ataque.chanceDeAcerto, 0, 1);
-      if (contexto.proximoAleatorio() > chance) {
-        return {
-          danoBruto: ataque.danoBruto,
-          danoMitigado: ataque.danoBruto,
-          danoInterceptado: 0,
-          danoFinal: 0,
-          esquivou: true,
-          critico: false,
-          morreu: false,
-        };
-      }
+    if (!flags.ignorarAcerto && this.esquivouDoAtaque(ataque, contexto)) {
+      return this.criarResultadoDeEsquiva(ataque);
     }
 
-    let danoBruto = Math.max(0, ataque.danoBruto);
-    const critico =
-      !flags.semCritico &&
-      contexto.proximoAleatorio() < ataque.chanceDeCritico;
-    if (critico) {
-      danoBruto *= ataque.multiplicadorCritico;
-    }
-    danoBruto = Math.max(CONFIG.danoMinimo, danoBruto);
+    const danoBrutoCalculado = this.calcularDanoBruto(ataque, flags, contexto);
+    const danoBruto = danoBrutoCalculado.valor;
 
-    let danoRestante = danoBruto;
-    let danoInterceptado = 0;
-
-    // A interceptação acontece antes da mitigação do alvo (ver Paladino).
-    if (this.equipeInterna !== null && !flags.danoRedirecionado) {
-      const ataqueInterceptavel: Ataque = {
-        ...ataque,
-        danoBruto: danoRestante,
-        flags: { ...flags },
-      };
-      const restante = this.equipeInterna.interceptarDano(
-        this,
-        ataqueInterceptavel,
-        contexto,
-      );
-      danoInterceptado = Math.max(0, danoRestante - Math.max(0, restante));
-      danoRestante = Math.max(0, restante);
-    }
-
+    const interceptacao = this.interceptarDanoComEquipe(
+      ataque,
+      flags,
+      danoBruto,
+      contexto,
+    );
+    let danoRestante = interceptacao.restante;
     let danoMitigado = 0;
+
     if (danoRestante > 0) {
       const mitigacao = Math.max(
         0,
@@ -309,6 +372,7 @@ export abstract class Personagem implements Combatente {
       danoMitigado = Math.min(danoRestante, mitigacao);
       danoRestante -= danoMitigado;
 
+      // Efeitos como Postura Defensiva e Bênção alteram o dano restante.
       for (const efeito of [...this.efeitosInternos]) {
         danoRestante = Math.max(
           0,
@@ -316,8 +380,9 @@ export abstract class Personagem implements Combatente {
         );
       }
 
-      // Dano mínimo apenas quando o ataque realmente atingiu este personagem.
-      if (danoInterceptado < danoBruto) {
+      // O dano mínimo só vale quando o ataque realmente atingiu este alvo.
+      // Se todo o dano foi interceptado, não há dano residual a garantir.
+      if (interceptacao.interceptado < danoBruto) {
         danoRestante = Math.max(CONFIG.danoMinimo, danoRestante);
       }
     }
@@ -330,11 +395,14 @@ export abstract class Personagem implements Combatente {
 
     const resultado: ResultadoDeDano = {
       danoBruto,
-      danoMitigado: Math.max(0, danoBruto - danoFinal - danoInterceptado),
-      danoInterceptado,
+      danoMitigado: Math.max(
+        0,
+        danoBruto - danoFinal - interceptacao.interceptado,
+      ),
+      danoInterceptado: interceptacao.interceptado,
       danoFinal,
       esquivou: false,
-      critico,
+      critico: danoBrutoCalculado.critico,
       morreu: !this.estaVivo(),
     };
 
@@ -342,7 +410,10 @@ export abstract class Personagem implements Combatente {
     return resultado;
   }
 
-  /** Dano direto, sem defesa, esquiva ou interceptação. Usado por DoT etc. */
+  /**
+   * Dano direto, sem acerto, defesa ou interceptação.
+   * Usado por efeitos de dano por turno e por custos de habilidades.
+   */
   public sofrerDanoDireto(
     quantidade: number,
     _tipo: TipoDeDano = TipoDeDano.FISICO,
@@ -359,6 +430,10 @@ export abstract class Personagem implements Combatente {
     return dano;
   }
 
+  /**
+   * Cura o personagem sem passar do máximo.
+   * Efeitos ativos podem alterar a quantidade curada.
+   */
   public curar(quantidade: number, _origem?: Combatente): number {
     if (!this.estaVivo() || !Number.isFinite(quantidade) || quantidade <= 0) {
       return 0;
@@ -367,12 +442,19 @@ export abstract class Personagem implements Combatente {
     for (const efeito of [...this.efeitosInternos]) {
       cura = efeito.modificarCuraRecebida(this, cura);
     }
-    const espacoLivre = Math.max(0, this.pontosDeVidaMaximos - this.pontosDeVidaAtuais);
+    const espacoLivre = Math.max(
+      0,
+      this.pontosDeVidaMaximos - this.pontosDeVidaAtuais,
+    );
     const curado = Math.min(espacoLivre, Math.floor(cura));
     this.pontosDeVidaAtuais += curado;
     return curado;
   }
 
+  /**
+   * Tenta gastar mana. Retorna false (sem alterar nada) se não houver saldo.
+   * Lança erro para valores inválidos, pois isso indica um bug de programação.
+   */
   public gastarMana(valor: number): boolean {
     if (!Number.isFinite(valor) || valor < 0) {
       throw new Error('O valor de mana a gastar deve ser finito e não negativo.');
@@ -384,9 +466,15 @@ export abstract class Personagem implements Combatente {
     return true;
   }
 
+  /**
+   * Recupera mana sem ultrapassar o máximo.
+   * Retorna a quantidade efetivamente recuperada.
+   */
   public recuperarMana(valor: number): number {
     if (!Number.isFinite(valor) || valor < 0) {
-      throw new Error('O valor de mana a recuperar deve ser finito e não negativo.');
+      throw new Error(
+        'O valor de mana a recuperar deve ser finito e não negativo.',
+      );
     }
     const espacoLivre = Math.max(0, this.manaMaxima - this.manaAtual);
     const recuperado = Math.min(espacoLivre, valor);
@@ -394,6 +482,7 @@ export abstract class Personagem implements Combatente {
     return recuperado;
   }
 
+  /** Restaura vida, mana, efeitos e cooldowns ao estado inicial da classe. */
   public recuperarTotalmente(): void {
     this.pontosDeVidaAtuais = this.pontosDeVidaMaximos;
     this.manaAtual = this.manaMaxima;
@@ -409,6 +498,10 @@ export abstract class Personagem implements Combatente {
   // Progressão
   // -----------------------------------------------------------------------
 
+  /**
+   * Adiciona XP e sobe quantos níveis forem possíveis.
+   * Retorna o número de níveis ganhos.
+   */
   public ganharXp(quantidade: number): number {
     if (!Number.isFinite(quantidade) || quantidade < 0) {
       throw new Error('A quantidade de XP deve ser finita e não negativa.');
@@ -423,18 +516,17 @@ export abstract class Personagem implements Combatente {
       this.xpAtual >= this.xpParaProximoNivel
     ) {
       this.xpAtual -= this.xpParaProximoNivel;
-      if (this.subirDeNivel()) {
-        niveisSubidos += 1;
-      } else {
+      if (!this.subirDeNivel()) {
         break;
       }
+      niveisSubidos += 1;
     }
     return niveisSubidos;
   }
 
   /**
-   * Distribui pontos de status. Rejeita atributo inexistente na classe,
-   * quantidade inválida e saldo insuficiente.
+   * Gasta pontos disponíveis para aumentar um atributo.
+   * Rejeita atributo inexistente, quantidade inválida e saldo insuficiente.
    */
   public distribuirPontos(atributo: Atributo, quantidade: number): void {
     if (!this.atributoEhPermitido(atributo)) {
@@ -455,6 +547,10 @@ export abstract class Personagem implements Combatente {
     this.pontosDisponiveisAtuais -= quantidade;
   }
 
+  /**
+   * Sobe um nível e aplica os ganhos automáticos.
+   * Retorna false se já estiver no nível máximo.
+   */
   private subirDeNivel(): boolean {
     if (this.nivelAtual >= CONFIG.nivelMaximo) {
       return false;
@@ -463,6 +559,7 @@ export abstract class Personagem implements Combatente {
     this.pontosDisponiveisAtuais += CONFIG.pontosPorNivel;
     this.aoSubirDeNivel();
 
+    // Ao subir de nível, parte da vida e da mana máximas é recuperada.
     const cura = Math.round(
       this.pontosDeVidaMaximos * CONFIG.recuperacaoAoSubirNivel,
     );
@@ -477,6 +574,10 @@ export abstract class Personagem implements Combatente {
   // Efeitos de status
   // -----------------------------------------------------------------------
 
+  /**
+   * Aplica um efeito respeitando a política de empilhamento dele.
+   * Retorna false quando o personagem já está morto.
+   */
   public aplicarEfeito(efeito: EfeitoDeStatus): boolean {
     if (!this.estaVivo()) {
       return false;
@@ -487,21 +588,7 @@ export abstract class Personagem implements Combatente {
     );
 
     if (existente !== undefined) {
-      switch (efeito.empilhamento) {
-        case Empilhamento.NENHUM:
-          existente.renovarDuracao(
-            Math.max(existente.duracao, efeito.duracao),
-          );
-          break;
-        case Empilhamento.RENOVAR_DURACAO:
-          existente.renovarDuracao(existente.duracao + efeito.duracao);
-          break;
-        case Empilhamento.ACUMULAR:
-          existente.acumular(efeito);
-          break;
-        default:
-          existente.renovarDuracao(efeito.duracao);
-      }
+      this.aplicarPoliticaDeEmpilhamento(existente, efeito);
       return true;
     }
 
@@ -511,6 +598,10 @@ export abstract class Personagem implements Combatente {
     return true;
   }
 
+  /**
+   * Remove todos os efeitos do tipo informado e chama o gancho de expiração.
+   * Retorna false se nenhum efeito foi encontrado.
+   */
   public removerEfeito(tipo: TipoDeEfeito): boolean {
     const removidos = this.efeitosInternos.filter(
       (efeito) => efeito.tipo === tipo,
@@ -519,6 +610,8 @@ export abstract class Personagem implements Combatente {
       return false;
     }
 
+    // A remoção é feita um a um para preservar a ordem dos ganchos
+    // `aoExpirar` quando existem efeitos duplicados.
     for (const efeito of removidos) {
       const indice = this.efeitosInternos.indexOf(efeito);
       if (indice >= 0) {
@@ -531,18 +624,17 @@ export abstract class Personagem implements Combatente {
   }
 
   /**
-   * Remove até `quantidade` efeitos negativos. A Cura Restauradora usa a
-   * remoção explícita de sangramento/veneno, mas o método genérico existe para
-   * outras habilidades.
+   * Remove até `quantidade` efeitos negativos.
+   * Retorna quantos efeitos foram removidos.
    */
-  public removerEfeitosNegativos(quantidade = Number.POSITIVE_INFINITY): number {
+  public removerEfeitosNegativos(
+    quantidade = Number.POSITIVE_INFINITY,
+  ): number {
     let removidos = 0;
     for (const efeito of [...this.efeitosInternos]) {
       if (removidos >= quantidade) break;
-      if (!efeito.positivo) {
-        if (this.removerEfeito(efeito.tipo)) {
-          removidos += 1;
-        }
+      if (!efeito.positivo && this.removerEfeito(efeito.tipo)) {
+        removidos += 1;
       }
     }
     return removidos;
@@ -552,6 +644,7 @@ export abstract class Personagem implements Combatente {
   // Turnos
   // -----------------------------------------------------------------------
 
+  /** Executa a regeneração de mana e o gancho de início de turno. */
   public iniciarTurno(contexto: ContextoDeHabilidade): void {
     if (!this.estaVivo()) return;
 
@@ -562,39 +655,34 @@ export abstract class Personagem implements Combatente {
     this.aoIniciarTurno(contexto);
   }
 
+  /**
+   * Encerra o turno do personagem.
+   *
+   * A ordem abaixo é intencional: efeitos de dano/cura usam a duração atual;
+   * o gancho de fim de turno (Berserk) ainda vê o efeito ativo; só depois a
+   * duração é reduzida e os efeitos expirados são removidos.
+   */
   public finalizarTurno(contexto: ContextoDeHabilidade): void {
     if (!this.estaVivo()) return;
 
-    // 1) Efeitos de dano/cura por turno, ainda com a duração atual.
-    for (const efeito of [...this.efeitosInternos]) {
-      if (this.efeitosInternos.includes(efeito) && this.estaVivo()) {
-        efeito.aoTodoTurno(this, contexto);
-      }
-    }
+    this.processarEfeitosDoTurno(contexto);
 
-    // 2) Gancho de fim de turno antes de expirar efeitos (Berserk cobra vida
-    //    enquanto ainda está ativo no último turno).
     if (this.estaVivo()) {
       this.aoFinalizarTurno(contexto);
     }
 
-    // 3) Duração dos efeitos e cooldowns.
-    for (const efeito of [...this.efeitosInternos]) {
-      efeito.reduzirDuracao();
-      if (!efeito.ativo) {
-        this.removerEfeito(efeito.tipo);
-      }
-    }
-
-    for (const habilidade of this.habilidadesInternas) {
-      habilidade.reduzirCooldown();
-    }
+    this.expirarEfeitos();
+    this.reduzirCooldownsDasHabilidades();
   }
 
   // -----------------------------------------------------------------------
   // Habilidades e ataques
   // -----------------------------------------------------------------------
 
+  /**
+   * Usa uma habilidade pelo nome.
+   * Se o personagem não conhecer a habilidade, devolve uma falha amigável.
+   */
   public usarHabilidade(
     nome: string,
     contexto: ContextoDeHabilidade,
@@ -614,6 +702,7 @@ export abstract class Personagem implements Combatente {
     return habilidade.usar(this, contexto, alvos);
   }
 
+  /** Realiza um ataque físico básico contra outro combatente. */
   public atacarBasico(
     alvo: Combatente,
     contexto: ContextoDeHabilidade,
@@ -638,53 +727,35 @@ export abstract class Personagem implements Combatente {
   }
 
   /**
-   * Monta um Ataque aplicando acerto, crítico e modificadores de dano dos
-   * efeitos ativos. É a única porta de entrada para ataques de habilidades.
+   * Monta um ataque com acerto, crítico e dano já modificados pelos efeitos
+   * ativos. É a porta de entrada usada por ataques básicos e habilidades.
+   *
+   * @param contexto Contexto de combate; pode ser undefined em testes isolados.
+   * @param opcoes Dados do ataque pretendido.
+   * @returns Um `Ataque` pronto para ser entregue a `receberDano`.
    */
   public montarAtaque(
     contexto: ContextoDeHabilidade | undefined,
     opcoes: OpcoesDeAtaque,
   ): Ataque {
-    let chanceDeAcerto = calcularChanceDeAcerto(
-      this.atributo(Atributo.AGILIDADE),
-      opcoes.alvo.esquiva,
-    );
-    for (const efeito of [...this.efeitosInternos]) {
-      chanceDeAcerto = efeito.modificarChanceDeAcerto(this, chanceDeAcerto);
-    }
-    chanceDeAcerto = limitar(
-      chanceDeAcerto,
-      CONFIG.chanceAcertoMinima,
-      CONFIG.chanceAcertoMaxima,
-    );
-
-    let chanceDeCritico =
-      opcoes.chanceDeCritico ?? this.chanceDeCriticoBase;
-    for (const efeito of [...this.efeitosInternos]) {
-      chanceDeCritico = efeito.modificarChanceDeCritico(this, chanceDeCritico);
-    }
-    chanceDeCritico = limitar(chanceDeCritico, 0, 1);
-
-    let danoBruto = Math.max(0, opcoes.danoBruto);
-    for (const efeito of [...this.efeitosInternos]) {
-      danoBruto = efeito.modificarDanoCausado(this, danoBruto, opcoes.tipo);
-    }
-    danoBruto *= this.modificadoresDeDano(contexto);
-    danoBruto = Math.max(CONFIG.danoMinimo, danoBruto);
-
     return {
       origem: this,
-      danoBruto,
+      danoBruto: this.calcularDanoBrutoComEfeitos(
+        opcoes.danoBruto,
+        opcoes.tipo,
+        contexto,
+      ),
       tipo: opcoes.tipo,
       distancia: opcoes.distancia ?? Distancia.CORPO_A_CORPO,
-      chanceDeAcerto,
-      chanceDeCritico,
+      chanceDeAcerto: this.calcularAcertoFinal(opcoes.alvo),
+      chanceDeCritico: this.calcularCriticoFinal(opcoes.chanceDeCritico),
       multiplicadorCritico:
         opcoes.multiplicadorCritico ?? CONFIG.multiplicadorCriticoBase,
       flags: opcoes.flags,
     };
   }
 
+  /** Informa aos ganchos que o personagem causou dano (ex.: Berserk). */
   public registrarDanoCausado(quantidade: number): void {
     if (!Number.isFinite(quantidade) || quantidade <= 0) return;
     this.aoCausarDano(quantidade);
@@ -694,6 +765,7 @@ export abstract class Personagem implements Combatente {
   // Equipe e interceptação
   // -----------------------------------------------------------------------
 
+  /** Associa o personagem a uma equipe, impedindo vínculo com duas ao mesmo tempo. */
   public entrarNaEquipe(equipe: Equipe): void {
     if (this.equipeInterna !== null && this.equipeInterna !== equipe) {
       throw new Error(`${this.nome} já pertence a outra equipe.`);
@@ -701,17 +773,21 @@ export abstract class Personagem implements Combatente {
     this.equipeInterna = equipe;
   }
 
+  /** Remove o vínculo com a equipe atual (se houver). */
   public sairDaEquipe(): void {
     this.equipeInterna = null;
   }
 
+  /** Liga/desliga o estado de manutenção de distância (Arqueiro). */
   public definirDistanciaMantida(valor: boolean): void {
     this.distanciaMantidaFlag = valor;
   }
 
   /**
-   * Gancho de interceptação. O padrão não intercepta nada: devolve o dano
-   * restante intacto. O Paladino sobrescreve para absorver dano de aliados.
+   * Gancho de interceptação de dano.
+   *
+   * O padrão não intercepta nada: devolve o dano recebido intacto. O Paladino
+   * sobrescreve para absorver dano de aliados em PARTY.
    */
   public interceptarDanoDeAliado(
     _alvo: Personagem,
@@ -725,7 +801,11 @@ export abstract class Personagem implements Combatente {
   // Ganchos (Template Method)
   // -----------------------------------------------------------------------
 
-  /** Retorna quanto do dano bruto é mitigado pela defesa. */
+  /**
+   * Calcula quanto do dano bruto é mitigado pela defesa.
+   * Dano físico usa defesa física; veneno/sangramento ignoram defesa; os
+   * demais tipos usam defesa mágica.
+   */
   protected calcularMitigacao(ataque: Ataque, danoBruto: number): number {
     if (ataque.flags?.ignorarDefesa) return 0;
 
@@ -746,6 +826,7 @@ export abstract class Personagem implements Combatente {
     return danoBruto * reducao;
   }
 
+  /** Gancho chamado depois que o personagem recebe um ataque. */
   protected aoReceberAtaque(
     _ataque: Ataque,
     _resultado: ResultadoDeDano,
@@ -754,50 +835,57 @@ export abstract class Personagem implements Combatente {
     // Gancho opcional.
   }
 
+  /** Gancho chamado no início do turno. */
   protected aoIniciarTurno(_contexto: ContextoDeHabilidade): void {
     // Gancho opcional.
   }
 
+  /** Gancho chamado antes de expirar efeitos e reduzir cooldowns. */
   protected aoFinalizarTurno(_contexto: ContextoDeHabilidade): void {
     // Gancho opcional.
   }
 
+  /** Gancho chamado sempre que o personagem sobe de nível. */
   protected aoSubirDeNivel(): void {
     // Gancho opcional.
   }
 
+  /** Gancho chamado quando o personagem causa dano. */
   protected aoCausarDano(_quantidade: number): void {
     // Gancho opcional.
   }
 
-  /** Multiplicador global de dano (Berserk pode usar). */
+  /** Multiplicador global de dano causado (Berserk pode alterar). */
   protected modificadoresDeDano(_contexto?: ContextoDeHabilidade): number {
     return 1;
   }
 
-  /** Frequência de regeneração de mana por turno (fração da mana máxima). */
+  /** Fração da mana máxima regenerada por turno. */
   protected recuperacaoDeManaPorTurno(): number {
     return 0;
   }
 
-  /** Distância do ataque básico; Arqueiro sobrescreve para DISTANCIA. */
+  /** Distância usada pelo ataque básico (Arqueiro usa DISTANCIA). */
   protected distanciaDoAtaqueBasico(): Distancia {
     return Distancia.CORPO_A_CORPO;
   }
 
-  /** Atributo usado como foco mágico; Clérigo sobrescreve para FE. */
+  /** Atributo usado como foco mágico (Clérigo usa FE). */
   protected atributoDeFocoBase(): Atributo {
     return Atributo.INTELIGENCIA;
   }
 
-  /** Atributos que a classe pode ler/distribuir. Clérigo sobrescreve. */
+  /** Indica se a classe pode ler/distribuir o atributo (Clérigo bloqueia INT). */
   protected atributoEhPermitido(atributo: Atributo): boolean {
     return atributo !== Atributo.FE;
   }
 
+  /** Soma um valor a um atributo base, respeitando os atributos da classe. */
   protected aumentarAtributoBase(atributo: Atributo, quantidade: number): void {
     if (!this.atributoEhPermitido(atributo)) {
-      throw new Error(`Atributo ${atributo} não pertence à classe ${this.classe}.`);
+      throw new Error(
+        `Atributo ${atributo} não pertence à classe ${this.classe}.`,
+      );
     }
     this.atributosBaseInternos[atributo] += quantidade;
   }
@@ -806,10 +894,197 @@ export abstract class Personagem implements Combatente {
   // Auxiliares privados
   // -----------------------------------------------------------------------
 
+  /** Verifica a rolagem de acerto; só deve ser chamado quando ela se aplica. */
+  private esquivouDoAtaque(
+    ataque: Ataque,
+    contexto: ContextoDeHabilidade,
+  ): boolean {
+    const chance = limitar(ataque.chanceDeAcerto, 0, 1);
+    return contexto.proximoAleatorio() > chance;
+  }
+
+  /** Monta o resultado devolvido quando o ataque é esquivado. */
+  private criarResultadoDeEsquiva(ataque: Ataque): ResultadoDeDano {
+    return {
+      danoBruto: ataque.danoBruto,
+      danoMitigado: ataque.danoBruto,
+      danoInterceptado: 0,
+      danoFinal: 0,
+      esquivou: true,
+      critico: false,
+      morreu: false,
+    };
+  }
+
+  /**
+   * Calcula o dano bruto com crítico e piso mínimo.
+   * A rolagem de crítico só acontece quando a flag `semCritico` não está ativa.
+   */
+  private calcularDanoBruto(
+    ataque: Ataque,
+    flags: NonNullable<Ataque['flags']>,
+    contexto: ContextoDeHabilidade,
+  ): DanoBrutoCalculado {
+    let valor = Math.max(0, ataque.danoBruto);
+    const critico =
+      !flags.semCritico &&
+      contexto.proximoAleatorio() < ataque.chanceDeCritico;
+
+    if (critico) {
+      valor *= ataque.multiplicadorCritico;
+    }
+
+    return { valor: Math.max(CONFIG.danoMinimo, valor), critico };
+  }
+
+  /** Deixa a equipe interceptar dano antes que a defesa do alvo seja aplicada. */
+  private interceptarDanoComEquipe(
+    ataque: Ataque,
+    flags: NonNullable<Ataque['flags']>,
+    danoBruto: number,
+    contexto: ContextoDeHabilidade,
+  ): DanoAposInterceptacao {
+    if (this.equipeInterna === null || flags.danoRedirecionado) {
+      return { restante: danoBruto, interceptado: 0 };
+    }
+
+    const ataqueInterceptavel: Ataque = {
+      ...ataque,
+      danoBruto,
+      flags: { ...flags },
+    };
+    const restante = Math.max(
+      0,
+      this.equipeInterna.interceptarDano(
+        this,
+        ataqueInterceptavel,
+        contexto,
+      ),
+    );
+
+    return {
+      restante,
+      interceptado: Math.max(0, danoBruto - restante),
+    };
+  }
+
+  /** Aplica a política de empilhamento a um efeito já existente. */
+  private aplicarPoliticaDeEmpilhamento(
+    existente: EfeitoDeStatus,
+    novo: EfeitoDeStatus,
+  ): void {
+    switch (novo.empilhamento) {
+      case Empilhamento.NENHUM:
+        existente.renovarDuracao(Math.max(existente.duracao, novo.duracao));
+        break;
+      case Empilhamento.RENOVAR_DURACAO:
+        existente.renovarDuracao(existente.duracao + novo.duracao);
+        break;
+      case Empilhamento.ACUMULAR:
+        existente.acumular(novo);
+        break;
+      default:
+        existente.renovarDuracao(novo.duracao);
+    }
+  }
+
+  /** Executa o gancho de fim de turno de cada efeito ainda ativo. */
+  private processarEfeitosDoTurno(contexto: ContextoDeHabilidade): void {
+    for (const efeito of [...this.efeitosInternos]) {
+      if (this.efeitosInternos.includes(efeito) && this.estaVivo()) {
+        efeito.aoTodoTurno(this, contexto);
+      }
+    }
+  }
+
+  /** Reduz a duração de todos os efeitos e remove os que expiraram. */
+  private expirarEfeitos(): void {
+    for (const efeito of [...this.efeitosInternos]) {
+      efeito.reduzirDuracao();
+      if (!efeito.ativo) {
+        this.removerEfeito(efeito.tipo);
+      }
+    }
+  }
+
+  /** Avança a recarga de todas as habilidades em um turno. */
+  private reduzirCooldownsDasHabilidades(): void {
+    for (const habilidade of this.habilidadesInternas) {
+      habilidade.reduzirCooldown();
+    }
+  }
+
+  /** Chance de acerto final, já com bônus dos efeitos e limites do jogo. */
+  private calcularAcertoFinal(alvo: Combatente): number {
+    let chance = calcularChanceDeAcerto(
+      this.atributo(Atributo.AGILIDADE),
+      alvo.esquiva,
+    );
+    for (const efeito of [...this.efeitosInternos]) {
+      chance = efeito.modificarChanceDeAcerto(this, chance);
+    }
+    return limitar(
+      chance,
+      CONFIG.chanceAcertoMinima,
+      CONFIG.chanceAcertoMaxima,
+    );
+  }
+
+  /** Chance de crítico final, já com bônus dos efeitos e limites do jogo. */
+  private calcularCriticoFinal(chanceBase?: number): number {
+    let chance = chanceBase ?? this.chanceDeCriticoBase;
+    for (const efeito of [...this.efeitosInternos]) {
+      chance = efeito.modificarChanceDeCritico(this, chance);
+    }
+    return limitar(chance, 0, 1);
+  }
+
+  /** Dano bruto final, já com bônus dos efeitos e multiplicadores globais. */
+  private calcularDanoBrutoComEfeitos(
+    danoBruto: number,
+    tipo: TipoDeDano,
+    contexto: ContextoDeHabilidade | undefined,
+  ): number {
+    let dano = Math.max(0, danoBruto);
+    for (const efeito of [...this.efeitosInternos]) {
+      dano = efeito.modificarDanoCausado(this, dano, tipo);
+    }
+    dano *= this.modificadoresDeDano(contexto);
+    return Math.max(CONFIG.danoMinimo, dano);
+  }
+
+  /** Remove efeitos marcados para consumo após um ataque (Golpe Preciso). */
+  private consumirEfeitosDeAtaque(): void {
+    for (const efeito of [...this.efeitosInternos]) {
+      if (efeito.consumirAposAtaque()) {
+        this.removerEfeito(efeito.tipo);
+      }
+    }
+  }
+
+  /** Adiciona/remove a tag correspondente quando um efeito entra/sai. */
+  private sincronizarTagsDeEfeito(
+    tipo: TipoDeEfeito,
+    aplicar: boolean,
+  ): void {
+    const tag = TAGS_DE_EFEITO[tipo];
+    if (tag === undefined) return;
+
+    if (aplicar) {
+      this.tagsInternas.add(tag);
+      return;
+    }
+    if (!this.temEfeito(tipo)) {
+      this.tagsInternas.delete(tag);
+    }
+  }
+
+  /** Retorna o valor do atributo usado como foco mágico. */
   private atributoDeFoco(): number {
     return this.atributo(this.atributoDeFocoBase());
   }
 
+  /** Calcula os atributos efetivos: base + pontos + efeitos. */
   private atributosEfetivos(): Record<Atributo, number> {
     const valores: Record<Atributo, number> = {
       ...this.atributosBaseInternos,
@@ -823,31 +1098,7 @@ export abstract class Personagem implements Combatente {
     return valores;
   }
 
-  private consumirEfeitosDeAtaque(): void {
-    for (const efeito of [...this.efeitosInternos]) {
-      if (efeito.consumirAposAtaque()) {
-        this.removerEfeito(efeito.tipo);
-      }
-    }
-  }
-
-  private sincronizarTagsDeEfeito(tipo: TipoDeEfeito, aplicar: boolean): void {
-    if (tipo === TipoDeEfeito.MOLHADO) {
-      if (aplicar) {
-        this.tagsInternas.add(TagDeCombate.MOLHADO);
-      } else if (!this.temEfeito(TipoDeEfeito.MOLHADO)) {
-        this.tagsInternas.delete(TagDeCombate.MOLHADO);
-      }
-    }
-    if (tipo === TipoDeEfeito.ATORDOADO) {
-      if (aplicar) {
-        this.tagsInternas.add(TagDeCombate.ATORDOADO);
-      } else if (!this.temEfeito(TipoDeEfeito.ATORDOADO)) {
-        this.tagsInternas.delete(TagDeCombate.ATORDOADO);
-      }
-    }
-  }
-
+  /** Resultado neutro usado quando não há dano a aplicar. */
   private resultadoVazio(): ResultadoDeDano {
     return {
       danoBruto: 0,

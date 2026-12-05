@@ -5,7 +5,8 @@
  * consultam estas constantes e funções, nunca espalham "números mágicos".
  */
 
-import { Atributo, ClasseDePersonagem, RequisitoDeDesbloqueio } from './Tipos';
+import { Atributo, ClasseDePersonagem } from './Tipos';
+import type { RequisitoDeDesbloqueio } from './Tipos';
 
 export const CONFIG = {
   // --- Progressão ---------------------------------------------------------
@@ -319,6 +320,7 @@ export const ESCALA_DESCRITIVA = Object.freeze({
   ALTISSIMO: 11,
 });
 
+// Apelido curto apenas para deixar as tabelas de status abaixo mais legíveis.
 const E = ESCALA_DESCRITIVA;
 
 /**
@@ -415,6 +417,10 @@ export const STATUS_BASE: Readonly<
 // Funções de fórmula
 // ---------------------------------------------------------------------------
 
+/**
+ * Mantém um número dentro do intervalo [minimo, maximo].
+ * Usado em chances e níveis para evitar valores fora do esperado.
+ */
 export function limitar(valor: number, minimo: number, maximo: number): number {
   return Math.min(maximo, Math.max(minimo, valor));
 }
@@ -429,6 +435,10 @@ export function marcosAtingidos(nivel: number): number {
   return CONFIG.marcosDeNivel.filter((marco) => nivel >= marco).length;
 }
 
+/**
+ * Vida máxima a partir da vitalidade e do nível.
+ * A vitalidade é multiplicada por um peso fixo e o nível soma um bônus plano.
+ */
 export function calcularPontosDeVidaMaximos(
   vitalidade: number,
   nivel: number,
@@ -440,20 +450,26 @@ export function calcularPontosDeVidaMaximos(
   );
 }
 
+/** Mana máxima a partir do atributo de foco e do nível. */
 export function calcularManaMaxima(foco: number, nivel: number): number {
   return (
-    CONFIG.manaBase + foco * CONFIG.manaPorFoco + (nivel - 1) * CONFIG.manaPorNivel
+    CONFIG.manaBase +
+    foco * CONFIG.manaPorFoco +
+    (nivel - 1) * CONFIG.manaPorNivel
   );
 }
 
+/** Ataque físico: FORÇA multiplicada por um peso, mais um bônus por nível. */
 export function calcularAtaqueFisico(forca: number, nivel: number): number {
   return forca * CONFIG.ataqueFisicoPorForca + nivel * CONFIG.ataquePorNivel;
 }
 
+/** Ataque mágico: atributo de foco multiplicado por um peso, mais nível. */
 export function calcularAtaqueMagico(foco: number, nivel: number): number {
   return foco * CONFIG.ataqueMagicoPorFoco + nivel * CONFIG.ataquePorNivel;
 }
 
+/** Defesa física: contribuição da resistência e da vitalidade. */
 export function calcularDefesaFisica(
   resistencia: number,
   vitalidade: number,
@@ -464,22 +480,36 @@ export function calcularDefesaFisica(
   );
 }
 
+/** Defesa mágica: contribuição do foco mágico e da resistência. */
 export function calcularDefesaMagica(
   foco: number,
   resistencia: number,
 ): number {
-  return foco * CONFIG.defesaMagicaPorFoco + resistencia * CONFIG.defesaMagicaPorResistencia;
+  return (
+    foco * CONFIG.defesaMagicaPorFoco +
+    resistencia * CONFIG.defesaMagicaPorResistencia
+  );
 }
 
+/**
+ * Converte defesa em fração de redução de dano.
+ * A fórmula tem retornos decrescentes: cada ponto de defesa reduz menos que o
+ * anterior, evitando imunidade total.
+ */
 export function calcularReducaoPercentual(defesa: number): number {
   if (defesa <= 0) return 0;
   return defesa / (defesa + CONFIG.divisorDeReducaoDeDano);
 }
 
+/** Esquiva como fração, a partir da agilidade. */
 export function calcularEsquiva(agilidade: number): number {
   return Math.max(0, agilidade) * CONFIG.esquivaPorAgilidade;
 }
 
+/**
+ * Chance de acerto do atacante contra a esquiva do alvo.
+ * O resultado é sempre limitado entre o mínimo e o máximo configurados.
+ */
 export function calcularChanceDeAcerto(
   agilidadeAtacante: number,
   esquivaDoAlvo: number,
@@ -493,8 +523,11 @@ export function calcularChanceDeAcerto(
   );
 }
 
+/** Chance de crítico a partir da agilidade (nunca negativa). */
 export function calcularChanceDeCritico(agilidade: number): number {
-  return CONFIG.criticoBase + Math.max(0, agilidade) * CONFIG.criticoPorAgilidade;
+  return (
+    CONFIG.criticoBase + Math.max(0, agilidade) * CONFIG.criticoPorAgilidade
+  );
 }
 
 /** Fator multiplicativo de carisma para curas e duração de buffs. */
@@ -502,6 +535,10 @@ export function fatorDeCarisma(carisma: number): number {
   return 1 + Math.max(0, carisma) * CONFIG.carismaPorPonto;
 }
 
+/**
+ * Ajusta a duração de um efeito pelo carisma.
+ * O arredondamento e o piso de 1 turno evitam buffs com duração zero.
+ */
 export function duracaoAjustadaPorCarisma(
   duracaoBase: number,
   carisma: number,
@@ -509,6 +546,9 @@ export function duracaoAjustadaPorCarisma(
   return Math.max(1, Math.round(duracaoBase * fatorDeCarisma(carisma)));
 }
 
+/** XP necessário para sair do nível informado, com crescimento exponencial. */
 export function xpNecessarioParaProximoNivel(nivel: number): number {
-  return Math.round(CONFIG.xpBase * Math.pow(Math.max(1, nivel), CONFIG.xpExpoente));
+  return Math.round(
+    CONFIG.xpBase * Math.pow(Math.max(1, nivel), CONFIG.xpExpoente),
+  );
 }

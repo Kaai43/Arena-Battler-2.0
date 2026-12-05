@@ -1,9 +1,9 @@
 /**
  * Grupo de personagens.
  *
- * A equipe é uma estrutura de gerenciamento dos personagens (não um motor de
- * combate): ela mantém até quatro membros e delega a interceptação de dano aos
- * ganchos dos próprios personagens. O Paladino é quem implementa a resposta.
+ * A equipe é uma estrutura de gerenciamento dos personagens, não um motor de
+ * combate. Ela mantém até quatro membros, delega a interceptação de dano aos
+ * ganchos dos próprios personagens e não conhece turnos nem inimigos.
  */
 
 import type { Ataque, ContextoDeHabilidade } from './Tipos';
@@ -12,9 +12,21 @@ import type { Personagem } from './Personagem';
 /** Capacidade máxima de uma equipe, conforme a especificação. */
 export const LIMITE_DE_MEMBROS_POR_EQUIPE = 4;
 
+/**
+ * Representa um grupo de até quatro personagens.
+ *
+ * O construtor valida o nome e adiciona os membros iniciais um a um, o que
+ * garante que as mesmas regras de duplicidade e limite sejam aplicadas.
+ */
 export class Equipe {
   private readonly membrosInternos: Personagem[] = [];
 
+  /**
+   * Cria uma equipe.
+   *
+   * @param nome Nome exibido; não pode ser vazio.
+   * @param membros Personagens que entram já na criação (opcional).
+   */
   public constructor(
     public readonly nome: string,
     membros: readonly Personagem[] = [],
@@ -28,20 +40,29 @@ export class Equipe {
     }
   }
 
+  /** Cópia imutável dos membros, na ordem de entrada. */
   public get membros(): readonly Personagem[] {
     return Object.freeze([...this.membrosInternos]);
   }
 
+  /** Cópia imutável apenas dos membros ainda vivos. */
   public get membrosVivos(): readonly Personagem[] {
     return Object.freeze(
       this.membrosInternos.filter((membro) => membro.estaVivo()),
     );
   }
 
+  /** Quantidade atual de membros. */
   public get quantidadeDeMembros(): number {
     return this.membrosInternos.length;
   }
 
+  /**
+   * Adiciona um personagem à equipe.
+   *
+   * @returns `true` se entrou; `false` se já era membro.
+   * @throws Se a equipe já estiver cheia.
+   */
   public adicionar(personagem: Personagem): boolean {
     if (this.membrosInternos.includes(personagem)) {
       return false;
@@ -56,6 +77,11 @@ export class Equipe {
     return true;
   }
 
+  /**
+   * Remove um personagem da equipe.
+   *
+   * @returns `true` se ele estava na equipe; `false` caso contrário.
+   */
   public remover(personagem: Personagem): boolean {
     const indice = this.membrosInternos.indexOf(personagem);
     if (indice < 0) return false;
@@ -64,13 +90,17 @@ export class Equipe {
     return true;
   }
 
+  /** Informa se o personagem pertence a esta equipe. */
   public contem(personagem: Personagem): boolean {
     return this.membrosInternos.includes(personagem);
   }
 
   /**
-   * Consulta todos os demais membros vivos, na ordem de entrada, até que o
-   * dano seja zerado. Retorna o dano restante para o alvo original.
+   * Deixa os demais membros vivos tentarem absorver o dano do alvo.
+   *
+   * A ordem é a de entrada na equipe e a interceptação para assim que o dano
+   * chega a zero. O valor devolvido é o que ainda deve ser aplicado ao alvo
+   * original.
    */
   public interceptarDano(
     alvo: Personagem,
@@ -83,6 +113,8 @@ export class Equipe {
       if (restante <= 0) break;
       if (membro === alvo || !membro.estaVivo()) continue;
 
+      // A flag `danoRedirecionado` evita que a interceptação se repita em
+      // cascata quando o dano passa de um membro para outro.
       const ataqueRedirecionado = {
         ...ataque,
         danoBruto: restante,

@@ -41,7 +41,9 @@ function potenciaDeCura(usuario: Personagem, eficiencia: number): number {
   );
 }
 
+/** Cura direta: base de sustentação do Curandeiro, com foco em um aliado. */
 class CuraSimples extends HabilidadeComAliados {
+  /** Configura a habilidade com o custo e o cooldown da classe. */
   public constructor() {
     super({
       nome: 'Cura Simples',
@@ -53,6 +55,7 @@ class CuraSimples extends HabilidadeComAliados {
     });
   }
 
+  /** Em SOLO, o alvo é sempre o próprio usuário e a cura recebe um bônus. */
   protected executarEmSolo(
     usuario: Personagem,
     _contexto: ContextoDeHabilidade,
@@ -62,6 +65,7 @@ class CuraSimples extends HabilidadeComAliados {
     return this.curarAlvo(usuario, usuario, bonus);
   }
 
+  /** Em PARTY, cura o primeiro aliado válido escolhido. */
   protected executarEmParty(
     usuario: Personagem,
     _contexto: ContextoDeHabilidade,
@@ -76,6 +80,7 @@ class CuraSimples extends HabilidadeComAliados {
     return this.curarAlvo(usuario, alvo, 1);
   }
 
+  /** Calcula e aplica a cura, devolvendo um resultado legível. */
   private curarAlvo(
     usuario: Personagem,
     alvo: Personagem,
@@ -93,7 +98,9 @@ class CuraSimples extends HabilidadeComAliados {
   }
 }
 
+/** Cura com regeneração e limpeza de efeitos negativos. */
 class CuraRestauradora extends HabilidadeComAliados {
+  /** Configura a habilidade com o custo e o cooldown da classe. */
   public constructor() {
     super({
       nome: 'Cura Restauradora',
@@ -105,6 +112,7 @@ class CuraRestauradora extends HabilidadeComAliados {
     });
   }
 
+  /** Em SOLO, restaura apenas o próprio Curandeiro. */
   protected executarEmSolo(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -113,6 +121,9 @@ class CuraRestauradora extends HabilidadeComAliados {
     return this.restaurar(usuario, [usuario], contexto);
   }
 
+  /**
+   * Em PARTY, atinge um aliado; a partir do nível configurado, atinge até dois.
+   */
   protected executarEmParty(
     usuario: Personagem,
     contexto: ContextoDeHabilidade,
@@ -133,6 +144,11 @@ class CuraRestauradora extends HabilidadeComAliados {
     return this.restaurar(usuario, escolhidos, contexto);
   }
 
+  /**
+   * Aplica cura e Regeneração em cada alvo vivo e remove Sangramento/Veneno.
+   * A regeneração é proporcional à cura para manter o efeito relevante em
+   * níveis altos sem torná-lo uma segunda cura completa.
+   */
   private restaurar(
     usuario: Personagem,
     alvos: readonly Personagem[],
@@ -202,6 +218,7 @@ class CuraRestauradora extends HabilidadeComAliados {
   }
 }
 
+/** Curandeiro: suporte com cura direta e limpeza de efeitos. */
 export class Curandeiro extends Personagem {
   public constructor(nome: string, nivelInicial = 1) {
     super(nome, nivelInicial);
