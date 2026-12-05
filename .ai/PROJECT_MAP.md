@@ -20,6 +20,7 @@
 | `tsconfig.json` | Configuração TS para testes (`tests/` + `2 - Jogadores/`) | saída em `.tmp-tests/` |
 | `.gitignore` | Ignora `node_modules/`, `.tmp-tests/`, `dist-pages/` | — |
 | `tests/run.ts` | Suíte de 36 testes das novas habilidades + núcleo | executar com `npm test` |
+| `docs/RESUMO_NOVAS_HABILIDADES.md` | Resumo da entrega: núcleo, habilidades, testes, divergências | referência da entrega |
 | `2 - Jogadores/nucleo/Tipos.ts` | `Atributo`, `ClasseDePersonagem`, `ModoDeJogo`, `Elemento`, `TipoDeDano`, `Distancia`, `TagDeCombate`, `TipoDeAlvo`, `TipoDeEfeito`, `Empilhamento` (enums); interfaces `FlagsDeAtaque`, `Ataque`, `OpcoesDeAtaque`, `ResultadoDeDano`, `ResultadoDeHabilidade`, `Combatente`, `ContextoDeHabilidade`, `RequisitoDeDesbloqueio` | contratos base — mexa aqui antes de mudar assinaturas |
 | `2 - Jogadores/nucleo/Config.ts` | `CONFIG` (balanceamento), `ESCALA_DESCRITIVA`, `STATUS_BASE`, fórmulas `calcular*`, `limitar`, `xpNecessarioParaProximoNivel`, `duracaoAjustadaPorCarisma` | **todo número de balanceamento fica aqui**, não nas classes |
 | `2 - Jogadores/nucleo/Personagem.ts` | `abstract class Personagem implements Combatente` | base: vida/mana, atributos, XP/nível, efeitos, equipa, ataque/dano, `usarHabilidade`, hooks `protected ao*` |
@@ -66,6 +67,7 @@
 | Tela/estilo | `1 - Design/design site/` |
 
 ## Últimas alterações (mais recente no topo)
+- Resumo da entrega em `docs/RESUMO_NOVAS_HABILIDADES.md`.
 - Novas habilidades (36) para as 7 classes + efeitos/helpers de núcleo, magias elementais do Mago e suíte `tests/run.ts`; `package.json`/`tsconfig.json` criados.
 - Esqueleto de criação de personagem (nome + classe) em `1 - Design/` (`index.html`, `styles.css`, `main.ts`).
 - Base web inicial (`1 - Design/index.html`, `styles.css`, `main.ts`) + workflow `.github/workflows/pages.yml` para GitHub Pages.
