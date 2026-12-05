@@ -26,6 +26,7 @@ import {
   Atributo,
   ClasseDePersonagem,
   Distancia,
+  Elemento,
   Empilhamento,
   TagDeCombate,
   TipoDeDano,
@@ -228,7 +229,11 @@ export abstract class Personagem implements Combatente {
 
   /** Valor de esquiva (fração usada no cálculo de acerto). */
   public get esquiva(): number {
-    return calcularEsquiva(this.atributo(Atributo.AGILIDADE));
+    let esquiva = calcularEsquiva(this.atributo(Atributo.AGILIDADE));
+    for (const efeito of [...this.efeitosInternos]) {
+      esquiva = efeito.modificarEsquiva(this, esquiva);
+    }
+    return Math.max(0, esquiva);
   }
 
   /** Iniciativa, usada pelo módulo de combate para ordenar turnos. */
@@ -261,9 +266,13 @@ export abstract class Personagem implements Combatente {
     return new Set(this.tagsInternas);
   }
 
-  /** O personagem só age se estiver vivo e não estiver atordoado. */
+  /** O personagem só age se estiver vivo e livre de controle. */
   public get podeAgir(): boolean {
-    return this.estaVivo() && !this.temEfeito(TipoDeEfeito.ATORDOADO);
+    return (
+      this.estaVivo() &&
+      !this.temEfeito(TipoDeEfeito.ATORDOADO) &&
+      !this.temEfeito(TipoDeEfeito.CONGELADO)
+    );
   }
 
   /** Equipe à qual o personagem pertence, ou null. */
@@ -491,7 +500,29 @@ export abstract class Personagem implements Combatente {
     this.tagsInternas.delete(TagDeCombate.ATORDOADO);
     for (const habilidade of this.habilidadesInternas) {
       habilidade.zerarCooldown();
+      habilidade.reiniciarUsosDoCombate();
     }
+  }
+
+  /**
+   * Revive o personagem com uma fração da vida máxima.
+   *
+   * Usado pelo Reviver do Curandeiro. Efeitos e marcas são limpos para evitar
+   * que o aliado volte com debuffs antigos; a fila de turnos é responsabilidade
+   * do módulo de combate (que não existe neste repositório ainda).
+   */
+  public revivir(fracaoDaVida: number): boolean {
+    if (this.estaVivo()) return false;
+
+    const fracao = Math.min(1, Math.max(0, fracaoDaVida));
+    this.pontosDeVidaAtuais = Math.max(
+      1,
+      Math.floor(this.pontosDeVidaMaximos * fracao),
+    );
+    this.efeitosInternos.length = 0;
+    this.tagsInternas.clear();
+    this.distanciaMantidaFlag = true;
+    return true;
   }
 
   // -----------------------------------------------------------------------
@@ -583,6 +614,21 @@ export abstract class Personagem implements Combatente {
       return false;
     }
 
+    // Imunidade a debuffs e a controle bloqueiam novos efeitos negativos.
+    if (
+      !efeito.positivo &&
+      this.temEfeito(TipoDeEfeito.IMUNIDADE_A_DEBUFFS)
+    ) {
+      return false;
+    }
+    if (
+      (efeito.tipo === TipoDeEfeito.ATORDOADO ||
+        efeito.tipo === TipoDeEfeito.CONGELADO) &&
+      this.temEfeito(TipoDeEfeito.IMUNIDADE_A_CONTROLE)
+    ) {
+      return false;
+    }
+
     const existente = this.efeitosInternos.find(
       (ativo) => ativo.tipo === efeito.tipo,
     );
@@ -624,17 +670,17 @@ export abstract class Personagem implements Combatente {
   }
 
   /**
-   * Remove até `quantidade` efeitos negativos.
-   * Retorna quantos efeitos foram removidos.
+   * Remove todos os efeitos negativos (ou até `quantidade`).
+   * Retorna a lista dos efeitos efetivamente removidos.
    */
   public removerEfeitosNegativos(
     quantidade = Number.POSITIVE_INFINITY,
-  ): number {
-    let removidos = 0;
+  ): EfeitoDeStatus[] {
+    const removidos: EfeitoDeStatus[] = [];
     for (const efeito of [...this.efeitosInternos]) {
-      if (removidos >= quantidade) break;
+      if (removidos.length >= quantidade) break;
       if (!efeito.positivo && this.removerEfeito(efeito.tipo)) {
-        removidos += 1;
+        removidos.push(efeito);
       }
     }
     return removidos;
@@ -759,6 +805,14 @@ export abstract class Personagem implements Combatente {
   public registrarDanoCausado(quantidade: number): void {
     if (!Number.isFinite(quantidade) || quantidade <= 0) return;
     this.aoCausarDano(quantidade);
+  }
+
+  /**
+   * Registro de uso elemental.
+   * O Mago sobrescreve para alimentar a afinidade; outras classes ignoram.
+   */
+  public registrarUsoDeElemento(_elemento: Elemento): void {
+    // Gancho opcional.
   }
 
   // -----------------------------------------------------------------------

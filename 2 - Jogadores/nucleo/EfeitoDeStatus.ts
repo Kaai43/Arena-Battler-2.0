@@ -11,10 +11,12 @@ import type { Personagem } from './Personagem';
 import type { Ataque, Combatente } from './Tipos';
 import {
   Atributo,
+  Distancia,
   Empilhamento,
   TipoDeDano,
   TipoDeEfeito,
 } from './Tipos';
+import { CONFIG } from './Config';
 
 /** Opções aceitas por qualquer efeito concreto. */
 export interface OpcoesEfeito {
@@ -64,6 +66,15 @@ export abstract class EfeitoDeStatus {
   /** Verdadeiro enquanto ainda houver duração. */
   public get ativo(): boolean {
     return this.duracaoRestante > 0;
+  }
+
+  /**
+   * Categoria usada por efeitos de limpeza (Purificar).
+   * O padrão do projeto é `positivo: true` para buffs; todo o restante é
+   * tratado como negativo.
+   */
+  public get categoria(): 'positivo' | 'negativo' {
+    return this.positivo ? 'positivo' : 'negativo';
   }
 
   /** Reduz a duração em `quantidade` turnos, sem ficar negativa. */
@@ -143,6 +154,11 @@ export abstract class EfeitoDeStatus {
   /** Bônus somado à chance de crítico do próximo ataque. */
   public modificarChanceDeCritico(_portador: Personagem, chance: number): number {
     return chance;
+  }
+
+  /** Retorna a esquiva já modificada por este efeito. */
+  public modificarEsquiva(_portador: Personagem, esquiva: number): number {
+    return esquiva;
   }
 
   /** Indica se o efeito é consumido após um ataque básico. */
@@ -303,8 +319,22 @@ export class Lentidao extends EfeitoDeStatus {
   }
 }
 
+/**
+ * Base de efeitos que impedem a ação enquanto durar.
+ *
+ * Ao terminar, concede imunidade curta a novo controle para evitar que o alvo
+ * fique preso em uma corrente infinita de atordoamentos/congelamentos.
+ */
+export abstract class EfeitoDeControle extends EfeitoDeStatus {
+  public override aoExpirar(portador: Personagem): void {
+    portador.aplicarEfeito(
+      new ImunidadeAControle(CONFIG.controle.imunidadePosControle),
+    );
+  }
+}
+
 /** Atordoado: o portador perde o turno. */
-export class Atordoado extends EfeitoDeStatus {
+export class Atordoado extends EfeitoDeControle {
   /** @param duracao Turnos de duração; @param origem Quem aplicou. */
   public constructor(duracao = 1, origem?: Combatente) {
     super({
@@ -610,5 +640,323 @@ export class ProtecaoDivina extends EfeitoDeStatus {
     }
 
     return { absorvido, custo, restante, esgotou };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Efeitos genéricos das novas habilidades
+// ---------------------------------------------------------------------------
+
+/** Opções do efeito que altera dano causado/recebido. */
+export interface OpcoesModificadorDeDano {
+  readonly tipo: TipoDeEfeito;
+  readonly nome: string;
+  readonly duracao: number;
+  /** Multiplicador do dano causado (1 = neutro). */
+  readonly multiplicadorDeDanoCausado?: number;
+  /** Multiplicador do dano recebido (1 = neutro). */
+  readonly multiplicadorDeDanoRecebido?: number;
+  /** Multiplicador extra apenas contra dano sagrado. */
+  readonly multiplicadorDeDanoRecebidoSagrado?: number;
+  /** Restringe o modificador de dano recebido a estes tipos. */
+  readonly filtroDeTipoRecebido?: readonly TipoDeDano[];
+  /** Restringe o modificador de dano recebido a esta distância. */
+  readonly filtroDeDistanciaRecebida?: Distancia;
+  readonly positivo?: boolean;
+  readonly origem?: Combatente;
+}
+
+/**
+ * Efeito parametrizado que altera dano causado e/ou recebido.
+ *
+ * Centraliza Armadura Quebrada, Grito Intimidador, Julgamento Divino e a parte
+ * de dano da Armadilha, evitando uma classe por variação.
+ */
+export class EfeitoModificadorDeDano extends EfeitoDeStatus {
+  private readonly multiplicadorDeDanoCausado: number;
+  private readonly multiplicadorDeDanoRecebido: number;
+  private readonly multiplicadorDeDanoRecebidoSagrado: number;
+  private readonly filtroDeTipoRecebido?: readonly TipoDeDano[];
+  private readonly filtroDeDistanciaRecebida?: Distancia;
+
+  public constructor(opcoes: OpcoesModificadorDeDano) {
+    super({
+      tipo: opcoes.tipo,
+      nome: opcoes.nome,
+      duracao: opcoes.duracao,
+      positivo: opcoes.positivo ?? false,
+      origem: opcoes.origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+    this.multiplicadorDeDanoCausado = opcoes.multiplicadorDeDanoCausado ?? 1;
+    this.multiplicadorDeDanoRecebido = opcoes.multiplicadorDeDanoRecebido ?? 1;
+    this.multiplicadorDeDanoRecebidoSagrado =
+      opcoes.multiplicadorDeDanoRecebidoSagrado ?? 1;
+    this.filtroDeTipoRecebido = opcoes.filtroDeTipoRecebido;
+    this.filtroDeDistanciaRecebida = opcoes.filtroDeDistanciaRecebida;
+  }
+
+  public override modificarDanoCausado(
+    _portador: Personagem,
+    dano: number,
+    _tipo: TipoDeDano,
+  ): number {
+    return dano * this.multiplicadorDeDanoCausado;
+  }
+
+  public override modificarDanoRecebido(
+    _portador: Personagem,
+    dano: number,
+    ataque: Ataque,
+  ): number {
+    if (
+      this.filtroDeTipoRecebido !== undefined &&
+      !this.filtroDeTipoRecebido.includes(ataque.tipo)
+    ) {
+      return dano;
+    }
+    if (
+      this.filtroDeDistanciaRecebida !== undefined &&
+      ataque.distancia !== this.filtroDeDistanciaRecebida
+    ) {
+      return dano;
+    }
+
+    let resultado = dano * this.multiplicadorDeDanoRecebido;
+    if (ataque.tipo === TipoDeDano.SAGRADO) {
+      resultado *= this.multiplicadorDeDanoRecebidoSagrado;
+    }
+    return resultado;
+  }
+}
+
+/** Resultado de uma absorção de barreira simples. */
+export interface ResultadoDeBarreira {
+  readonly absorvido: number;
+  readonly restante: number;
+  readonly esgotou: boolean;
+}
+
+/**
+ * Barreira simples: consome dano antes de chegar aos PV.
+ *
+ * A absorção acontece depois da defesa (mesmo ponto em que os efeitos de
+ * redução são consultados), então a barreira protege apenas o dano que passou
+ * pela mitigação natural.
+ */
+export class EfeitoDeBarreira extends EfeitoDeStatus {
+  public readonly capacidadeTotal: number;
+  private absorvidoTotal = 0;
+
+  public constructor(
+    tipo: TipoDeEfeito,
+    nome: string,
+    capacidade: number,
+    duracao: number,
+    origem?: Combatente,
+  ) {
+    super({
+      tipo,
+      nome,
+      duracao,
+      positivo: true,
+      origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+    this.capacidadeTotal = Math.max(1, capacidade);
+  }
+
+  public get absorvido(): number {
+    return this.absorvidoTotal;
+  }
+
+  public get capacidadeRestante(): number {
+    return Math.max(0, this.capacidadeTotal - this.absorvidoTotal);
+  }
+
+  public absorverDano(danoBruto: number): ResultadoDeBarreira {
+    const absorvido = Math.min(
+      Math.max(0, danoBruto),
+      this.capacidadeRestante,
+    );
+    this.absorvidoTotal += absorvido;
+    return {
+      absorvido,
+      restante: Math.max(0, danoBruto - absorvido),
+      esgotou: this.capacidadeRestante <= 0,
+    };
+  }
+
+  public override modificarDanoRecebido(
+    portador: Personagem,
+    dano: number,
+    _ataque: Ataque,
+  ): number {
+    const resultado = this.absorverDano(dano);
+    if (resultado.esgotou) {
+      portador.removerEfeito(this.tipo);
+    }
+    return resultado.restante;
+  }
+}
+
+/**
+ * Marca/estado sem lógica própria, consultado por outras habilidades.
+ * Imobilizado é o primeiro uso; o tipo fica parametrizado para reuso.
+ */
+export class EfeitoDeMarca extends EfeitoDeStatus {
+  public constructor(
+    tipo: TipoDeEfeito,
+    nome: string,
+    duracao: number,
+    origem?: Combatente,
+    positivo = false,
+  ) {
+    super({
+      tipo,
+      nome,
+      duracao,
+      positivo,
+      origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+  }
+}
+
+/**
+ * Congelado: impede a ação e quebra ao receber fogo ou dano físico.
+ *
+ * O bônus de dano é aplicado no mesmo golpe que remove o efeito, por isso o
+ * retorno já sai multiplicado.
+ */
+export class Congelado extends EfeitoDeControle {
+  public constructor(duracao = 1, origem?: Combatente) {
+    super({
+      tipo: TipoDeEfeito.CONGELADO,
+      nome: 'Congelado',
+      duracao,
+      origem,
+      empilhamento: Empilhamento.RENOVAR_DURACAO,
+    });
+  }
+
+  public override modificarDanoRecebido(
+    portador: Personagem,
+    dano: number,
+    ataque: Ataque,
+  ): number {
+    if (ataque.tipo === TipoDeDano.FOGO || ataque.tipo === TipoDeDano.FISICO) {
+      portador.removerEfeito(TipoDeEfeito.CONGELADO);
+      return dano * (1 + CONFIG.controle.bonusDanoQuebraGelo);
+    }
+    return dano;
+  }
+}
+
+/** Mira Afiada: o próximo Tiro Crítico força crítico e consome o efeito. */
+export class MiraAfiada extends EfeitoDeStatus {
+  public constructor(duracao: number, origem?: Combatente) {
+    super({
+      tipo: TipoDeEfeito.MIRA_AFIADA,
+      nome: 'Mira Afiada',
+      duracao,
+      positivo: true,
+      origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+  }
+}
+
+/** Esquiva Aumentada: soma uma fração à esquiva do portador. */
+export class EsquivaAumentada extends EfeitoDeStatus {
+  private readonly bonus: number;
+
+  public constructor(bonus: number, duracao: number, origem?: Combatente) {
+    super({
+      tipo: TipoDeEfeito.ESQUIVA_AUMENTADA,
+      nome: 'Esquiva Aumentada',
+      duracao,
+      positivo: true,
+      origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+    this.bonus = Math.max(0, bonus);
+  }
+
+  public override modificarEsquiva(
+    _portador: Personagem,
+    esquiva: number,
+  ): number {
+    return esquiva + this.bonus;
+  }
+}
+
+/** Provocado: o portador deve mirar no provocador enquanto ele estiver vivo. */
+export class Provocado extends EfeitoDeStatus {
+  public readonly provocador: Personagem;
+
+  public constructor(
+    provocador: Personagem,
+    duracao: number,
+    origem?: Combatente,
+  ) {
+    super({
+      tipo: TipoDeEfeito.PROVOCADO,
+      nome: 'Provocado',
+      duracao,
+      positivo: false,
+      origem: origem ?? provocador,
+      empilhamento: Empilhamento.NENHUM,
+    });
+    this.provocador = provocador;
+  }
+}
+
+/** Imunidade a Debuffs: bloqueia a aplicação de novos efeitos negativos. */
+export class ImunidadeADebuffs extends EfeitoDeStatus {
+  public constructor(duracao = 1, origem?: Combatente) {
+    super({
+      tipo: TipoDeEfeito.IMUNIDADE_A_DEBUFFS,
+      nome: 'Imunidade a Debuffs',
+      duracao,
+      positivo: true,
+      origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+  }
+}
+
+/** Imunidade a Controle: impede novo atordoamento/congelamento por 1 turno. */
+export class ImunidadeAControle extends EfeitoDeStatus {
+  public constructor(duracao = 1, origem?: Combatente) {
+    super({
+      tipo: TipoDeEfeito.IMUNIDADE_A_CONTROLE,
+      nome: 'Imunidade a Controle',
+      duracao,
+      positivo: true,
+      origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+  }
+}
+
+/** Sede de Sangue: cura uma fração do dano causado enquanto durar. */
+export class SedeDeSangue extends EfeitoDeStatus {
+  public readonly fracaoDeCura: number;
+
+  public constructor(
+    fracaoDeCura: number,
+    duracao: number,
+    origem?: Combatente,
+  ) {
+    super({
+      tipo: TipoDeEfeito.SEDE_DE_SANGUE,
+      nome: 'Sede de Sangue',
+      duracao,
+      positivo: true,
+      origem,
+      empilhamento: Empilhamento.NENHUM,
+    });
+    this.fracaoDeCura = Math.max(0, fracaoDeCura);
   }
 }

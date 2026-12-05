@@ -116,6 +116,8 @@ export interface FlagsDeAtaque {
   readonly ignorarAcerto?: boolean;
   /** Impede a rolagem de crítico. */
   readonly semCritico?: boolean;
+  /** Marca dano devolvido/refletido para evitar cadeias de reação. */
+  readonly devolvido?: boolean;
 }
 
 /** Estrutura de um ataque, produzida por ataques básicos ou habilidades. */
@@ -207,6 +209,9 @@ export interface Combatente {
   /** Consulta opcional de efeito ativo. */
   temEfeito?(tipo: TipoDeEfeito): boolean;
 
+  /** Consulta opcional do efeito ativo (necessária para consumir Queimadura). */
+  obterEfeito?(tipo: TipoDeEfeito): EfeitoDeStatus | undefined;
+
   /**
    * Registro opcional de dano causado. Usado por efeitos como Berserk, mas
    * não é obrigatório para todo combatente.
@@ -232,6 +237,11 @@ export interface ContextoDeHabilidade {
   readonly inimigos: readonly Combatente[];
   /** Retorna um número em [0, 1). Fornecido pelo módulo de combate. */
   proximoAleatorio(): number;
+  /**
+   * Marca a ação do turno como consumida (Meditação).
+   * Opcional: sem um loop de combate, o módulo externo decide como reagir.
+   */
+  consumirAcao?(): void;
 }
 
 // ---------------------------------------------------------------------------
@@ -252,6 +262,20 @@ export enum TipoDeEfeito {
   GOLPE_PRECISO = 'GOLPE_PRECISO',
   BERSERK = 'BERSERK',
   PROTECAO_DIVINA = 'PROTECAO_DIVINA',
+  CONGELADO = 'CONGELADO',
+  IMOBILIZADO = 'IMOBILIZADO',
+  ARMADURA_QUEBRADA = 'ARMADURA_QUEBRADA',
+  ARMADILHA = 'ARMADILHA',
+  INTIMIDADO = 'INTIMIDADO',
+  MARCADO_PELO_JULGAMENTO = 'MARCADO_PELO_JULGAMENTO',
+  BARREIRA_ARCANA = 'BARREIRA_ARCANA',
+  BARREIRA_DE_LUZ = 'BARREIRA_DE_LUZ',
+  MIRA_AFIADA = 'MIRA_AFIADA',
+  SEDE_DE_SANGUE = 'SEDE_DE_SANGUE',
+  PROVOCADO = 'PROVOCADO',
+  IMUNIDADE_A_DEBUFFS = 'IMUNIDADE_A_DEBUFFS',
+  ESQUIVA_AUMENTADA = 'ESQUIVA_AUMENTADA',
+  IMUNIDADE_A_CONTROLE = 'IMUNIDADE_A_CONTROLE',
 }
 
 /** Política de empilhamento quando o mesmo efeito é aplicado novamente. */

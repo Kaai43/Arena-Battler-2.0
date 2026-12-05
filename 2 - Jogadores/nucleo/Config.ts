@@ -72,6 +72,14 @@ export const CONFIG = {
     ],
   } satisfies Readonly<Record<ClasseDePersonagem, readonly RequisitoDeDesbloqueio[]>>,
 
+  // --- Regras transversais de controle ------------------------------------
+  controle: {
+    /** Turnos de imunidade concedidos após o fim de um controle. */
+    imunidadePosControle: 1,
+    /** Bônus de dano ao quebrar Congelado com fogo/físico. */
+    bonusDanoQuebraGelo: 0.3,
+  },
+
   // --- Guerreiro ----------------------------------------------------------
   guerreiro: {
     golpePreciso: {
@@ -85,6 +93,25 @@ export const CONFIG = {
       duracao: 3,
       reducaoDeDano: 0.15,
       fracaoDoAtaqueFisico: 0.6,
+    },
+    golpeGiratorio: {
+      cooldown: 4,
+      nivelMinimo: 3,
+      multiplicadorDeAtaque: 0.7,
+      danoBase: 0,
+    },
+    quebraArmadura: {
+      cooldown: 5,
+      nivelMinimo: 5,
+      multiplicadorDeAtaque: 1.1,
+      danoBase: 0,
+      multiplicadorDeDanoRecebido: 1.2,
+      duracao: 3,
+    },
+    segundoFolego: {
+      cooldown: 8,
+      nivelMinimo: 4,
+      fracaoDaVidaMaxima: 0.2,
     },
   },
 
@@ -109,6 +136,12 @@ export const CONFIG = {
       nivelMinimoCataclismo: 30,
       usosMinimosPorElementoCataclismo: 20,
       totalMinimoCataclismo: 75,
+    },
+    /** Limiares do novo sistema de Foco/Maestria por uso real. */
+    desbloqueio: {
+      usosParaFoco: 10,
+      razaoMinimaParaFoco: 2,
+      usosPorElementoParaMaestria: 6,
     },
     feiticos: {
       bolaDeFogo: {
@@ -173,6 +206,143 @@ export const CONFIG = {
         bonusContraVulneravel: 0.6,
       },
     },
+    escudoArcano: {
+      custoDeManaPercentual: 0.25,
+      cooldown: 5,
+      nivelMinimo: 4,
+      multiplicadorDeInteligencia: 1.5,
+      capacidadePorNivel: 5,
+      duracao: 3,
+    },
+    tempestadeArcana: {
+      custoDeManaPercentual: 0.4,
+      cooldown: 8,
+      nivelMinimo: 7,
+      multiplicadorDeAtaque: 1.8,
+      danoBase: 0,
+      bonusCondicional: 0.4,
+    },
+    meditacao: {
+      cooldown: 6,
+      nivelMinimo: 5,
+      recuperacaoDeManaPercentual: 0.3,
+      reducaoDeCooldown: 1,
+    },
+    muralhaDeChamas: {
+      custoDeManaPercentual: 0.2,
+      cooldown: 4,
+      nivelMinimo: 3,
+      multiplicadorDeAtaque: 0.5,
+      danoBase: 0,
+      queimadura: { potencia: 4, duracao: 3 },
+    },
+    explosaoIgnea: {
+      custoDeManaPercentual: 0.3,
+      cooldown: 5,
+      nivelMinimo: 5,
+      multiplicadorDeAtaque: 2,
+      danoBase: 0,
+      bonusCondicional: 0.5,
+    },
+    chuvaDeMeteoros: {
+      custoDeManaPercentual: 0.45,
+      cooldown: 9,
+      nivelMinimo: 8,
+      multiplicadorDeAtaque: 2.2,
+      danoBase: 0,
+      queimadura: { potencia: 6, duracao: 3 },
+    },
+    novaGelida: {
+      custoDeManaPercentual: 0.25,
+      cooldown: 5,
+      nivelMinimo: 3,
+      multiplicadorDeAtaque: 0.8,
+      danoBase: 0,
+      lentidao: { reducaoDeAgilidade: 0.35, duracao: 2 },
+    },
+    prisaoDeGelo: {
+      custoDeManaPercentual: 0.3,
+      cooldown: 6,
+      nivelMinimo: 6,
+      multiplicadorDeAtaque: 0.9,
+      danoBase: 0,
+      chanceDeCongelar: 0.4,
+      chanceDeCongelarMolhado: 0.8,
+    },
+    eraGlacial: {
+      custoDeManaPercentual: 0.45,
+      cooldown: 9,
+      nivelMinimo: 9,
+      multiplicadorDeAtaque: 1.6,
+      danoBase: 0,
+    },
+    nuvemDeTempestade: {
+      custoDeManaPercentual: 0.15,
+      cooldown: 5,
+      nivelMinimo: 3,
+      multiplicadorDeAtaque: 0.4,
+      danoBase: 0,
+      duracaoMolhado: 3,
+    },
+    correnteEletrica: {
+      custoDeManaPercentual: 0.2,
+      cooldown: 3,
+      nivelMinimo: 4,
+      multiplicadorDeAtaque: 1.2,
+      danoBase: 0,
+      maximoDeAlvos: 3,
+      fatorDeSalto: 0.75,
+      bonusCondicional: 0.4,
+    },
+    choqueAtordoante: {
+      custoDeManaPercentual: 0.2,
+      cooldown: 5,
+      nivelMinimo: 4,
+      multiplicadorDeAtaque: 1,
+      danoBase: 0,
+      chanceDeAtordoar: 0.35,
+      chanceDeAtordoarMolhado: 1,
+    },
+    tempestadeDeRaiosAvancada: {
+      custoDeManaPercentual: 0.4,
+      cooldown: 8,
+      nivelMinimo: 8,
+      multiplicadorDeAtaque: 1.1,
+      danoBase: 0,
+      quantidadeDeRaios: 4,
+      bonusDeCritico: 0.25,
+    },
+    vaporEscaldante: {
+      custoDeManaPercentual: 0.35,
+      cooldown: 6,
+      nivelMinimo: 10,
+      multiplicadorDeAtaque: 1.5,
+      multiplicadorDeAtaqueCombo: 2,
+      danoBase: 0,
+      duracaoLentidao: 2,
+    },
+    prismaElemental: {
+      custoDeManaPercentual: 0.4,
+      cooldown: 8,
+      nivelMinimo: 12,
+      multiplicadorDeAtaque: 1,
+      danoBase: 0,
+      chanceDeAtordoar: 0.35,
+      queimaduraPotencia: 3,
+      queimaduraDuracao: 2,
+      lentidaoDuracao: 2,
+    },
+    cataclismo: {
+      custoDeManaPercentual: 0.6,
+      cooldown: 12,
+      nivelMinimo: 15,
+      multiplicadorDeAtaque: 3,
+      danoBase: 0,
+      duracaoQueimadura: 3,
+      potenciaQueimadura: 4,
+      duracaoLentidao: 3,
+      duracaoMolhado: 3,
+    },
   },
 
   // --- Invocador (subclasse de Mago) --------------------------------------
@@ -225,6 +395,32 @@ export const CONFIG = {
       bonusMaximoPorAlvos: 0.6,
       bonusSeMantiverDistancia: 0.3,
     },
+    chuvaDeFlechas: {
+      cooldown: 4,
+      nivelMinimo: 3,
+      multiplicadorDeAtaque: 0.6,
+      danoBase: 0,
+      duracaoLentidao: 1,
+      reducaoDeAgilidade: 0.35,
+    },
+    miraAfiada: {
+      cooldown: 5,
+      nivelMinimo: 4,
+      duracao: 2,
+    },
+    recuoAgil: {
+      cooldown: 4,
+      nivelMinimo: 4,
+      bonusDeEsquiva: 0.25,
+      duracao: 1,
+    },
+    armadilha: {
+      cooldown: 6,
+      nivelMinimo: 6,
+      duracaoImobilizado: 1,
+      multiplicadorDeDanoRecebido: 1.3,
+      duracaoModificador: 2,
+    },
   },
 
   // --- Curandeiro ---------------------------------------------------------
@@ -246,6 +442,26 @@ export const CONFIG = {
       duracaoBaseDaRegeneracao: 3,
       fracaoDaCuraComoRegeneracao: 0.25,
       nivelParaDoisAlvos: 10,
+    },
+    curaEmGrupo: {
+      multiplicadorDeCustoDaCuraSimples: 1.5,
+      cooldown: 4,
+      nivelMinimo: 4,
+      multiplicadorDePotencia: 0.5,
+    },
+    escudoDeLuz: {
+      custoDeMana: 10,
+      cooldown: 5,
+      nivelMinimo: 6,
+      multiplicadorDePotencia: 0.8,
+      duracao: 3,
+    },
+    reviver: {
+      custoDeMana: 20,
+      cooldown: 15,
+      nivelMinimo: 8,
+      fracaoDaVidaMaxima: 0.3,
+      usosMaximosPorCombate: 1,
     },
   },
 
@@ -275,6 +491,28 @@ export const CONFIG = {
       multiplicadorDeForcaContraResistente: 1.6,
       duracaoDoEmpurrao: 1,
     },
+    exorcismo: {
+      custoDeMana: 12,
+      cooldown: 6,
+      nivelMinimo: 3,
+      multiplicadorDeAtaqueVulneravel: 2.5,
+      multiplicadorDeAtaqueResistente: 0.8,
+      danoBase: 0,
+    },
+    purificar: {
+      custoDeMana: 12,
+      cooldown: 6,
+      nivelMinimo: 5,
+      duracaoImunidade: 1,
+    },
+    julgamentoDivino: {
+      custoDeMana: 12,
+      cooldown: 5,
+      nivelMinimo: 6,
+      duracao: 3,
+      multiplicadorSagrado: 1.25,
+      multiplicadorGeral: 1.1,
+    },
   },
 
   // --- Bárbaro ------------------------------------------------------------
@@ -286,6 +524,26 @@ export const CONFIG = {
       fracaoDeVidaPorDanoCausado: 0.15,
       reducaoDoCustoPorNivel: 0.005,
       vidaMinimaGarantida: 1,
+    },
+    golpeDevastador: {
+      cooldown: 7,
+      nivelMinimo: 3,
+      multiplicadorDeAtaque: 2.5,
+      danoBase: 0,
+      fracaoDeVidaAtualComoCusto: 0.1,
+      vidaMinimaGarantida: 1,
+    },
+    gritoIntimidador: {
+      cooldown: 8,
+      nivelMinimo: 5,
+      duracao: 2,
+      multiplicadorDeDanoCausado: 0.8,
+    },
+    sedeDeSangue: {
+      cooldown: 9,
+      nivelMinimo: 7,
+      duracao: 3,
+      fracaoDeCura: 0.1,
     },
   },
 
@@ -299,6 +557,29 @@ export const CONFIG = {
       reducaoMaxima: 0.8,
       capacidadePorResistencia: 5,
       capacidadePorNivel: 10,
+    },
+    marteloDaJustica: {
+      cooldown: 4,
+      nivelMinimo: 3,
+      multiplicadorDeAtaque: 0.6,
+      multiplicadorDeResistencia: 0.5,
+      danoBase: 0,
+      chanceDeAtordoar: 0.3,
+    },
+    provocar: {
+      cooldown: 5,
+      nivelMinimo: 4,
+      duracao: 2,
+      reducaoDeDano: 0.1,
+    },
+    retribuicao: {
+      nivelMinimo: 6,
+      fracaoRefletida: 0.2,
+    },
+    imposicaoDeMaos: {
+      cooldown: 8,
+      nivelMinimo: 5,
+      fracaoDaVidaMaximaDoPaladino: 0.2,
     },
   },
 } as const;

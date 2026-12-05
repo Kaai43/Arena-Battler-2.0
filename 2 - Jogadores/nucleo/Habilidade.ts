@@ -40,10 +40,14 @@ export interface OpcoesHabilidade {
   readonly tipoDeAlvo: TipoDeAlvo;
   /** Custo de mana antes dos descontos por marco de nível. */
   readonly custoDeManaBase: number;
+  /** Custo alternativo como fração da mana máxima (0.2 = 20%). */
+  readonly custoDeManaPercentual?: number;
   /** Cooldown base em turnos, antes dos descontos por marco de nível. */
   readonly cooldownBase: number;
   /** Nível mínimo para a habilidade aparecer como desbloqueada. */
   readonly nivelMinimoDesbloqueio?: number;
+  /** Limite de usos por combate; ausente significa sem limite. */
+  readonly usosMaximosPorCombate?: number;
 }
 
 /** Dados opcionais para preencher um resultado de habilidade bem-sucedida. */
@@ -74,10 +78,13 @@ export abstract class Habilidade {
   public readonly descricao: string;
   public readonly tipoDeAlvo: TipoDeAlvo;
   public readonly custoDeManaBase: number;
+  public readonly custoDeManaPercentual: number;
   public readonly cooldownBase: number;
   public readonly nivelMinimoDesbloqueio: number;
+  public readonly usosMaximosPorCombate: number;
 
   private turnosDeRecarga = 0;
+  private usosNoCombate = 0;
 
   /** Inicializa os dados fixos da habilidade e normaliza valores negativos. */
   protected constructor(opcoes: OpcoesHabilidade) {
@@ -85,11 +92,17 @@ export abstract class Habilidade {
     this.descricao = opcoes.descricao;
     this.tipoDeAlvo = opcoes.tipoDeAlvo;
     this.custoDeManaBase = Math.max(0, opcoes.custoDeManaBase);
+    this.custoDeManaPercentual = Math.max(
+      0,
+      opcoes.custoDeManaPercentual ?? 0,
+    );
     this.cooldownBase = Math.max(0, opcoes.cooldownBase);
     this.nivelMinimoDesbloqueio = Math.max(
       1,
       opcoes.nivelMinimoDesbloqueio ?? 1,
     );
+    this.usosMaximosPorCombate =
+      opcoes.usosMaximosPorCombate ?? Number.POSITIVE_INFINITY;
   }
 
   // --- Consulta e escalas -------------------------------------------------
@@ -109,8 +122,21 @@ export abstract class Habilidade {
     return eficienciaHabilidade(nivelDoUsuario);
   }
 
-  /** Custo atual, com desconto cumulativo a cada marco de nível. */
-  public custoAtual(nivelDoUsuario: number): number {
+  /**
+   * Custo atual em mana.
+   * Habilidades percentuais usam a mana máxima do usuário; as demais mantêm o
+   * desconto cumulativo por marco de nível.
+   */
+  public custoAtual(
+    nivelDoUsuario: number,
+    manaMaximaDoUsuario = 0,
+  ): number {
+    if (this.custoDeManaPercentual > 0) {
+      return Math.max(
+        0,
+        Math.round(manaMaximaDoUsuario * this.custoDeManaPercentual),
+      );
+    }
     const marcos = marcosAtingidos(nivelDoUsuario);
     const fator = Math.max(0, 1 - marcos * CONFIG.reducaoDeCustoPorMarco);
     return Math.max(0, Math.round(this.custoDeManaBase * fator));
@@ -126,9 +152,19 @@ export abstract class Habilidade {
     );
   }
 
-  /** Avança a recarga em um turno. */
-  public reduzirCooldown(): void {
-    this.turnosDeRecarga = Math.max(0, this.turnosDeRecarga - 1);
+  /** Avança a recarga em `turnos` (padrão 1), com piso em zero. */
+  public reduzirCooldown(turnos = 1): void {
+    this.turnosDeRecarga = Math.max(0, this.turnosDeRecarga - turnos);
+  }
+
+  /** Reinicia o contador de usos por combate. */
+  public reiniciarUsosDoCombate(): void {
+    this.usosNoCombate = 0;
+  }
+
+  /** Usos já realizados no combate atual. */
+  public get usosNoCombateAtual(): number {
+    return this.usosNoCombate;
   }
 
   /** Coloca a habilidade em recarga de acordo com o nível do usuário. */
@@ -180,8 +216,11 @@ export abstract class Habilidade {
     if (this.turnosDeRecarga > 0) {
       return `A habilidade "${this.nome}" está em recarga por ${this.turnosDeRecarga} turno(s).`;
     }
+    if (this.usosNoCombate >= this.usosMaximosPorCombate) {
+      return `A habilidade "${this.nome}" já foi usada o máximo de vezes neste combate.`;
+    }
 
-    const custo = this.custoAtual(usuario.nivel);
+    const custo = this.custoAtual(usuario.nivel, usuario.manaMaxima);
     if (usuario.mana < custo) {
       return `Mana insuficiente para "${this.nome}" (necessário ${custo}, disponível ${usuario.mana}).`;
     }
@@ -223,8 +262,9 @@ export abstract class Habilidade {
       return resultado;
     }
 
-    usuario.gastarMana(this.custoAtual(usuario.nivel));
+    usuario.gastarMana(this.custoAtual(usuario.nivel, usuario.manaMaxima));
     this.iniciarCooldown(usuario.nivel);
+    this.usosNoCombate += 1;
     this.aoUsarComSucesso(usuario);
     return resultado;
   }
@@ -241,6 +281,11 @@ export abstract class Habilidade {
   /** Chamado apenas após uso bem-sucedido (ex.: afinidade do Mago). */
   protected aoUsarComSucesso(_usuario: Personagem): void {
     // Gancho opcional.
+  }
+
+  /** Permite que habilidades de ressurreição escolham aliados mortos. */
+  protected permiteAlvoMorto(): boolean {
+    return false;
   }
 
   // --- Resolução de alvos -------------------------------------------------
@@ -318,7 +363,7 @@ export abstract class Habilidade {
     const validos = (alvos ?? []).filter(
       (alvo): alvo is Personagem =>
         contexto.aliados.some((aliado) => aliado === alvo) &&
-        alvo.estaVivo(),
+        (alvo.estaVivo() || this.permiteAlvoMorto()),
     );
     if (validos.length > 0) {
       return { alvos: validos };
