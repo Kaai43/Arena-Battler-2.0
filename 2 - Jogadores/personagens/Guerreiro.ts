@@ -32,6 +32,7 @@ import type {
   Combatente,
   ResultadoDeDano,
 } from '../nucleo/Tipos';
+import { criarHabilidadesDeGuerreiro } from './GuerreiroHabilidades';
 
 /** Golpe Preciso: prepara o próximo ataque básico. */
 class GolpePreciso extends Habilidade {
@@ -130,7 +131,11 @@ export class Guerreiro extends Personagem {
   }
 
   protected criarHabilidades(): Habilidade[] {
-    return [new GolpePreciso(), new PosturaDefensivaHabilidade()];
+    return [
+      new GolpePreciso(),
+      new PosturaDefensivaHabilidade(),
+      ...criarHabilidadesDeGuerreiro(),
+    ];
   }
 
   /**
