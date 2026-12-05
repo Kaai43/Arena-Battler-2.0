@@ -20,8 +20,9 @@ import {
   TipoDeAlvo,
   TipoDeEfeito,
 } from '../nucleo/Tipos';
-import { Berserk } from '../nucleo/EfeitoDeStatus';
+import { Berserk, SedeDeSangue } from '../nucleo/EfeitoDeStatus';
 import type { Combatente } from '../nucleo/Tipos';
+import { criarHabilidadesDeBarbaro } from './BarbaroHabilidades';
 
 /** Ativa o Berserk: buff de FORÇA com custo de vida no fim do turno. */
 class BerserkHabilidade extends Habilidade {
@@ -92,16 +93,24 @@ export class Barbaro extends Personagem {
   }
 
   protected criarHabilidades(): Habilidade[] {
-    return [new BerserkHabilidade()];
+    return [new BerserkHabilidade(), ...criarHabilidadesDeBarbaro()];
   }
 
-  /** Soma o dano efetivo causado para cobrar o custo no fim do turno. */
+  /** Soma o dano efetivo causado e aplica a cura da Sede de Sangue. */
   protected override aoCausarDano(quantidade: number): void {
     this.danoCausadoNoTurno += quantidade;
+    const sede = this.obterEfeito(TipoDeEfeito.SEDE_DE_SANGUE);
+    if (sede instanceof SedeDeSangue) {
+      this.curar(quantidade * sede.fracaoDeCura);
+    }
   }
 
   protected override aoIniciarTurno(_contexto: ContextoDeHabilidade): void {
     this.danoCausadoNoTurno = 0;
+    // A Sede de Sangue depende do Berserk: sem ele, o efeito termina.
+    if (!this.temEfeito(TipoDeEfeito.BERSERK)) {
+      this.removerEfeito(TipoDeEfeito.SEDE_DE_SANGUE);
+    }
   }
 
   /**
@@ -137,6 +146,7 @@ export class Barbaro extends Personagem {
       // Se o custo chegaria ao limite, o Berserk termina imediatamente.
       if (custo > custoMaximoSeguro) {
         this.removerEfeito(TipoDeEfeito.BERSERK);
+        this.removerEfeito(TipoDeEfeito.SEDE_DE_SANGUE);
       }
     }
     this.danoCausadoNoTurno = 0;
