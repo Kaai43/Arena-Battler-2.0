@@ -12,7 +12,7 @@ import type {
   Combatente,
   ResultadoDeHabilidade,
 } from '../nucleo/Tipos';
-import { HabilidadeComAliados } from '../nucleo/Habilidade';
+import { Habilidade, HabilidadeComAliados } from '../nucleo/Habilidade';
 import { Personagem } from '../nucleo/Personagem';
 import {
   CONFIG,
@@ -22,11 +22,14 @@ import {
 import {
   Atributo,
   ClasseDePersonagem,
+  Distancia,
   ModoDeJogo,
   TipoDeAlvo,
+  TipoDeDano,
   TipoDeEfeito,
 } from '../nucleo/Tipos';
 import { ProtecaoDivina } from '../nucleo/EfeitoDeStatus';
+import { criarHabilidadesDePaladino } from './PaladinoHabilidades';
 
 /** Ativa a Proteção Divina no modo apropriado ao contexto. */
 class ProtecaoDivinaHabilidade extends HabilidadeComAliados {
@@ -132,8 +135,11 @@ export class Paladino extends Personagem {
     return STATUS_BASE[ClasseDePersonagem.PALADINO];
   }
 
-  protected criarHabilidades(): HabilidadeComAliados[] {
-    return [new ProtecaoDivinaHabilidade()];
+  protected criarHabilidades(): Habilidade[] {
+    return [
+      new ProtecaoDivinaHabilidade(),
+      ...criarHabilidadesDePaladino(),
+    ];
   }
 
   /** Necessário para a habilidade informar se a proteção é SOLO ou PARTY. */
@@ -148,7 +154,7 @@ export class Paladino extends Personagem {
   public override interceptarDanoDeAliado(
     alvo: Personagem,
     ataque: Ataque,
-    _contexto?: ContextoDeHabilidade,
+    contexto?: ContextoDeHabilidade,
   ): number {
     if (alvo === this || !this.estaVivo()) {
       return ataque.danoBruto;
@@ -163,6 +169,27 @@ export class Paladino extends Personagem {
     }
 
     const absorcao = efeito.absorverDano(ataque.danoBruto);
+
+    // Retribuição: parte do dano absorvido volta ao atacante como sagrado.
+    const cfg = CONFIG.paladino.retribuicao;
+    const atacante = ataque.origem;
+    if (
+      absorcao.absorvido > 0 &&
+      this.nivel >= cfg.nivelMinimo &&
+      atacante.estaVivo() &&
+      ataque.flags?.devolvido !== true &&
+      contexto !== undefined
+    ) {
+      const devolvido = this.montarAtaque(contexto, {
+        alvo: atacante,
+        danoBruto: absorcao.absorvido * cfg.fracaoRefletida,
+        tipo: TipoDeDano.SAGRADO,
+        distancia: Distancia.DISTANCIA,
+        flags: { devolvido: true, ignorarAcerto: true, semCritico: true },
+      });
+      const resultado = atacante.receberDano(devolvido, contexto);
+      this.registrarDanoCausado(resultado.danoFinal);
+    }
 
     if (absorcao.custo > 0) {
       this.sofrerDanoDireto(absorcao.custo);
