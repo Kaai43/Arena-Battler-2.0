@@ -1,5 +1,6 @@
 import { Personagem } from './Personagem.js';
 
+/** Subclasse Paladino: reduz dano recebido e converte ouro em escudo ou vida máxima. */
 export class Paladino extends Personagem {
   private _reducaoDanoPercentual: number;
 

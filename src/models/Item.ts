@@ -21,6 +21,10 @@ export interface DadosItemJson {
   readonly efeito: string;
 }
 
+/**
+ * Representa um item do catálogo (`itens_catalogo.json`) exibido nas escolhas
+ * aleatórias acima do tabuleiro e utilizado nas builds de combate.
+ */
 export class Item {
   private readonly _id: string;
   private readonly _nome: string;
@@ -80,6 +84,7 @@ export class Item {
     return this._efeito;
   }
 
+  /** Monta a linha de descrição exibida no meio da carta (tipo, classe, tags, recarga, munição e custo). */
   public obterDescricao(): string {
     const partes: string[] = [this._tipo, this._classe];
     if (this._tags.length > 0) {

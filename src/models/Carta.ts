@@ -16,6 +16,10 @@ export interface OpcoesCarta {
   readonly bonus?: BonusCarta;
 }
 
+/**
+ * Representa uma carta/pacote que pode conceder bônus de atributos, custar ouro
+ * e possuir tempo de recarga escalado pela Aceleração (Haste).
+ */
 export class Carta {
   private readonly _id: string;
   private readonly _titulo: string;

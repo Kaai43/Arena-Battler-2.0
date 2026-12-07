@@ -1,5 +1,6 @@
 import { Personagem } from './Personagem.js';
 
+/** Subclasse Invocador: mantém lista de criaturas auxiliares que escalam o dano causado. */
 export class Invocador extends Personagem {
   private _criaturas: string[];
 

@@ -1,5 +1,6 @@
 import { Personagem } from './Personagem.js';
 
+/** Subclasse Arqueiro: alta aceleração (Haste) com chance de rajada/dano crítico ao atacar. */
 export class Arqueiro extends Personagem {
   private _chanceCritico: number;
 

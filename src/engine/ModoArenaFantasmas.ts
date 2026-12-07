@@ -108,6 +108,7 @@ export class ModoArenaFantasmas extends ModoBatalha {
     this._emAndamento = false;
   }
 
+  /** Salva o snapshot de uma build vencedora na lista local de Fantasmas (`localStorage`). */
   public static salvarFantasmaLocal(snapshot: SnapshotPersonagem): void {
     if (typeof localStorage === 'undefined') {
       return;
@@ -117,6 +118,7 @@ export class ModoArenaFantasmas extends ModoBatalha {
     localStorage.setItem(CHAVE_FANTASMAS_STORAGE, JSON.stringify(listaAtual));
   }
 
+  /** Recupera a lista de Fantasmas salvos localmente no navegador. */
   public static listarFantasmasLocais(): SnapshotPersonagem[] {
     if (typeof localStorage === 'undefined') {
       return [];
@@ -133,11 +135,13 @@ export class ModoArenaFantasmas extends ModoBatalha {
     }
   }
 
+  /** Codifica um snapshot de personagem em string Base64 para compartilhamento. */
   public static exportarCodigoFantasma(snapshot: SnapshotPersonagem): string {
     const json = JSON.stringify(snapshot);
     return typeof btoa !== 'undefined' ? btoa(unescape(encodeURIComponent(json))) : json;
   }
 
+  /** Decodifica uma string Base64 de Fantasma de volta para `SnapshotPersonagem`. */
   public static importarCodigoFantasma(codigo: string): SnapshotPersonagem {
     const json =
       typeof atob !== 'undefined' ? decodeURIComponent(escape(atob(codigo.trim()))) : codigo.trim();

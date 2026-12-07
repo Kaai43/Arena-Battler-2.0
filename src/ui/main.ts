@@ -1,3 +1,9 @@
+/**
+ * Controlador da interface web (DOM) da Arena de Batalha 2.0.
+ *
+ * Responsabilidade: apenas renderizar telas, capturar eventos do usuário e
+ * delegar todas as regras de negócio para `src/models/` e `src/engine/`.
+ */
 import {
   Alquimista,
   Arqueiro,
@@ -10,9 +16,11 @@ import {
   Vampiro,
 } from '../models/index.js';
 import {
+  CatalogoHabilidades,
   CatalogoItens,
   CatalogoItensJson,
   CicloDeDias,
+  HabilidadeDeClasseResumo,
   ModoArenaFantasmas,
   ModoBatalha,
   ModoDuelo,
@@ -91,7 +99,7 @@ const PERSONAGENS_SOBREVIVENCIA: readonly PersonagemPreDefinido[] = [
   { id: 'sobrev-vampiro', nome: 'Draven, o Vampiro', classe: 'VAMPIRO', resumo: 'Roubo de Vida ao atacar' },
 ];
 
-const MAPA_CLASSE_ITEM: Readonly<Record<ClasseDisponivel, ClasseItem>> = {
+const MAPA_CLASSE_ITEM: Readonly<Record<ClasseDisponivel, Exclude<ClasseItem, 'Neutro'>>> = {
   BARBARO: 'Barbaro',
   PALADINO: 'Paladino',
   ARQUEIRO: 'Arqueiro',
@@ -110,7 +118,7 @@ let jogadorAtual: Personagem | null = null;
 let batalhaAtual: ModoBatalha | null = null;
 let cicloDeDias: CicloDeDias | null = null;
 
-// Elementos de interface
+// Referências dos elementos HTML
 const alertaErro = document.getElementById('alerta-erro') as HTMLDivElement | null;
 const telaModos = document.getElementById('tela-modos') as HTMLElement | null;
 const telaPersonalizacao = document.getElementById('tela-personalizacao') as HTMLElement | null;
@@ -138,20 +146,25 @@ const badgeIncome = document.getElementById('badge-income') as HTMLSpanElement |
 const btnPassarRodada = document.getElementById('btn-passar-rodada') as HTMLButtonElement | null;
 const btnTrocarModo = document.getElementById('btn-trocar-modo') as HTMLButtonElement | null;
 const gradeItens = document.getElementById('grade-itens') as HTMLDivElement | null;
+const retanguloArena = document.getElementById('retangulo-arena') as HTMLDivElement | null;
+const detalheHabilidade = document.getElementById('detalhe-habilidade') as HTMLParagraphElement | null;
 const valorGold = document.getElementById('valor-gold') as HTMLElement | null;
 
+/** Exibe mensagens de erro vindas das exceções de domínio ou validação na tela. */
 function exibirErro(mensagem: string): void {
   if (!alertaErro) return;
   alertaErro.textContent = mensagem;
   alertaErro.hidden = false;
 }
 
+/** Oculta o alerta de erro atual. */
 function limparErro(): void {
   if (!alertaErro) return;
   alertaErro.textContent = '';
   alertaErro.hidden = true;
 }
 
+/** Alterna qual seção (etapa do fluxo) fica visível na tela. */
 function mostrarTela(ativa: HTMLElement | null): void {
   const telas = [telaModos, telaPersonalizacao, telaEscolhaPersonagem, telaArena];
   for (const tela of telas) {
@@ -162,6 +175,7 @@ function mostrarTela(ativa: HTMLElement | null): void {
   document.body.classList.toggle('modo-batalha-ativo', ativa === telaArena);
 }
 
+/** Fábrica de interface: instancia a subclasse concreta de Personagem conforme a classe escolhida. */
 function criarPersonagem(classe: ClasseDisponivel, id: string, nome: string): Personagem {
   switch (classe) {
     case 'BARBARO':
@@ -179,6 +193,7 @@ function criarPersonagem(classe: ClasseDisponivel, id: string, nome: string): Pe
   }
 }
 
+/** Carrega `itens_catalogo.json` uma única vez e popula o `CatalogoItens`. */
 async function garantirCatalogoItens(): Promise<void> {
   if (catalogoCarregado) return;
   const resposta = await fetch('./itens_catalogo.json');
@@ -190,6 +205,7 @@ async function garantirCatalogoItens(): Promise<void> {
   catalogoCarregado = true;
 }
 
+/** Preenche o `<select>` de classes da tela de personalização. */
 function popularSelectClasses(): void {
   if (!selectClasse) return;
   for (const classe of CLASSES_DISPONIVEIS) {
@@ -200,6 +216,7 @@ function popularSelectClasses(): void {
   }
 }
 
+/** Renderiza as 3 cartas iniciais de modo lado a lado (Duelo, Sobrevivência, Arena de Fantasmas). */
 function renderizarCartasDeModos(): void {
   if (!gradeModos) return;
   gradeModos.innerHTML = '';
@@ -238,6 +255,7 @@ function renderizarCartasDeModos(): void {
   }
 }
 
+/** Renderiza a grade de personagens pré-definidos para o Modo Sobrevivência. */
 function renderizarEscolhaPersonagens(): void {
   if (!gradePersonagens) return;
   gradePersonagens.innerHTML = '';
@@ -278,6 +296,7 @@ function renderizarEscolhaPersonagens(): void {
   }
 }
 
+/** Atualiza na tela o indicador de Dia, Round (Preparação / PvE / PvP), Income e saldo de Gold. */
 function renderizarEstadoCicloEOuro(): void {
   if (!jogadorAtual || !cicloDeDias) return;
 
@@ -303,6 +322,7 @@ function renderizarEstadoCicloEOuro(): void {
   }
 }
 
+/** Renderiza os 3 itens sorteados acima do retângulo (topo: nome, meio: descrição, embaixo: efeito). */
 function renderizarItensAleatorios(itens: readonly Item[]): void {
   if (!gradeItens) return;
   gradeItens.innerHTML = '';
@@ -328,12 +348,61 @@ function renderizarItensAleatorios(itens: readonly Item[]): void {
   }
 }
 
+/**
+ * Renderiza no retângulo (tabuleiro) as habilidades exclusivas da classe
+ * integradas da PR #9, permitindo clicar para ver o efeito completo.
+ */
+function renderizarHabilidadesNoTabuleiro(classe: ClasseDisponivel): void {
+  if (!retanguloArena) return;
+  retanguloArena.innerHTML = '';
+  if (detalheHabilidade) {
+    detalheHabilidade.textContent = '';
+    detalheHabilidade.hidden = true;
+  }
+
+  const habilidades: readonly HabilidadeDeClasseResumo[] = CatalogoHabilidades.listarPorClasse(
+    MAPA_CLASSE_ITEM[classe],
+  );
+
+  for (const hab of habilidades) {
+    const slot = document.createElement('button');
+    slot.type = 'button';
+    slot.className = 'slot-habilidade';
+    slot.title = hab.descricao;
+
+    const nome = document.createElement('strong');
+    nome.textContent = hab.nome;
+
+    const recurso = document.createElement('span');
+    recurso.textContent = hab.recurso;
+
+    slot.append(nome, recurso);
+    slot.addEventListener('click', () => {
+      for (const outro of retanguloArena.querySelectorAll('.slot-habilidade')) {
+        outro.classList.remove('ativa');
+      }
+      slot.classList.add('ativa');
+      if (detalheHabilidade) {
+        detalheHabilidade.textContent = `${hab.nome} (${hab.recurso}): ${hab.descricao}`;
+        detalheHabilidade.hidden = false;
+      }
+    });
+
+    retanguloArena.appendChild(slot);
+  }
+}
+
+/** Sorteia 3 itens aleatórios (Neutros + especiais da classe atual) e atualiza a área de itens. */
 function sortearERenderizarTresItens(): void {
   const classeFiltro = classeAtual ? MAPA_CLASSE_ITEM[classeAtual] : undefined;
   const sorteados = catalogoItens.sortearItens(3, classeFiltro);
   renderizarItensAleatorios(sorteados);
 }
 
+/**
+ * Inicializa o modo escolhido, o ciclo de dias (ouro inicial 5, income +3),
+ * as habilidades da classe no tabuleiro e os 3 itens aleatórios.
+ */
 async function entrarNaArena(
   personagem: Personagem,
   classe: ClasseDisponivel,
@@ -367,6 +436,7 @@ async function entrarNaArena(
     }
 
     renderizarEstadoCicloEOuro();
+    renderizarHabilidadesNoTabuleiro(classe);
     mostrarTela(telaArena);
 
     await garantirCatalogoItens();
@@ -377,6 +447,7 @@ async function entrarNaArena(
   }
 }
 
+/** Reseta o estado da partida e retorna para a tela inicial de escolha de 3 modos. */
 function voltarParaModos(): void {
   limparErro();
   modoSelecionado = null;
@@ -396,7 +467,7 @@ function voltarParaModos(): void {
   mostrarTela(telaModos);
 }
 
-// Eventos
+// Eventos de navegação e interação
 btnIniciarModo?.addEventListener('click', () => {
   limparErro();
   if (!modoSelecionado) {
@@ -487,7 +558,7 @@ btnVoltarPersonalizacao?.addEventListener('click', voltarParaModos);
 btnVoltarEscolha?.addEventListener('click', voltarParaModos);
 btnTrocarModo?.addEventListener('click', voltarParaModos);
 
-// Inicialização
+// Inicialização da aplicação
 popularSelectClasses();
 renderizarCartasDeModos();
 mostrarTela(telaModos);

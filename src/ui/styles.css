@@ -379,14 +379,52 @@ body.modo-batalha-ativo .container {
 
 .retangulo-arena {
   width: 100%;
-  max-width: 560px;
-  height: 88px;
+  max-width: 640px;
+  min-height: 88px;
+  padding: 0.65rem 0.85rem;
   border: 2px solid #111111;
   border-radius: 10px;
   background-color: #ffffff;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
+  gap: 0.55rem;
+}
+
+.slot-habilidade {
+  background-color: #f8fafc;
+  color: #111111;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.45rem 0.7rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.slot-habilidade:hover,
+.slot-habilidade.ativa {
+  border-color: #111111;
+  transform: translateY(-2px);
+}
+
+.slot-habilidade strong {
+  font-size: 0.84rem;
+}
+
+.slot-habilidade span {
+  font-size: 0.72rem;
+  color: #475569;
+}
+
+.detalhe-habilidade {
+  max-width: 640px;
+  text-align: center;
+  font-size: 0.86rem;
 }
 
 .faixa-base {

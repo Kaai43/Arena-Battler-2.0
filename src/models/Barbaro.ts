@@ -1,5 +1,6 @@
 import { Personagem } from './Personagem.js';
 
+/** Subclasse Bárbaro: ganha bônus de dano (Fúria) proporcional à vida perdida. */
 export class Barbaro extends Personagem {
   private _multiplicadorFuria: number;
 

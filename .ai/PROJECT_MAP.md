@@ -36,6 +36,7 @@
 | `src/engine/SistemaOuro.ts` | `SistemaOuro` | compra de cartas e recompensas de ouro |
 | `src/engine/CicloDeDias.ts` | `CicloDeDias`, `TipoDeRound`, `ResultadoDeRound` | dias com 6 rounds (R3=PvE, R6=PvP), ouro inicial 5 e income configurável (padrão +3) |
 | `src/engine/CatalogoItens.ts` | `CatalogoItens`, `CatalogoItensJson` | carrega `itens_catalogo.json` e sorteia 3 itens aleatórios (Neutro + classe) |
+| `src/engine/CatalogoHabilidades.ts` | `CatalogoHabilidades`, `HabilidadeDeClasseResumo` | conecta habilidades das 6 classes da PR #9 ao tabuleiro da tela de batalha |
 | `src/engine/ModoBatalha.ts` | `abstract ModoBatalha` | base polimórfica (`_turnoAtual`, `_limiteTurnos`, `_logBatalha`) |
 | `src/engine/ModoDuelo.ts` | `ModoDuelo` | esqueleto 1v1 com restauração de vida ao final |
 | `src/engine/ModoArenaFantasmas.ts` | `ModoArenaFantasmas` | esqueleto PvP assíncrono com snapshot/localStorage/Base64 |
@@ -62,6 +63,7 @@
 | Testes automatizados | `tests/run.ts` |
 
 ## Últimas alterações (mais recente no topo)
+- Integradas as habilidades das 6 classes da PR #9 (`CatalogoHabilidades.ts`) dentro do retângulo/tabuleiro da tela de batalha, adicionados comentários JSDoc em classes/funções de `src/` para orientar a equipe e sincronizadas as branches `Design` e `personagens` com `main`.
 - Tela de batalha atualizada com sistema de dias/rounds (`CicloDeDias`: 6 rounds/dia, R3 PvE, R6 PvP, ouro inicial 5, income +3/rodada, botão Passar Rodada), catálogo de itens (`Item`, `CatalogoItens` + `itens_catalogo.json`) exibindo 3 cartas aleatórias (nome, descrição, efeito) acima do retângulo, e faixa inferior com Baú à esquerda, meio círculo colado na borda inferior e Gold à direita.
 - Merge da PR #9 (`d3lwin`): integração do domínio detalhado das 6 classes (sem adicionar classes extras), `MunicaoInsuficienteError`, `docs/RESUMO_NOVAS_HABILIDADES.md`, `package.json` e suíte `tests/run.ts` reorganizados em `src/dominio/` e `src/errors/` sem pastas enumeradas.
 - UI refeita em estilo branco minimalista: 3 cartas de modo lado a lado (Duelo → Personalização, Sobrevivência → Escolha de Personagem, Arena de Fantasmas → Personalização) antes de entrar na arena.

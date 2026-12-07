@@ -1,5 +1,9 @@
 import { Carta, Personagem } from '../models/index.js';
 
+/**
+ * Controla operações econômicas da arena: compra de cartas/itens na loja
+ * (validando `OuroInsuficienteError`) e recompensas de ouro por vitória.
+ */
 export class SistemaOuro {
   private readonly _recompensaBaseVitoria: number;
 

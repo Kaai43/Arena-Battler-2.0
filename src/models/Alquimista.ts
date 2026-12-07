@@ -3,6 +3,7 @@ import { Personagem } from './Personagem.js';
 
 export type TipoPocao = 'VENENO' | 'QUEIMADURA';
 
+/** Subclasse Alquimista: utiliza munição limitada para lançar poções de Veneno ou Queimadura. */
 export class Alquimista extends Personagem {
   private _municao: number;
 

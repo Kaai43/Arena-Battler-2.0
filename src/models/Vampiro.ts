@@ -1,5 +1,6 @@
 import { Personagem } from './Personagem.js';
 
+/** Subclasse Vampiro: recupera parte do dano causado em ataques (Roubo de Vida). */
 export class Vampiro extends Personagem {
   private _taxaRouboVida: number;
 

@@ -49,6 +49,7 @@ export class ModoSobrevivencia extends ModoBatalha {
     return this._filaOponentes[this._rodadaAtual] ?? null;
   }
 
+  /** Valida jogador vivo e fila não vazia antes de iniciar a sequência de rodadas. */
   public override iniciarBatalha(): void {
     if (!this._jogador.estaVivo()) {
       throw new JogadorDerrotadoError('O jogador precisa estar vivo para iniciar a Sobrevivência.');
@@ -67,6 +68,7 @@ export class ModoSobrevivencia extends ModoBatalha {
     );
   }
 
+  /** Executa um turno contra o Fantasma atual mantendo a vida do jogador entre rodadas. */
   public override executarTurno(): void {
     if (!this._emAndamento) {
       throw new BatalhaInvalidaError('O Modo Sobrevivência ainda não foi iniciado.');
@@ -124,6 +126,7 @@ export class ModoSobrevivencia extends ModoBatalha {
     return null;
   }
 
+  /** Lê do `localStorage` o maior número de rodadas vencidas na Sobrevivência. */
   public static obterRecordeLocal(): number {
     if (typeof localStorage === 'undefined') {
       return 0;
@@ -132,6 +135,7 @@ export class ModoSobrevivencia extends ModoBatalha {
     return Number.isFinite(valor) ? valor : 0;
   }
 
+  /** Salva no `localStorage` um novo recorde caso supere o anterior. */
   public static atualizarRecordeLocal(rodadasVencidas: number): void {
     if (typeof localStorage === 'undefined') {
       return;

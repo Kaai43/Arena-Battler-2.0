@@ -11,6 +11,10 @@ export interface ResultadoDeRound {
   readonly virouDia: boolean;
 }
 
+/**
+ * Controla a progressão de Dias e Rounds da partida (padrão: 6 rounds por dia,
+ * Round 3 = PvE, Round 6 = PvP) e o ganho de ouro (income) a cada rodada.
+ */
 export class CicloDeDias {
   private _diaAtual: number;
   private _roundAtual: number;
@@ -57,6 +61,7 @@ export class CicloDeDias {
     this._incomePorRound = Math.floor(valor);
   }
 
+  /** Identifica se o round informado é de Preparação, PvE (round 3) ou PvP (round 6). */
   public obterTipoDeRound(round = this._roundAtual): TipoDeRound {
     if (round === this._roundPvE) {
       return 'PVE';
@@ -67,6 +72,7 @@ export class CicloDeDias {
     return 'PREPARACAO';
   }
 
+  /** Converte o enum `TipoDeRound` em rótulo amigável para exibição na interface. */
   public obterRotuloTipoRound(tipo = this.obterTipoDeRound()): string {
     switch (tipo) {
       case 'PVE':
@@ -78,6 +84,10 @@ export class CicloDeDias {
     }
   }
 
+  /**
+   * Avança uma rodada: entrega o income atual de ouro ao personagem,
+   * incrementa o round e inicia um novo dia após completar o 6º round.
+   */
   public avancarRound(personagem: Personagem): ResultadoDeRound {
     const ouroGanho = this._incomePorRound;
     personagem.ganharOuro(ouroGanho);

@@ -6,6 +6,10 @@ export interface CatalogoItensJson {
   readonly itens: readonly DadosItemJson[];
 }
 
+/**
+ * Gerencia os 100 itens carregados de `itens_catalogo.json` (10 neutros + 15 por classe)
+ * e realiza sorteios aleatórios para a escolha de itens da tela de batalha.
+ */
 export class CatalogoItens {
   private _itens: Item[];
 
@@ -21,6 +25,7 @@ export class CatalogoItens {
     return [...this._itens];
   }
 
+  /** Popula o catálogo em memória a partir do JSON carregado via `fetch`. */
   public carregarDeJson(dados: CatalogoItensJson): void {
     this._itens = dados.itens.map((registro) => new Item(registro));
   }

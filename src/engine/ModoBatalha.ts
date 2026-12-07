@@ -1,5 +1,9 @@
 import { Personagem } from '../models/index.js';
 
+/**
+ * Classe base abstrata para todos os modos de batalha (polimorfismo).
+ * Mantém o contador de turnos, limite de segurança e histórico de logs.
+ */
 export abstract class ModoBatalha {
   private readonly _nome: string;
   private readonly _descricao: string;
@@ -35,22 +39,28 @@ export abstract class ModoBatalha {
     return this._limiteTurnos;
   }
 
+  /** Incrementa o contador de turno atual da batalha. */
   protected avancarTurno(): void {
     this._turnoAtual += 1;
   }
 
+  /** Zera logs e contador de turnos antes de iniciar uma nova luta. */
   protected reiniciarEstado(): void {
     this._logBatalha = [];
     this._turnoAtual = 0;
   }
 
+  /** Registra uma linha no histórico da batalha prefixada com o número do turno. */
   public registrarLog(mensagem: string): void {
     this._logBatalha.push(`[Turno ${this._turnoAtual}] ${mensagem}`);
   }
 
+  /** Valida participantes e prepara o estado inicial da batalha. */
   public abstract iniciarBatalha(): void;
 
+  /** Executa um turno completo conforme as regras do modo concreto. */
   public abstract executarTurno(): void;
 
+  /** Retorna o vencedor atual ou `null` caso a luta ainda esteja em andamento/empate. */
   public abstract verificarVencedor(): Personagem | null;
 }

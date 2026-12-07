@@ -34,6 +34,7 @@ export class ModoDuelo extends ModoBatalha {
     return this._emAndamento;
   }
 
+  /** Valida que os dois duelistas são distintos e estão vivos antes de começar o 1v1. */
   public override iniciarBatalha(): void {
     if (this._jogadorA.id === this._jogadorB.id) {
       throw new BatalhaInvalidaError('Não é possível iniciar um duelo com o mesmo personagem.');
@@ -47,6 +48,7 @@ export class ModoDuelo extends ModoBatalha {
     this.registrarLog(`Duelo iniciado: ${this._jogadorA.nome} vs ${this._jogadorB.nome}.`);
   }
 
+  /** Executa um turno de duelo ordenando quem age primeiro pela Aceleração (Haste). */
   public override executarTurno(): void {
     if (!this._emAndamento) {
       throw new BatalhaInvalidaError('O duelo ainda não foi iniciado.');
@@ -77,6 +79,7 @@ export class ModoDuelo extends ModoBatalha {
     }
   }
 
+  /** Verifica se apenas um dos dois duelistas permanece vivo. */
   public override verificarVencedor(): Personagem | null {
     if (!this._jogadorA.estaVivo() && this._jogadorB.estaVivo()) {
       return this._jogadorB;
