@@ -4,10 +4,9 @@
 > Atualize a seção "Últimas alterações" + a tabela ao criar/mover/remover arquivos (regra T10 do `AGENTS.md`).
 
 ## Estado atual
-- Arquitetura reorganizada seguindo o edital POO e `ideia_plano_1.md` (sem pastas enumeradas).
-- Domínio separado da interface web (`src/models`, `src/engine`, `src/errors` ≠ `src/ui`).
-- Esqueletos implementados: atributos (`_vida`, `_vidaMaxima`, `_ataque`, `_defesa`, `_aceleracao`/Haste, `_escudo`, `_ouro`), 6 subclasses de `Personagem`, `Carta`, `SistemaOuro`, `ModoBatalha` + 3 modos (`ModoDuelo`, `ModoSobrevivencia`, `ModoArenaFantasmas`), 6 exceções personalizadas e tela inicial de escolha de 1 entre 3 cartas.
-- Ainda pendente para próximas etapas: refinamento das regras do Duelo, loja completa de cartas, testes automatizados em `tests/`, README final e diagrama de classes.
+- Arquitetura reorganizada sem pastas enumeradas (`src/models`, `src/engine`, `src/errors`, `src/ui`, `src/dominio`, `tests`, `docs`).
+- Elenco fechado nas **6 classes** (`Barbaro`, `Paladino`, `Arqueiro`, `Alquimista`, `Invocador`, `Vampiro`), com esqueletos do Plano 1 (`src/models`, `src/engine`, `src/ui`) e domínio detalhado de habilidades/efeitos/criaturas da PR #9 (`src/dominio`) + suíte de 10 testes (`tests/run.ts`).
+- `npm run typecheck` valida tanto `tsconfig.json` (web/Pages) quanto `tsconfig.tests.json` (domínio/testes); `npm test` executa `tests/run.ts`.
 
 ## Mapa de arquivos (1 linha por arquivo)
 
@@ -15,46 +14,50 @@
 |---|---|---|
 | `AGENTS.md` | Regras do projeto, requisitos, Git, economia de tokens | regra raiz |
 | `.ai/PROJECT_MAP.md` | Este mapa | atualizar sempre |
-| `tsconfig.json` | Configuração TypeScript (`rootDir: src`, `outDir: dist-pages`, `strict: true`) | build e validação |
-| `.github/workflows/pages.yml` | Workflow GitHub Pages | compila `src/` e publica `dist-pages/` |
-| `src/errors/OuroInsuficienteError.ts` | `OuroInsuficienteError` | saldo insuficiente de ouro |
+| `package.json` | Scripts `test` e `typecheck` | sem dependências externas |
+| `tsconfig.json` | Build TypeScript do site/Pages (`src/models`, `src/engine`, `src/errors`, `src/ui`) | saída `dist-pages/` |
+| `tsconfig.tests.json` | Build TypeScript de testes (`tests/`, `src/dominio/`, `src/errors/`) | saída `.tmp-tests/` |
+| `.github/workflows/pages.yml` | Workflow GitHub Pages | compila `tsconfig.json` e publica `dist-pages/` |
+| `docs/RESUMO_NOVAS_HABILIDADES.md` | Resumo do elenco de 6 classes e habilidades da PR #9 | documentação técnica |
+| `src/errors/OuroInsuficienteError.ts` | `OuroInsuficienteError` | aceita mensagem ou `(custo, disponivel)` |
+| `src/errors/MunicaoInsuficienteError.ts` | `MunicaoInsuficienteError` | munição insuficiente do Alquimista |
 | `src/errors/JogadorDuplicadoError.ts` | `JogadorDuplicadoError` | ID duplicado |
 | `src/errors/JogadorNaoEncontradoError.ts` | `JogadorNaoEncontradoError` | jogador inexistente |
-| `src/errors/JogadorDerrotadoError.ts` | `JogadorDerrotadoError` | personagem derrotado tentando agir/receber ação |
-| `src/errors/EnergiaInsuficienteError.ts` | `EnergiaInsuficienteError` | energia/munição insuficiente |
+| `src/errors/JogadorDerrotadoError.ts` | `JogadorDerrotadoError` | personagem derrotado tentando agir |
+| `src/errors/EnergiaInsuficienteError.ts` | `EnergiaInsuficienteError` | energia insuficiente |
 | `src/errors/BatalhaInvalidaError.ts` | `BatalhaInvalidaError` | modo/configuração de batalha inválida |
 | `src/errors/index.ts` | Barrel export das exceções | import único |
-| `src/models/Carta.ts` | `Carta`, `BonusCarta`, `OpcoesCarta` | bônus de atributos, custo em ouro e cálculo de recarga (Haste) |
-| `src/models/Personagem.ts` | `abstract Personagem`, `AtributosIniciais`, `SnapshotPersonagem` | base com `_vida`, `_ataque`, `_defesa`, `_aceleracao`, `_escudo`, `_ouro`, `_cartas` |
-| `src/models/Barbaro.ts` | `Barbaro` | sobrescreve `calcularDano()` com Fúria |
-| `src/models/Paladino.ts` | `Paladino` | sobrescreve `receberDano()` + conversão de ouro em escudo/vida máxima |
-| `src/models/Arqueiro.ts` | `Arqueiro` | sobrescreve `atacar()` com crítico/rajada favorecida por aceleração |
-| `src/models/Alquimista.ts` | `Alquimista`, `TipoPocao` | poções com `_municao` (Veneno e Queimadura) |
-| `src/models/Invocador.ts` | `Invocador` | lista `_criaturas` escalando dano |
-| `src/models/Vampiro.ts` | `Vampiro` | sobrescreve `atacar()` com `super` + roubo de vida |
+| `src/models/Carta.ts` | `Carta`, `BonusCarta`, `OpcoesCarta` | bônus de atributos, custo em ouro e recarga (Haste) |
+| `src/models/Personagem.ts` | `abstract Personagem`, `AtributosIniciais`, `SnapshotPersonagem` | esqueleto base com `_vida`, `_ataque`, `_defesa`, `_aceleracao`, `_escudo`, `_ouro`, `_cartas` |
+| `src/models/{Barbaro,Paladino,Arqueiro,Alquimista,Invocador,Vampiro}.ts` | 6 subclasses de `Personagem` (esqueleto Plano 1) | usadas pela engine/UI |
 | `src/models/index.ts` | Barrel export dos modelos | import único |
 | `src/engine/SistemaOuro.ts` | `SistemaOuro` | compra de cartas e recompensas de ouro |
-| `src/engine/ModoBatalha.ts` | `abstract ModoBatalha` | base polimórfica de batalhas (`_turnoAtual`, `_limiteTurnos`, `_logBatalha`) |
+| `src/engine/ModoBatalha.ts` | `abstract ModoBatalha` | base polimórfica (`_turnoAtual`, `_limiteTurnos`, `_logBatalha`) |
 | `src/engine/ModoDuelo.ts` | `ModoDuelo` | esqueleto 1v1 com restauração de vida ao final |
-| `src/engine/ModoArenaFantasmas.ts` | `ModoArenaFantasmas` | esqueleto PvP assíncrono com snapshot/localStorage/Base64 e recompensa de ouro |
-| `src/engine/ModoSobrevivencia.ts` | `ModoSobrevivencia` | esqueleto de fila de Fantasmas com vida persistente, ouro e recorde |
+| `src/engine/ModoArenaFantasmas.ts` | `ModoArenaFantasmas` | esqueleto PvP assíncrono com snapshot/localStorage/Base64 |
+| `src/engine/ModoSobrevivencia.ts` | `ModoSobrevivencia` | esqueleto de fila de Fantasmas com vida persistente e recorde |
 | `src/engine/index.ts` | Barrel export da engine | import único |
+| `src/dominio/nucleo/*` | `Tipos`, `Config`, `Helpers`, `EfeitoDeStatus`, `Habilidade`, `HabilidadesDeDano`, `Personagem`, `Equipe` | domínio detalhado das 6 classes (PR #9) |
+| `src/dominio/personagens/*` | 6 classes + `*Habilidades.ts` + `Criaturas.ts` + `personagens.ts` | habilidades completas das 6 classes (PR #9) |
+| `src/dominio/progressao/ProgressoDoJogador.ts` | `ProgressoDoJogador` | XP e progressão |
+| `src/dominio/demo.ts` | Cenários manuais das 6 classes | não ler inteiro |
 | `src/ui/index.html` | Tela em branco com 3 cartas de modo → Personalização (Duelo/Fantasmas) ou Escolha de Personagem (Sobrevivência) → Arena | sem regras de negócio |
 | `src/ui/styles.css` | Estilos da interface web | fundo branco minimalista |
 | `src/ui/main.ts` | Fluxo DOM: 3 cartas de modo, personalização, escolha de personagem e arena | consome `src/models` e `src/engine` |
-| `tests/.gitkeep` | Pasta de testes automatizados | a implementar |
+| `tests/run.ts` | Suíte de 10 testes automatizados das 6 classes e exceções | executar via `npm test` |
 
 ## Onde mexer por tarefa
 
 | Tarefa | Arquivos |
 |---|---|
-| Novo personagem | `src/models/<Nome>.ts` → exportar em `src/models/index.ts` |
-| Atributos / economia base | `src/models/Personagem.ts`, `src/models/Carta.ts`, `src/engine/SistemaOuro.ts` |
+| Modelos / atributos / ouro | `src/models/`, `src/engine/SistemaOuro.ts` |
+| Habilidades / efeitos detalhados | `src/dominio/nucleo/`, `src/dominio/personagens/` |
 | Nova exceção | `src/errors/<Nome>Error.ts` → exportar em `src/errors/index.ts` |
-| Novo modo de batalha | `src/engine/<Modo>.ts` → exportar em `src/engine/index.ts` |
+| Modos de batalha | `src/engine/<Modo>.ts` → exportar em `src/engine/index.ts` |
 | Tela / estilo | `src/ui/index.html`, `src/ui/styles.css`, `src/ui/main.ts` |
-| Testes automatizados | `tests/` |
+| Testes automatizados | `tests/run.ts` |
 
 ## Últimas alterações (mais recente no topo)
+- Merge da PR #9 (`d3lwin`): integração do domínio detalhado das 6 classes (sem adicionar classes extras), `MunicaoInsuficienteError`, `docs/RESUMO_NOVAS_HABILIDADES.md`, `package.json` e suíte `tests/run.ts` reorganizados em `src/dominio/` e `src/errors/` sem pastas enumeradas.
 - UI refeita em estilo branco minimalista: 3 cartas de modo lado a lado (Duelo → Personalização, Sobrevivência → Escolha de Personagem, Arena de Fantasmas → Personalização) antes de entrar na arena.
-- Reorganização completa de pastas (`src/models`, `src/engine`, `src/errors`, `src/ui`, `tests`) removendo pastas enumeradas; implementação do Plano 1 (atributos Vida/Ataque/Defesa/Aceleração/Escudo/Ouro, 6 subclasses, 6 exceções, `SistemaOuro`, 3 modos de batalha e tela inicial de escolha de 1 entre 3 cartas) e atualização do GitHub Pages.
+- Reorganização completa de pastas (`src/models`, `src/engine`, `src/errors`, `src/ui`, `tests`) removendo pastas enumeradas e atualização do GitHub Pages.
