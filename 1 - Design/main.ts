@@ -4,15 +4,12 @@ interface OpcaoDeClasse {
 }
 
 const CLASSES_DISPONIVEIS: readonly OpcaoDeClasse[] = [
-  { valor: 'GUERREIRO', rotulo: 'Guerreiro' },
-  { valor: 'MAGO', rotulo: 'Mago' },
-  { valor: 'INVOCADOR', rotulo: 'Invocador' },
-  { valor: 'NECROMANTE', rotulo: 'Necromante' },
-  { valor: 'ARQUEIRO', rotulo: 'Arqueiro' },
-  { valor: 'CURANDEIRO', rotulo: 'Curandeiro' },
-  { valor: 'CLERIGO', rotulo: 'Clérigo' },
   { valor: 'BARBARO', rotulo: 'Bárbaro' },
   { valor: 'PALADINO', rotulo: 'Paladino' },
+  { valor: 'ARQUEIRO', rotulo: 'Arqueiro' },
+  { valor: 'ALQUIMISTA', rotulo: 'Alquimista' },
+  { valor: 'INVOCADOR', rotulo: 'Invocador' },
+  { valor: 'VAMPIRO', rotulo: 'Vampiro' },
 ];
 
 const selectClasse = document.getElementById(

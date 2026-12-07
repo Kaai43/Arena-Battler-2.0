@@ -12,7 +12,7 @@ import type { Personagem } from './Personagem';
 // Atributos e classes
 // ---------------------------------------------------------------------------
 
-/** Atributos gerais de um personagem. FE é exclusivo do Clérigo. */
+/** Atributos gerais de um personagem. */
 export enum Atributo {
   FORCA = 'FORCA',
   AGILIDADE = 'AGILIDADE',
@@ -20,33 +20,26 @@ export enum Atributo {
   VITALIDADE = 'VITALIDADE',
   INTELIGENCIA = 'INTELIGENCIA',
   CARISMA = 'CARISMA',
-  FE = 'FE',
 }
 
 /** Classes jogáveis do RPG. */
 export enum ClasseDePersonagem {
-  GUERREIRO = 'GUERREIRO',
-  MAGO = 'MAGO',
-  INVOCADOR = 'INVOCADOR',
-  NECROMANTE = 'NECROMANTE',
-  ARQUEIRO = 'ARQUEIRO',
-  CURANDEIRO = 'CURANDEIRO',
-  CLERIGO = 'CLERIGO',
   BARBARO = 'BARBARO',
   PALADINO = 'PALADINO',
+  ARQUEIRO = 'ARQUEIRO',
+  ALQUIMISTA = 'ALQUIMISTA',
+  INVOCADOR = 'INVOCADOR',
+  VAMPIRO = 'VAMPIRO',
 }
 
 /** Lista ordenada de todas as classes jogáveis. */
 export const TODAS_AS_CLASSES: readonly ClasseDePersonagem[] = Object.freeze([
-  ClasseDePersonagem.GUERREIRO,
-  ClasseDePersonagem.MAGO,
-  ClasseDePersonagem.INVOCADOR,
-  ClasseDePersonagem.NECROMANTE,
-  ClasseDePersonagem.ARQUEIRO,
-  ClasseDePersonagem.CURANDEIRO,
-  ClasseDePersonagem.CLERIGO,
   ClasseDePersonagem.BARBARO,
   ClasseDePersonagem.PALADINO,
+  ClasseDePersonagem.ARQUEIRO,
+  ClasseDePersonagem.ALQUIMISTA,
+  ClasseDePersonagem.INVOCADOR,
+  ClasseDePersonagem.VAMPIRO,
 ]);
 
 /** Modo de jogo. Em SOLO, o próprio personagem ocupa o papel de aliado. */
@@ -55,12 +48,7 @@ export enum ModoDeJogo {
   PARTY = 'PARTY',
 }
 
-/** Elementos usados pelas magias do Mago. */
-export enum Elemento {
-  FOGO = 'FOGO',
-  GELO = 'GELO',
-  RAIO = 'RAIO',
-}
+
 
 // ---------------------------------------------------------------------------
 // Combate
@@ -86,10 +74,6 @@ export enum Distancia {
 
 /** Tags de combate consultadas por habilidades sagradas e por efeitos. */
 export enum TagDeCombate {
-  MORTO_VIVO = 'MORTO_VIVO',
-  DEMONIO = 'DEMONIO',
-  FRACO = 'FRACO',
-  FRACO_A_SAGRADO = 'FRACO_A_SAGRADO',
   CHEFE = 'CHEFE',
   MOLHADO = 'MOLHADO',
   ATORDOADO = 'ATORDOADO',
@@ -276,6 +260,10 @@ export enum TipoDeEfeito {
   IMUNIDADE_A_DEBUFFS = 'IMUNIDADE_A_DEBUFFS',
   ESQUIVA_AUMENTADA = 'ESQUIVA_AUMENTADA',
   IMUNIDADE_A_CONTROLE = 'IMUNIDADE_A_CONTROLE',
+  VIGOR = 'VIGOR',
+  FORMA_DE_NEVOA = 'FORMA_DE_NEVOA',
+  PACTO_DE_SANGUE = 'PACTO_DE_SANGUE',
+  BARREIRA_RUNICA = 'BARREIRA_RUNICA',
 }
 
 /** Política de empilhamento quando o mesmo efeito é aplicado novamente. */

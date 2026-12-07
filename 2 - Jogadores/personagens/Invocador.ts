@@ -1,191 +1,147 @@
 /**
- * Invocador — subclasse de Mago focada em conjurar familiares arcanos
- * que ampliam o poder de suas magias espirituais e sustentam mana.
+ * Invocador: conjura criaturas com vida e duração próprias.
+ *
+ * O poder das habilidades escala com a quantidade de criaturas ativas. Cada
+ * criatura age no fim do turno do Invocador e é removida quando morre ou
+ * expira.
  */
 
 import { Habilidade } from '../nucleo/Habilidade';
-import type { Personagem } from '../nucleo/Personagem';
-import type {
-  Combatente,
-  ContextoDeHabilidade,
-  ResultadoDeHabilidade,
-} from '../nucleo/Tipos';
-import {
-  Atributo,
-  ClasseDePersonagem,
-  Distancia,
-  TipoDeAlvo,
-  TipoDeDano,
-} from '../nucleo/Tipos';
+import { Personagem } from '../nucleo/Personagem';
 import { CONFIG, STATUS_BASE } from '../nucleo/Config';
-import { Mago } from './Mago';
+import type {
+  Ataque,
+  ContextoDeHabilidade,
+  ResultadoDeDano,
+} from '../nucleo/Tipos';
+import { Atributo, ClasseDePersonagem } from '../nucleo/Tipos';
+import { criarHabilidadesDeInvocador } from './InvocadorHabilidades';
+import type { Criatura } from './Criaturas';
+import { GuardiaoRunico } from './Criaturas';
 
-/** Invoca um familiar que ataca o alvo e conta para o Enxame Espiritual. */
-class InvocarFamiliar extends Habilidade {
-  /** Lê custo e cooldown da configuração da classe. */
-  public constructor() {
-    const cfg = CONFIG.invocador.invocarFamiliar;
-    super({
-      nome: 'Invocar Familiar',
-      descricao:
-        'Conjura um familiar arcano que ataca o alvo e fortalece futuras invocações.',
-      tipoDeAlvo: TipoDeAlvo.INIMIGO,
-      custoDeManaBase: cfg.custoDeMana,
-      cooldownBase: cfg.cooldown,
-    });
-  }
-
-  /** Causa dano mágico à distância e registra a invocação no Invocador. */
-  protected executar(
-    usuario: Personagem,
-    contexto: ContextoDeHabilidade,
-    alvos: readonly Combatente[],
-  ): ResultadoDeHabilidade {
-    const alvo = alvos[0];
-    if (!alvo || !alvo.estaVivo()) {
-      return this.falha('Nenhum alvo válido para o familiar.');
-    }
-
-    const cfg = CONFIG.invocador.invocarFamiliar;
-    const eficiencia = this.eficiencia(usuario.nivel);
-    const dano =
-      (usuario.ataqueMagico * cfg.multiplicadorDeAtaque + cfg.danoBase) *
-      eficiencia;
-
-    const resultado = this.causarDano(
-      usuario,
-      alvo,
-      contexto,
-      dano,
-      TipoDeDano.MAGICO,
-      { distancia: Distancia.DISTANCIA },
-    );
-
-    if (usuario instanceof Invocador) {
-      usuario.registrarInvocacao();
-    }
-
-    return this.sucesso(
-      `${usuario.nome} invocou um familiar contra ${alvo.nome} (${resultado.danoFinal} de dano).`,
-      {
-        danoCausado: resultado.danoFinal,
-        alvosAfetados: [alvo.nome],
-      },
-    );
-  }
-}
-
-/** Libera os familiares em área; o dano cresce com a quantidade ativa. */
-class EnxameEspiritual extends Habilidade {
-  /** Lê custo e cooldown da configuração da classe. */
-  public constructor() {
-    const cfg = CONFIG.invocador.enxameEspiritual;
-    super({
-      nome: 'Enxame Espiritual',
-      descricao:
-        'Libera todos os familiares invocados em área; dano escala com invocações ativas.',
-      tipoDeAlvo: TipoDeAlvo.INIMIGOS_EM_AREA,
-      custoDeManaBase: cfg.custoDeMana,
-      cooldownBase: cfg.cooldown,
-    });
-  }
-
-  /**
-   * Aplica o multiplicador de invocações a cada alvo vivo.
-   * Invocações ativas são um recurso acumulado: quanto mais familiares, maior
-   * o dano do enxame.
-   */
-  protected executar(
-    usuario: Personagem,
-    contexto: ContextoDeHabilidade,
-    alvos: readonly Combatente[],
-  ): ResultadoDeHabilidade {
-    const cfg = CONFIG.invocador.enxameEspiritual;
-    const eficiencia = this.eficiencia(usuario.nivel);
-    const invocacoes =
-      usuario instanceof Invocador ? usuario.invocacoesAtivas : 0;
-    const multiplicadorInvocacoes =
-      1 + invocacoes * CONFIG.invocador.bonusDeDanoPorInvocacao;
-
-    let danoTotal = 0;
-    const alvosAfetados: string[] = [];
-
-    for (const alvo of alvos) {
-      if (!alvo.estaVivo()) continue;
-      const dano =
-        (usuario.ataqueMagico * cfg.multiplicadorDeAtaque + cfg.danoBase) *
-        eficiencia *
-        multiplicadorInvocacoes;
-      const resultado = this.causarDano(
-        usuario,
-        alvo,
-        contexto,
-        dano,
-        TipoDeDano.MAGICO,
-        { distancia: Distancia.DISTANCIA },
-      );
-      danoTotal += resultado.danoFinal;
-      alvosAfetados.push(alvo.nome);
-    }
-
-    if (alvosAfetados.length === 0) {
-      return this.falha('Nenhum alvo vivo atingido.');
-    }
-
-    return this.sucesso(
-      `${usuario.nome} lançou Enxame Espiritual (${invocacoes} invocação(ões), ${danoTotal} de dano total).`,
-      {
-        danoCausado: danoTotal,
-        alvosAfetados,
-      },
-    );
-  }
-}
-
-/** Invocador: Mago com familiares acumuláveis e magias próprias. */
-export class Invocador extends Mago {
-  /** Quantidade de familiares ativos, limitada pela configuração. */
-  private _invocacoesAtivas = 0;
+/** Invocador: dano mágico escalado por criaturas ativas. */
+export class Invocador extends Personagem {
+  private readonly criaturasInternas: Criatura[] = [];
 
   public constructor(nome: string, nivelInicial = 1) {
     super(nome, nivelInicial);
   }
 
-  public override get classe(): ClasseDePersonagem {
+  public get classe(): ClasseDePersonagem {
     return ClasseDePersonagem.INVOCADOR;
   }
 
-  /** Quantidade atual de familiares ativos. */
-  public get invocacoesAtivas(): number {
-    return this._invocacoesAtivas;
+  public get usaMana(): boolean {
+    return true;
   }
 
-  /** Soma uma invocação, respeitando o limite configurado. */
-  public registrarInvocacao(): void {
-    this._invocacoesAtivas = Math.min(
-      CONFIG.invocador.limiteDeInvocacoes,
-      this._invocacoesAtivas + 1,
-    );
-  }
-
-  protected override definirAtributosBase(): Readonly<Record<Atributo, number>> {
+  protected definirAtributosBase(): Readonly<Record<Atributo, number>> {
     return STATUS_BASE[ClasseDePersonagem.INVOCADOR];
   }
 
-  protected override criarHabilidades(): Habilidade[] {
-    return [
-      ...super.criarHabilidades(),
-      new InvocarFamiliar(),
-      new EnxameEspiritual(),
-    ];
+  protected criarHabilidades(): Habilidade[] {
+    return criarHabilidadesDeInvocador();
   }
 
-  /** Não herda as magias elementais novas do Mago. */
-  protected override incluirMagiasElementais(): boolean {
-    return false;
+  /** Cópia congelada apenas das criaturas ativas. */
+  public get criaturas(): readonly Criatura[] {
+    return Object.freeze(
+      this.criaturasInternas.filter((criatura) => criatura.ativa),
+    );
   }
 
+  /** Quantidade de criaturas ativas. */
+  public get criaturasAtivas(): number {
+    return this.criaturas.length;
+  }
+
+  /** Bônus de dano concedido pelas criaturas ativas. */
+  public get bonusDeCriaturas(): number {
+    return this.criaturasAtivas * CONFIG.invocador.bonusDeDanoPorCriatura;
+  }
+
+  /** Adiciona uma criatura respeitando o limite; retorna false se cheio. */
+  public adicionarCriatura(criatura: Criatura): boolean {
+    if (this.criaturasInternas.length >= CONFIG.invocador.limiteDeCriaturas) {
+      return false;
+    }
+    this.criaturasInternas.push(criatura);
+    return true;
+  }
+
+  /** Remove a criatura mais antiga ativa (usada por Convergência Planar). */
+  public consumirCriatura(): Criatura | undefined {
+    return this.criaturasInternas.shift();
+  }
+
+  /** Remove criaturas mortas ou expiradas. */
+  private removerCriaturasInativas(): void {
+    for (let i = this.criaturasInternas.length - 1; i >= 0; i -= 1) {
+      const criatura = this.criaturasInternas[i];
+      if (criatura === undefined || !criatura.ativa) {
+        this.criaturasInternas.splice(i, 1);
+      }
+    }
+  }
+
+  /** Ataque físico ampliado por cada criatura ativa. */
+  public override get ataqueFisico(): number {
+    return super.ataqueFisico * (1 + this.bonusDeCriaturas);
+  }
+
+  /** Ataque mágico ampliado por cada criatura ativa. */
+  public override get ataqueMagico(): number {
+    return super.ataqueMagico * (1 + this.bonusDeCriaturas);
+  }
+
+  /** Recuperação de mana passiva do pacto com as criaturas. */
   protected override recuperacaoDeManaPorTurno(): number {
     return CONFIG.invocador.regeneracaoDeManaPorTurno;
+  }
+
+  /**
+   * Um Guardião Rúnico ativo absorve parte do dano antes do Invocador.
+   * A absorção consome a vida da própria criatura.
+   */
+  public override receberDano(
+    ataque: Ataque,
+    contexto: ContextoDeHabilidade,
+  ): ResultadoDeDano {
+    const guardiao = this.criaturasInternas.find(
+      (criatura): criatura is GuardiaoRunico =>
+        criatura instanceof GuardiaoRunico && criatura.ativa,
+    );
+    if (guardiao === undefined) {
+      return super.receberDano(ataque, contexto);
+    }
+
+    const absorvido = guardiao.sofrerDano(
+      Math.min(guardiao.capacidadeDeAbsorcao, ataque.danoBruto),
+    );
+    if (absorvido <= 0) {
+      return super.receberDano(ataque, contexto);
+    }
+    const ataqueReduzido: Ataque = {
+      ...ataque,
+      danoBruto: Math.max(0, ataque.danoBruto - absorvido),
+    };
+    return super.receberDano(ataqueReduzido, contexto);
+  }
+
+  /** Cada criatura age no fim do turno e então pode expirar. */
+  protected override aoFinalizarTurno(contexto: ContextoDeHabilidade): void {
+    for (const criatura of this.criaturasInternas) {
+      if (criatura.ativa) {
+        criatura.agir(this, contexto);
+      }
+      criatura.passarTurno();
+    }
+    this.removerCriaturasInativas();
+  }
+
+  /** Limpa as criaturas ao restaurar o estado inicial. */
+  public override recuperarTotalmente(): void {
+    super.recuperarTotalmente();
+    this.criaturasInternas.length = 0;
   }
 }

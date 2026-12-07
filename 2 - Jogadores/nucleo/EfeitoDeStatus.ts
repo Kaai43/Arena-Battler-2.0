@@ -177,7 +177,7 @@ export abstract class EfeitoDeStatus {
 // ---------------------------------------------------------------------------
 
 /** Base para efeitos que causam dano direto no fim do turno. */
-abstract class DanoPorTurno extends EfeitoDeStatus {
+export abstract class DanoPorTurno extends EfeitoDeStatus {
   protected potencia: number;
 
   /**
@@ -195,6 +195,11 @@ abstract class DanoPorTurno extends EfeitoDeStatus {
   /** Dano aplicado a cada turno. */
   public get danoPorTurno(): number {
     return this.potencia;
+  }
+
+  /** Dano total que ainda seria aplicado se o efeito durasse até o fim. */
+  public get danoRestanteAcumulado(): number {
+    return this.potencia * Math.max(0, this.duracao);
   }
 
   /** Aplica o dano direto no portador (sem defesa nem esquiva). */

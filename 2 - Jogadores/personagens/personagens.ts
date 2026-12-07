@@ -15,26 +15,20 @@ import {
 import type { ProgressoDoJogador } from '../progressao/ProgressoDoJogador';
 import { CONFIG } from '../nucleo/Config';
 
-import { Guerreiro } from './Guerreiro';
-import { Mago } from './Mago';
 import { Arqueiro } from './Arqueiro';
-import { Curandeiro } from './Curandeiro';
-import { Clerigo } from './Clerigo';
+import { Alquimista } from './Alquimista';
 import { Barbaro } from './Barbaro';
 import { Paladino } from './Paladino';
 import { Invocador } from './Invocador';
-import { Necromante } from './Necromante';
+import { Vampiro } from './Vampiro';
 
 export { Personagem } from '../nucleo/Personagem';
-export { Guerreiro } from './Guerreiro';
-export { Mago } from './Mago';
-export { Invocador } from './Invocador';
-export { Necromante } from './Necromante';
 export { Arqueiro } from './Arqueiro';
-export { Curandeiro } from './Curandeiro';
-export { Clerigo } from './Clerigo';
+export { Alquimista } from './Alquimista';
 export { Barbaro } from './Barbaro';
 export { Paladino } from './Paladino';
+export { Invocador } from './Invocador';
+export { Vampiro } from './Vampiro';
 export { ClasseDePersonagem } from '../nucleo/Tipos';
 
 /** Metadados de uma classe jogável. */
@@ -65,72 +59,12 @@ function congelar(metadados: MetadadosDeClasse): MetadadosDeClasse {
 export const REGISTRO_DE_CLASSES: Readonly<
   Record<ClasseDePersonagem, MetadadosDeClasse>
 > = Object.freeze({
-  [ClasseDePersonagem.GUERREIRO]: congelar({
-    classe: ClasseDePersonagem.GUERREIRO,
-    nomeExibido: 'Guerreiro',
-    descricao: 'Combatente melee equilibrado, resistente e consistente.',
-    papel: 'Melee / equilíbrio',
-    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.GUERREIRO],
-    criar: (nome, nivelInicial = 1) => new Guerreiro(nome, nivelInicial),
-  }),
-  [ClasseDePersonagem.MAGO]: congelar({
-    classe: ClasseDePersonagem.MAGO,
-    nomeExibido: 'Mago',
-    descricao:
-      'Dano elemental em área com pouca defesa e gestão de mana.',
-    papel: 'Dano mágico / área',
-    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.MAGO],
-    criar: (nome, nivelInicial = 1) => new Mago(nome, nivelInicial),
-  }),
-  [ClasseDePersonagem.INVOCADOR]: congelar({
-    classe: ClasseDePersonagem.INVOCADOR,
-    nomeExibido: 'Invocador',
-    descricao:
-      'Subclasse de Mago que conjura familiares arcanos para ampliar seus ataques.',
-    papel: 'Dano mágico / invocações',
-    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.INVOCADOR],
-    criar: (nome, nivelInicial = 1) => new Invocador(nome, nivelInicial),
-  }),
-  [ClasseDePersonagem.NECROMANTE]: congelar({
-    classe: ClasseDePersonagem.NECROMANTE,
-    nomeExibido: 'Necromante',
-    descricao:
-      'Subclasse de Mago focada em drenar vida e espalhar peste sombria.',
-    papel: 'Dano mágico / drenagem',
-    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.NECROMANTE],
-    criar: (nome, nivelInicial = 1) => new Necromante(nome, nivelInicial),
-  }),
-  [ClasseDePersonagem.ARQUEIRO]: congelar({
-    classe: ClasseDePersonagem.ARQUEIRO,
-    nomeExibido: 'Arqueiro',
-    descricao: 'Ataque à distância, precisão e picos de dano crítico.',
-    papel: 'Dano à distância',
-    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.ARQUEIRO],
-    criar: (nome, nivelInicial = 1) => new Arqueiro(nome, nivelInicial),
-  }),
-  [ClasseDePersonagem.CURANDEIRO]: congelar({
-    classe: ClasseDePersonagem.CURANDEIRO,
-    nomeExibido: 'Curandeiro',
-    descricao: 'Suporte direto, cura e sustentação de grupo.',
-    papel: 'Suporte / cura',
-    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.CURANDEIRO],
-    criar: (nome, nivelInicial = 1) => new Curandeiro(nome, nivelInicial),
-  }),
-  [ClasseDePersonagem.CLERIGO]: congelar({
-    classe: ClasseDePersonagem.CLERIGO,
-    nomeExibido: 'Clérigo',
-    descricao:
-      'Buffs divinos, cura e ataques sagrados contra mortos-vivos e demônios.',
-    papel: 'Suporte / sagrado',
-    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.CLERIGO],
-    criar: (nome, nivelInicial = 1) => new Clerigo(nome, nivelInicial),
-  }),
   [ClasseDePersonagem.BARBARO]: congelar({
     classe: ClasseDePersonagem.BARBARO,
     nomeExibido: 'Bárbaro',
     descricao:
-      'Dano altíssimo, resistência nula e cooldowns longos. Berserk custa vida.',
-    papel: 'Dano melee / risco',
+      'Dano crescente conforme perde vida, resistência baixa e cooldowns longos.',
+    papel: 'Dano corpo a corpo / risco',
     requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.BARBARO],
     criar: (nome, nivelInicial = 1) => new Barbaro(nome, nivelInicial),
   }),
@@ -138,10 +72,46 @@ export const REGISTRO_DE_CLASSES: Readonly<
     classe: ClasseDePersonagem.PALADINO,
     nomeExibido: 'Paladino',
     descricao:
-      'Tanque sagrado que absorve dano dos aliados até um teto.',
+      'Tanque sagrado que converte ouro em escudo e vida máxima para proteger o grupo.',
     papel: 'Tanque / proteção',
     requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.PALADINO],
     criar: (nome, nivelInicial = 1) => new Paladino(nome, nivelInicial),
+  }),
+  [ClasseDePersonagem.ARQUEIRO]: congelar({
+    classe: ClasseDePersonagem.ARQUEIRO,
+    nomeExibido: 'Arqueiro',
+    descricao:
+      'Ataque à distância, críticos frequentes e controle por armadilhas.',
+    papel: 'Dano à distância',
+    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.ARQUEIRO],
+    criar: (nome, nivelInicial = 1) => new Arqueiro(nome, nivelInicial),
+  }),
+  [ClasseDePersonagem.ALQUIMISTA]: congelar({
+    classe: ClasseDePersonagem.ALQUIMISTA,
+    nomeExibido: 'Alquimista',
+    descricao:
+      'Usa munição alquímica para dano contínuo, cura e buffs temporários.',
+    papel: 'Dano em área / suporte',
+    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.ALQUIMISTA],
+    criar: (nome, nivelInicial = 1) => new Alquimista(nome, nivelInicial),
+  }),
+  [ClasseDePersonagem.INVOCADOR]: congelar({
+    classe: ClasseDePersonagem.INVOCADOR,
+    nomeExibido: 'Invocador',
+    descricao:
+      'Conjura criaturas com vida e duração próprias; o poder escala com elas.',
+    papel: 'Invocação / dano mágico',
+    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.INVOCADOR],
+    criar: (nome, nivelInicial = 1) => new Invocador(nome, nivelInicial),
+  }),
+  [ClasseDePersonagem.VAMPIRO]: congelar({
+    classe: ClasseDePersonagem.VAMPIRO,
+    nomeExibido: 'Vampiro',
+    descricao:
+      'Drena vida a cada golpe e troca parte dos próprios PV por poder.',
+    papel: 'Dano corpo a corpo / sustentação',
+    requisitos: CONFIG.requisitosDeDesbloqueio[ClasseDePersonagem.VAMPIRO],
+    criar: (nome, nivelInicial = 1) => new Vampiro(nome, nivelInicial),
   }),
 });
 

@@ -96,6 +96,22 @@ export class Barbaro extends Personagem {
     return [new BerserkHabilidade(), ...criarHabilidadesDeBarbaro()];
   }
 
+  /**
+   * Fúria: quanto menos vida, mais dano. Abaixo do limiar configurado há um
+   * bônus adicional, reforçando o perfil de alto risco do Bárbaro.
+   */
+  protected override modificadoresDeDano(): number {
+    const cfg = CONFIG.barbaro.furia;
+    const vidaMaxima = Math.max(1, this.pontosDeVidaMaximos);
+    const fracaoDeVida = this.pontosDeVida / vidaMaxima;
+    const perdida = Math.min(1, Math.max(0, 1 - fracaoDeVida));
+    let multiplicador = 1 + perdida * cfg.bonusMaximo;
+    if (fracaoDeVida < cfg.limiarDeVida) {
+      multiplicador += cfg.bonusAbaixoDeMetade;
+    }
+    return multiplicador;
+  }
+
   /** Soma o dano efetivo causado e aplica a cura da Sede de Sangue. */
   protected override aoCausarDano(quantidade: number): void {
     this.danoCausadoNoTurno += quantidade;

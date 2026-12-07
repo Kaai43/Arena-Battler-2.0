@@ -48,29 +48,24 @@ export const CONFIG = {
   carismaPorPonto: 0.03,
   danoMinimo: 1,
 
+  // --- Economia -----------------------------------------------------------
+  economia: {
+    /** Ouro inicial padrão de quem não sobrescreve a classe. */
+    ouroInicial: 40,
+  },
+
   // --- Unlocks ------------------------------------------------------------
+  /** Todas as seis classes ficam disponíveis desde o início. */
   requisitosDeDesbloqueio: {
-    [ClasseDePersonagem.GUERREIRO]: [],
-    [ClasseDePersonagem.MAGO]: [],
+    [ClasseDePersonagem.BARBARO]: [],
+    [ClasseDePersonagem.PALADINO]: [],
     [ClasseDePersonagem.ARQUEIRO]: [],
-    [ClasseDePersonagem.CURANDEIRO]: [],
-    [ClasseDePersonagem.CLERIGO]: [
-      { classe: ClasseDePersonagem.GUERREIRO, runs: 1 },
-      { classe: ClasseDePersonagem.CURANDEIRO, runs: 1 },
-    ],
-    [ClasseDePersonagem.BARBARO]: [
-      { classe: ClasseDePersonagem.GUERREIRO, runs: 1 },
-    ],
-    [ClasseDePersonagem.PALADINO]: [
-      { classe: ClasseDePersonagem.CLERIGO, runs: 1 },
-    ],
-    [ClasseDePersonagem.INVOCADOR]: [
-      { classe: ClasseDePersonagem.MAGO, runs: 1 },
-    ],
-    [ClasseDePersonagem.NECROMANTE]: [
-      { classe: ClasseDePersonagem.MAGO, runs: 1 },
-    ],
-  } satisfies Readonly<Record<ClasseDePersonagem, readonly RequisitoDeDesbloqueio[]>>,
+    [ClasseDePersonagem.ALQUIMISTA]: [],
+    [ClasseDePersonagem.INVOCADOR]: [],
+    [ClasseDePersonagem.VAMPIRO]: [],
+  } satisfies Readonly<
+    Record<ClasseDePersonagem, readonly RequisitoDeDesbloqueio[]>
+  >,
 
   // --- Regras transversais de controle ------------------------------------
   controle: {
@@ -78,309 +73,6 @@ export const CONFIG = {
     imunidadePosControle: 1,
     /** Bônus de dano ao quebrar Congelado com fogo/físico. */
     bonusDanoQuebraGelo: 0.3,
-  },
-
-  // --- Guerreiro ----------------------------------------------------------
-  guerreiro: {
-    golpePreciso: {
-      cooldown: 3,
-      duracao: 2,
-      bonusDeAcerto: 0.2,
-      bonusDeDano: 0.3,
-    },
-    posturaDefensiva: {
-      cooldown: 5,
-      duracao: 3,
-      reducaoDeDano: 0.15,
-      fracaoDoAtaqueFisico: 0.6,
-    },
-    golpeGiratorio: {
-      cooldown: 4,
-      nivelMinimo: 3,
-      multiplicadorDeAtaque: 0.7,
-      danoBase: 0,
-    },
-    quebraArmadura: {
-      cooldown: 5,
-      nivelMinimo: 5,
-      multiplicadorDeAtaque: 1.1,
-      danoBase: 0,
-      multiplicadorDeDanoRecebido: 1.2,
-      duracao: 3,
-    },
-    segundoFolego: {
-      cooldown: 8,
-      nivelMinimo: 4,
-      fracaoDaVidaMaxima: 0.2,
-    },
-  },
-
-  // --- Mago ---------------------------------------------------------------
-  mago: {
-    regeneracaoDeManaPorTurno: 0.03,
-    /**
-     * Afinidade baseada em nível + uso real dos elementos.
-     *
-     * A magia avançada de um elemento exige nível mínimo, quantidade mínima de
-     * conjurações daquele elemento e participação mínima no total (ou seja, ele
-     * precisa estar entre os elementos mais utilizados). As magias híbridas
-     * exigem uso distribuído entre todos os elementos.
-     */
-    afinidade: {
-      nivelMinimoMagiaAvancada: 10,
-      usosMinimosFoco: 18,
-      participacaoMinimaFoco: 0.4,
-      nivelMinimoHibrida: 20,
-      usosMinimosPorElementoHibrida: 10,
-      totalMinimoHibrida: 40,
-      nivelMinimoCataclismo: 30,
-      usosMinimosPorElementoCataclismo: 20,
-      totalMinimoCataclismo: 75,
-    },
-    /** Limiares do novo sistema de Foco/Maestria por uso real. */
-    desbloqueio: {
-      usosParaFoco: 10,
-      razaoMinimaParaFoco: 2,
-      usosPorElementoParaMaestria: 6,
-    },
-    feiticos: {
-      bolaDeFogo: {
-        custoDeMana: 8,
-        cooldown: 1,
-        multiplicadorDeAtaque: 0.8,
-        danoBase: 6,
-        queimadura: { potencia: 4, duracao: 3 },
-      },
-      lancaDeGelo: {
-        custoDeMana: 7,
-        cooldown: 1,
-        multiplicadorDeAtaque: 0.7,
-        danoBase: 5,
-        lentidao: { reducaoDeAgilidade: 0.35, duracao: 2 },
-      },
-      descargaEletrica: {
-        custoDeMana: 9,
-        cooldown: 2,
-        multiplicadorDeAtaque: 0.85,
-        danoBase: 6,
-        bonusContraVulneravel: 0.5,
-      },
-      meteoro: {
-        custoDeMana: 22,
-        cooldown: 4,
-        multiplicadorDeAtaque: 1.6,
-        danoBase: 20,
-        queimadura: { potencia: 8, duracao: 3 },
-      },
-      nevasca: {
-        custoDeMana: 20,
-        cooldown: 4,
-        multiplicadorDeAtaque: 1.2,
-        danoBase: 12,
-        lentidao: { reducaoDeAgilidade: 0.5, duracao: 3 },
-        chanceDeAtordoarLento: 0.35,
-      },
-      tempestadeDeRaios: {
-        custoDeMana: 24,
-        cooldown: 4,
-        multiplicadorDeAtaque: 1.4,
-        danoBase: 16,
-        bonusContraVulneravel: 0.75,
-      },
-      ressonanciaElemental: {
-        custoDeMana: 30,
-        cooldown: 5,
-        multiplicadorDeAtaque: 1.2,
-        danoBase: 14,
-        queimadura: { potencia: 5, duracao: 2 },
-        lentidao: { reducaoDeAgilidade: 0.3, duracao: 2 },
-        bonusContraVulneravel: 0.4,
-      },
-      cataclismoArcano: {
-        custoDeMana: 45,
-        cooldown: 6,
-        multiplicadorDeAtaque: 2.2,
-        danoBase: 30,
-        queimadura: { potencia: 9, duracao: 3 },
-        lentidao: { reducaoDeAgilidade: 0.4, duracao: 3 },
-        bonusContraVulneravel: 0.6,
-      },
-    },
-    escudoArcano: {
-      custoDeManaPercentual: 0.25,
-      cooldown: 5,
-      nivelMinimo: 4,
-      multiplicadorDeInteligencia: 1.5,
-      capacidadePorNivel: 5,
-      duracao: 3,
-    },
-    tempestadeArcana: {
-      custoDeManaPercentual: 0.4,
-      cooldown: 8,
-      nivelMinimo: 7,
-      multiplicadorDeAtaque: 1.8,
-      danoBase: 0,
-      bonusCondicional: 0.4,
-    },
-    meditacao: {
-      cooldown: 6,
-      nivelMinimo: 5,
-      recuperacaoDeManaPercentual: 0.3,
-      reducaoDeCooldown: 1,
-    },
-    muralhaDeChamas: {
-      custoDeManaPercentual: 0.2,
-      cooldown: 4,
-      nivelMinimo: 3,
-      multiplicadorDeAtaque: 0.5,
-      danoBase: 0,
-      queimadura: { potencia: 4, duracao: 3 },
-    },
-    explosaoIgnea: {
-      custoDeManaPercentual: 0.3,
-      cooldown: 5,
-      nivelMinimo: 5,
-      multiplicadorDeAtaque: 2,
-      danoBase: 0,
-      bonusCondicional: 0.5,
-    },
-    chuvaDeMeteoros: {
-      custoDeManaPercentual: 0.45,
-      cooldown: 9,
-      nivelMinimo: 8,
-      multiplicadorDeAtaque: 2.2,
-      danoBase: 0,
-      queimadura: { potencia: 6, duracao: 3 },
-    },
-    novaGelida: {
-      custoDeManaPercentual: 0.25,
-      cooldown: 5,
-      nivelMinimo: 3,
-      multiplicadorDeAtaque: 0.8,
-      danoBase: 0,
-      lentidao: { reducaoDeAgilidade: 0.35, duracao: 2 },
-    },
-    prisaoDeGelo: {
-      custoDeManaPercentual: 0.3,
-      cooldown: 6,
-      nivelMinimo: 6,
-      multiplicadorDeAtaque: 0.9,
-      danoBase: 0,
-      chanceDeCongelar: 0.4,
-      chanceDeCongelarMolhado: 0.8,
-    },
-    eraGlacial: {
-      custoDeManaPercentual: 0.45,
-      cooldown: 9,
-      nivelMinimo: 9,
-      multiplicadorDeAtaque: 1.6,
-      danoBase: 0,
-    },
-    nuvemDeTempestade: {
-      custoDeManaPercentual: 0.15,
-      cooldown: 5,
-      nivelMinimo: 3,
-      multiplicadorDeAtaque: 0.4,
-      danoBase: 0,
-      duracaoMolhado: 3,
-    },
-    correnteEletrica: {
-      custoDeManaPercentual: 0.2,
-      cooldown: 3,
-      nivelMinimo: 4,
-      multiplicadorDeAtaque: 1.2,
-      danoBase: 0,
-      maximoDeAlvos: 3,
-      fatorDeSalto: 0.75,
-      bonusCondicional: 0.4,
-    },
-    choqueAtordoante: {
-      custoDeManaPercentual: 0.2,
-      cooldown: 5,
-      nivelMinimo: 4,
-      multiplicadorDeAtaque: 1,
-      danoBase: 0,
-      chanceDeAtordoar: 0.35,
-      chanceDeAtordoarMolhado: 1,
-    },
-    tempestadeDeRaiosAvancada: {
-      custoDeManaPercentual: 0.4,
-      cooldown: 8,
-      nivelMinimo: 8,
-      multiplicadorDeAtaque: 1.1,
-      danoBase: 0,
-      quantidadeDeRaios: 4,
-      bonusDeCritico: 0.25,
-    },
-    vaporEscaldante: {
-      custoDeManaPercentual: 0.35,
-      cooldown: 6,
-      nivelMinimo: 10,
-      multiplicadorDeAtaque: 1.5,
-      multiplicadorDeAtaqueCombo: 2,
-      danoBase: 0,
-      duracaoLentidao: 2,
-    },
-    prismaElemental: {
-      custoDeManaPercentual: 0.4,
-      cooldown: 8,
-      nivelMinimo: 12,
-      multiplicadorDeAtaque: 1,
-      danoBase: 0,
-      chanceDeAtordoar: 0.35,
-      queimaduraPotencia: 3,
-      queimaduraDuracao: 2,
-      lentidaoDuracao: 2,
-    },
-    cataclismo: {
-      custoDeManaPercentual: 0.6,
-      cooldown: 12,
-      nivelMinimo: 15,
-      multiplicadorDeAtaque: 3,
-      danoBase: 0,
-      duracaoQueimadura: 3,
-      potenciaQueimadura: 4,
-      duracaoLentidao: 3,
-      duracaoMolhado: 3,
-    },
-  },
-
-  // --- Invocador (subclasse de Mago) --------------------------------------
-  invocador: {
-    regeneracaoDeManaPorTurno: 0.04,
-    limiteDeInvocacoes: 3,
-    bonusDeDanoPorInvocacao: 0.12,
-    invocarFamiliar: {
-      custoDeMana: 10,
-      cooldown: 2,
-      multiplicadorDeAtaque: 0.9,
-      danoBase: 7,
-    },
-    enxameEspiritual: {
-      custoDeMana: 18,
-      cooldown: 4,
-      multiplicadorDeAtaque: 1.15,
-      danoBase: 10,
-    },
-  },
-
-  // --- Necromante (subclasse de Mago) -------------------------------------
-  necromante: {
-    regeneracaoDeManaPorTurno: 0.025,
-    fracaoDeDrenoNaVida: 0.35,
-    drenarVida: {
-      custoDeMana: 11,
-      cooldown: 2,
-      multiplicadorDeAtaque: 0.95,
-      danoBase: 8,
-    },
-    pesteSombria: {
-      custoDeMana: 16,
-      cooldown: 4,
-      multiplicadorDeAtaque: 1.0,
-      danoBase: 9,
-      veneno: { potencia: 5, duracao: 3 },
-    },
   },
 
   // --- Arqueiro -----------------------------------------------------------
@@ -394,6 +86,12 @@ export const CONFIG = {
       bonusPorAlvoExtra: 0.2,
       bonusMaximoPorAlvos: 0.6,
       bonusSeMantiverDistancia: 0.3,
+    },
+    ataqueRapido: {
+      chancePorAceleracao: 0.01,
+      chanceMaxima: 0.35,
+      multiplicadorCritico: 2.0,
+      bonusDeChanceCritica: 0.1,
     },
     chuvaDeFlechas: {
       cooldown: 4,
@@ -423,100 +121,110 @@ export const CONFIG = {
     },
   },
 
-  // --- Curandeiro ---------------------------------------------------------
-  curandeiro: {
-    curaSimples: {
-      custoDeMana: 6,
-      cooldown: 0,
-      multiplicadorDeFoco: 0.9,
-      multiplicadorDeCarisma: 0.5,
-      curaBase: 8,
-      bonusModoSolo: 1.1,
+  // --- Alquimista ---------------------------------------------------------
+  alquimista: {
+    municaoInicial: 6,
+    frascoAcido: {
+      municao: 1,
+      cooldown: 2,
+      multiplicadorDeAtaque: 0.9,
+      danoBase: 4,
+      multiplicadorDeDanoRecebido: 1.2,
+      duracao: 2,
     },
-    curaRestauradora: {
-      custoDeMana: 14,
-      cooldown: 3,
-      multiplicadorDeFoco: 1.4,
-      multiplicadorDeCarisma: 0.8,
-      curaBase: 12,
-      duracaoBaseDaRegeneracao: 3,
-      fracaoDaCuraComoRegeneracao: 0.25,
-      nivelParaDoisAlvos: 10,
-    },
-    curaEmGrupo: {
-      multiplicadorDeCustoDaCuraSimples: 1.5,
+    bombaDeFumaca: {
+      municao: 2,
       cooldown: 4,
-      nivelMinimo: 4,
-      multiplicadorDePotencia: 0.5,
+      nivelMinimo: 2,
+      multiplicadorDeAtaque: 0.6,
+      danoBase: 2,
+      venenoPotencia: 4,
+      venenoDuracao: 3,
     },
-    escudoDeLuz: {
-      custoDeMana: 10,
+    elixirRestaurador: {
+      municao: 1,
+      cooldown: 4,
+      nivelMinimo: 2,
+      multiplicadorDeFoco: 0.8,
+      multiplicadorDeCarisma: 0.4,
+      curaBase: 6,
+      bonusModoSolo: 1.1,
+      regeneracaoPotencia: 3,
+      regeneracaoDuracao: 2,
+    },
+    catalisadorVolatil: {
+      municao: 1,
       cooldown: 5,
-      nivelMinimo: 6,
-      multiplicadorDePotencia: 0.8,
-      duracao: 3,
+      nivelMinimo: 4,
+      multiplicadorDeDano: 1,
     },
-    reviver: {
-      custoDeMana: 20,
-      cooldown: 15,
-      nivelMinimo: 8,
-      fracaoDaVidaMaxima: 0.3,
-      usosMaximosPorCombate: 1,
+    pocaoDeVigor: {
+      municao: 2,
+      cooldown: 7,
+      nivelMinimo: 5,
+      duracao: 3,
+      bonusDeDano: 0.25,
+      bonusDeEsquiva: 0.15,
     },
   },
 
-  // --- Clérigo ------------------------------------------------------------
-  clerigo: {
-    fePorNivel: 1,
-    bencaoDivina: {
+  // --- Invocador ----------------------------------------------------------
+  invocador: {
+    regeneracaoDeManaPorTurno: 0.04,
+    limiteDeCriaturas: 3,
+    bonusDeDanoPorCriatura: 0.12,
+    invocarEspirito: {
+      custoDeMana: 10,
+      cooldown: 3,
+      multiplicadorDeAtaque: 0.8,
+      danoBase: 6,
+      duracao: 4,
+      vidaBase: 24,
+    },
+    invocarGuardiao: {
       custoDeMana: 12,
       cooldown: 4,
-      duracaoBase: 2,
-      duracaoPorCincoNiveis: 0.2,
-      duracaoPorQuatroDeFe: 0.25,
-      bonusDeDano: 0.15,
-      reducaoDeDano: 0.1,
-      bonusDeDuracaoModoSolo: 1.25,
+      duracao: 4,
+      vidaBase: 40,
+      absorcaoPorTurno: 12,
     },
-    maoDeDeus: {
-      custoDeMana: 18,
-      cooldown: 4,
-      multiplicadorDeAtaque: 1.3,
-      danoBase: 10,
-      bonusContraTagsSagradas: 0.75,
-      /**
-       * Contra alvos sem vulnerabilidade sagrada o dano é calculado apenas a
-       * partir da FORÇA do Clérigo, sem escalar com Fé ou eficiência mágica.
-       */
-      multiplicadorDeForcaContraResistente: 1.6,
-      duracaoDoEmpurrao: 1,
-    },
-    exorcismo: {
-      custoDeMana: 12,
-      cooldown: 6,
-      nivelMinimo: 3,
-      multiplicadorDeAtaqueVulneravel: 2.5,
-      multiplicadorDeAtaqueResistente: 0.8,
-      danoBase: 0,
-    },
-    purificar: {
-      custoDeMana: 12,
-      cooldown: 6,
-      nivelMinimo: 5,
-      duracaoImunidade: 1,
-    },
-    julgamentoDivino: {
-      custoDeMana: 12,
+    eloEspiritual: {
+      custoDeMana: 14,
       cooldown: 5,
+      nivelMinimo: 4,
+      curaPorCriatura: 8,
+      bonusDePoder: 0.2,
+      duracaoExtra: 1,
+      barreiraSolo: 0.25,
+    },
+    investidaAstral: {
+      custoDeMana: 10,
+      cooldown: 3,
+      nivelMinimo: 2,
+      multiplicadorDeAtaque: 0.6,
+      danoBase: 4,
+      duracaoLentidao: 2,
+    },
+    convergenciaPlanar: {
+      custoDeMana: 24,
+      cooldown: 7,
       nivelMinimo: 6,
-      duracao: 3,
-      multiplicadorSagrado: 1.25,
-      multiplicadorGeral: 1.1,
+      multiplicadorDeAtaque: 0.9,
+      danoBase: 8,
+      bonusPorCriatura: 0.25,
+      chanceDeAtordoar: 0.5,
     },
   },
 
   // --- Bárbaro ------------------------------------------------------------
   barbaro: {
+    furia: {
+      /** Bônus de dano máximo quando a vida chega a zero (na prática, 1 PV). */
+      bonusMaximo: 0.5,
+      /** Bônus adicional quando a vida está abaixo do limiar. */
+      bonusAbaixoDeMetade: 0.15,
+      limiarDeVida: 0.5,
+    },
     berserk: {
       cooldown: 8,
       duracao: 4,
@@ -549,6 +257,12 @@ export const CONFIG = {
 
   // --- Paladino -----------------------------------------------------------
   paladino: {
+    economia: {
+      ouroInicial: 80,
+      custoEmOuroPorPontoDeEscudo: 2,
+      custoEmOuroPorPontoDeVidaMaxima: 5,
+      escudoMaximoDoPaladino: 200,
+    },
     protecaoDivina: {
       cooldown: 6,
       duracao: 3,
@@ -582,6 +296,54 @@ export const CONFIG = {
       fracaoDaVidaMaximaDoPaladino: 0.2,
     },
   },
+
+  // --- Vampiro ------------------------------------------------------------
+  vampiro: {
+    regeneracaoDeManaPorTurno: 0.02,
+    /** Fração do dano do ataque básico convertida em vida. */
+    drenoBasico: 0.25,
+    mordidaVampirica: {
+      cooldown: 2,
+      multiplicadorDeAtaque: 1.0,
+      danoBase: 4,
+      dreno: 0.35,
+      bonusContraSangramento: 0.2,
+    },
+    garrasDilacerantes: {
+      cooldown: 3,
+      multiplicadorDeAtaque: 0.8,
+      danoBase: 3,
+      sangramentoPotencia: 4,
+      sangramentoDuracao: 3,
+    },
+    formaDeNevoa: {
+      cooldown: 6,
+      nivelMinimo: 4,
+      duracao: 2,
+      bonusDeEsquiva: 0.25,
+      reducaoDeDanoFisico: 0.3,
+      reducaoDeDanoCausado: 0.25,
+    },
+    pactoDeSangue: {
+      cooldown: 8,
+      nivelMinimo: 5,
+      fracaoDeVida: 0.15,
+      vidaMinima: 1,
+      manaRestaurada: 0.25,
+      duracao: 3,
+      bonusDeDano: 0.2,
+    },
+    banqueteCarmesim: {
+      custoDeMana: 16,
+      cooldown: 6,
+      nivelMinimo: 6,
+      multiplicadorDeAtaque: 0.7,
+      danoBase: 5,
+      sangramentoPotencia: 3,
+      sangramentoDuracao: 2,
+      dreno: 0.3,
+    },
+  },
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -611,51 +373,6 @@ const E = ESCALA_DESCRITIVA;
 export const STATUS_BASE: Readonly<
   Record<ClasseDePersonagem, Readonly<Record<Atributo, number>>>
 > = Object.freeze({
-  [ClasseDePersonagem.GUERREIRO]: Object.freeze({
-    [Atributo.FORCA]: E.ALTO,
-    [Atributo.AGILIDADE]: E.MEDIO,
-    [Atributo.RESISTENCIA]: E.MEDIO,
-    [Atributo.VITALIDADE]: E.ALTO,
-    [Atributo.INTELIGENCIA]: E.MEDIO,
-    [Atributo.CARISMA]: E.MEDIO,
-    [Atributo.FE]: E.NENHUM,
-  }),
-  [ClasseDePersonagem.MAGO]: Object.freeze({
-    [Atributo.FORCA]: E.QUASE_NADA,
-    [Atributo.AGILIDADE]: E.QUASE_NADA,
-    [Atributo.RESISTENCIA]: E.QUASE_NADA,
-    [Atributo.VITALIDADE]: E.MUITO_BAIXO,
-    [Atributo.INTELIGENCIA]: E.MUITO_ALTO,
-    [Atributo.CARISMA]: E.QUASE_NADA,
-    [Atributo.FE]: E.NENHUM,
-  }),
-  [ClasseDePersonagem.ARQUEIRO]: Object.freeze({
-    [Atributo.FORCA]: E.MEDIO,
-    [Atributo.AGILIDADE]: E.MUITO_ALTO,
-    [Atributo.RESISTENCIA]: E.BAIXO,
-    [Atributo.VITALIDADE]: E.BAIXO,
-    [Atributo.INTELIGENCIA]: E.BAIXO,
-    [Atributo.CARISMA]: E.BAIXO,
-    [Atributo.FE]: E.NENHUM,
-  }),
-  [ClasseDePersonagem.CURANDEIRO]: Object.freeze({
-    [Atributo.FORCA]: E.BAIXO,
-    [Atributo.AGILIDADE]: E.BAIXO,
-    [Atributo.RESISTENCIA]: E.BAIXO,
-    [Atributo.VITALIDADE]: E.BAIXO,
-    [Atributo.INTELIGENCIA]: E.ALTO,
-    [Atributo.CARISMA]: E.ALTO,
-    [Atributo.FE]: E.NENHUM,
-  }),
-  [ClasseDePersonagem.CLERIGO]: Object.freeze({
-    [Atributo.FORCA]: E.UM_POUCO_ALTO,
-    [Atributo.AGILIDADE]: 4,
-    [Atributo.RESISTENCIA]: 4,
-    [Atributo.VITALIDADE]: E.UM_POUCO_ALTO,
-    [Atributo.INTELIGENCIA]: E.NENHUM,
-    [Atributo.CARISMA]: 4,
-    [Atributo.FE]: E.MEDIO,
-  }),
   [ClasseDePersonagem.BARBARO]: Object.freeze({
     [Atributo.FORCA]: E.MUITO_ALTO,
     [Atributo.AGILIDADE]: E.MEDIO,
@@ -663,7 +380,6 @@ export const STATUS_BASE: Readonly<
     [Atributo.VITALIDADE]: E.MUITO_ALTO,
     [Atributo.INTELIGENCIA]: E.BAIXO,
     [Atributo.CARISMA]: E.BAIXO,
-    [Atributo.FE]: E.NENHUM,
   }),
   [ClasseDePersonagem.PALADINO]: Object.freeze({
     [Atributo.FORCA]: E.ALTO,
@@ -672,7 +388,22 @@ export const STATUS_BASE: Readonly<
     [Atributo.VITALIDADE]: E.MEDIO,
     [Atributo.INTELIGENCIA]: E.MEDIO,
     [Atributo.CARISMA]: E.MEDIO,
-    [Atributo.FE]: E.NENHUM,
+  }),
+  [ClasseDePersonagem.ARQUEIRO]: Object.freeze({
+    [Atributo.FORCA]: E.MEDIO,
+    [Atributo.AGILIDADE]: E.MUITO_ALTO,
+    [Atributo.RESISTENCIA]: E.BAIXO,
+    [Atributo.VITALIDADE]: E.BAIXO,
+    [Atributo.INTELIGENCIA]: E.BAIXO,
+    [Atributo.CARISMA]: E.BAIXO,
+  }),
+  [ClasseDePersonagem.ALQUIMISTA]: Object.freeze({
+    [Atributo.FORCA]: E.BAIXO,
+    [Atributo.AGILIDADE]: E.MEDIO,
+    [Atributo.RESISTENCIA]: E.BAIXO,
+    [Atributo.VITALIDADE]: E.BAIXO,
+    [Atributo.INTELIGENCIA]: E.ALTO,
+    [Atributo.CARISMA]: E.MEDIO,
   }),
   [ClasseDePersonagem.INVOCADOR]: Object.freeze({
     [Atributo.FORCA]: E.QUASE_NADA,
@@ -681,16 +412,14 @@ export const STATUS_BASE: Readonly<
     [Atributo.VITALIDADE]: E.BAIXO,
     [Atributo.INTELIGENCIA]: E.ALTO,
     [Atributo.CARISMA]: E.MEDIO,
-    [Atributo.FE]: E.NENHUM,
   }),
-  [ClasseDePersonagem.NECROMANTE]: Object.freeze({
-    [Atributo.FORCA]: E.QUASE_NADA,
-    [Atributo.AGILIDADE]: E.QUASE_NADA,
+  [ClasseDePersonagem.VAMPIRO]: Object.freeze({
+    [Atributo.FORCA]: E.ALTO,
+    [Atributo.AGILIDADE]: E.ALTO,
     [Atributo.RESISTENCIA]: E.BAIXO,
     [Atributo.VITALIDADE]: E.MEDIO,
-    [Atributo.INTELIGENCIA]: E.MUITO_ALTO,
-    [Atributo.CARISMA]: E.NENHUM,
-    [Atributo.FE]: E.QUASE_NADA,
+    [Atributo.INTELIGENCIA]: E.MEDIO,
+    [Atributo.CARISMA]: E.BAIXO,
   }),
 });
 

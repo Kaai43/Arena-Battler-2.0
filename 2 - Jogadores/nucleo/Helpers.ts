@@ -7,7 +7,7 @@
 
 import type { Combatente } from './Tipos';
 import type { Personagem } from './Personagem';
-import { TagDeCombate, TipoDeEfeito } from './Tipos';
+import { TipoDeEfeito } from './Tipos';
 import { Provocado } from './EfeitoDeStatus';
 
 /**
@@ -35,15 +35,6 @@ export function custoPorcentualDeMana(
   fracao: number,
 ): number {
   return Math.max(0, Math.round(usuario.manaMaxima * Math.max(0, fracao)));
-}
-
-/** Alvos vulneráveis ao dano sagrado (mesma regra da Mão de Deus). */
-export function alvoEhVulneravelAoSagrado(alvo: Combatente): boolean {
-  return (
-    alvo.temTag(TagDeCombate.MORTO_VIVO) ||
-    alvo.temTag(TagDeCombate.DEMONIO) ||
-    alvo.temTag(TagDeCombate.FRACO_A_SAGRADO)
-  );
 }
 
 /**

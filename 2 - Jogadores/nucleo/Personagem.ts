@@ -3,7 +3,7 @@
  *
  * Este arquivo concentra o que é comum a qualquer personagem: vida, mana, XP,
  * níveis, atributos, efeitos de status, cooldowns, dano, cura e uso de
- * habilidades. As classes concretas (Guerreiro, Mago etc.) definem apenas os
+ * habilidades. As classes concretas (Bárbaro, Paladino etc.) definem apenas os
  * atributos iniciais, as habilidades e alguns ganchos de comportamento.
  *
  * Regra importante: nenhuma regra de combate "de fora" vive aqui. A classe
@@ -15,6 +15,9 @@ import type { ContextoDeHabilidade } from './Tipos';
 import type { Equipe } from './Equipe';
 import type { EfeitoDeStatus } from './EfeitoDeStatus';
 import type { Habilidade } from './Habilidade';
+import { JogadorDerrotadoError } from '../../3 - Mecanicas/excecoes/JogadorDerrotadoError';
+import { OuroInsuficienteError } from '../../3 - Mecanicas/excecoes/OuroInsuficienteError';
+import { MunicaoInsuficienteError } from '../../3 - Mecanicas/excecoes/MunicaoInsuficienteError';
 import type {
   Ataque,
   Combatente,
@@ -26,7 +29,6 @@ import {
   Atributo,
   ClasseDePersonagem,
   Distancia,
-  Elemento,
   Empilhamento,
   TagDeCombate,
   TipoDeDano,
@@ -97,6 +99,15 @@ export abstract class Personagem implements Combatente {
   private equipeInterna: Equipe | null;
   private readonly tagsInternas: Set<TagDeCombate>;
   private distanciaMantidaFlag: boolean;
+  private readonly identificador: string;
+  private ouroInterno: number;
+  private escudoInterno: number;
+  private aceleracaoInterna: number;
+  private municaoInterna: number;
+  private bonusDeVidaMaximaInterno: number;
+
+  /** Contador usado para gerar ids legíveis e únicos dentro da sessão. */
+  private static proximoIdentificador = 1;
 
   /**
    * Inicializa o estado comum do personagem.
@@ -124,6 +135,13 @@ export abstract class Personagem implements Combatente {
     this.equipeInterna = null;
     this.tagsInternas = new Set<TagDeCombate>();
     this.distanciaMantidaFlag = true;
+    this.identificador = `${this.constructor.name.toLowerCase()}-${Personagem.proximoIdentificador}`;
+    Personagem.proximoIdentificador += 1;
+    this.ouroInterno = Math.max(0, Math.floor(this.ouroInicial()));
+    this.escudoInterno = 0;
+    this.aceleracaoInterna = Math.max(0, this.atributo(Atributo.AGILIDADE));
+    this.municaoInterna = Math.max(0, Math.floor(this.municaoInicial()));
+    this.bonusDeVidaMaximaInterno = 0;
 
     // A vida e a mana começam cheias. As habilidades são criadas por último
     // porque algumas dependem dos atributos já definidos.
@@ -182,12 +200,79 @@ export abstract class Personagem implements Combatente {
     return this.pontosDeVidaAtuais;
   }
 
-  /** Vida máxima considerando vitalidade e nível. */
+  /** Vida máxima considerando vitalidade, nível e bônus permanentes. */
   public get pontosDeVidaMaximos(): number {
-    return calcularPontosDeVidaMaximos(
-      this.atributo(Atributo.VITALIDADE),
-      this.nivelAtual,
+    return (
+      calcularPontosDeVidaMaximos(
+        this.atributo(Atributo.VITALIDADE),
+        this.nivelAtual,
+      ) + this.bonusDeVidaMaximaInterno
     );
+  }
+
+  /** Identificador único e estável do personagem dentro da sessão. */
+  public get id(): string {
+    return this.identificador;
+  }
+
+  /** Saldo de ouro; nunca negativo. */
+  public get ouro(): number {
+    return this.ouroInterno;
+  }
+
+  /** Define o saldo de ouro, rejeitando valores inválidos. */
+  public set ouro(valor: number) {
+    this.ouroInterno = this.validarRecurso('ouro', valor);
+  }
+
+  /** Escudo atual; absorve dano antes da vida. */
+  public get escudo(): number {
+    return this.escudoInterno;
+  }
+
+  /** Define o escudo, rejeitando valores inválidos. */
+  public set escudo(valor: number) {
+    this.escudoInterno = this.validarRecurso('escudo', valor);
+  }
+
+  /** Aceleração atual; nunca negativa. */
+  public get aceleracao(): number {
+    return this.aceleracaoInterna;
+  }
+
+  /** Define a aceleração, rejeitando valores inválidos. */
+  public set aceleracao(valor: number) {
+    this.aceleracaoInterna = this.validarRecurso('aceleração', valor);
+  }
+
+  /** Munição de reagentes/poções (Alquimista). */
+  public get municao(): number {
+    return this.municaoInterna;
+  }
+
+  /** Define a munição, rejeitando valores inválidos. */
+  public set municao(valor: number) {
+    this.municaoInterna = this.validarRecurso('munição', valor);
+  }
+
+  /** Cartas/habilidades conhecidas pelo personagem. */
+  public get cartas(): readonly Habilidade[] {
+    return this.habilidades;
+  }
+
+  /** Efeitos de status ativos (alias semântico de `efeitosAtivos`). */
+  public get status(): readonly EfeitoDeStatus[] {
+    return this.efeitosAtivos;
+  }
+
+  /** Ouro inicial da classe; pode ser sobrescrito (Paladino). */
+  protected ouroInicial(): number {
+    return CONFIG.economia.ouroInicial;
+  }
+
+  /** Munição inicial da classe; pode ser sobrescrito (Alquimista). */
+  protected municaoInicial(): number {
+    return 0;
   }
 
   /** Mana atual. */
@@ -320,11 +405,6 @@ export abstract class Personagem implements Combatente {
    * efeitos. Lança erro se a classe não utiliza o atributo.
    */
   public atributo(atributo: Atributo): number {
-    if (!this.atributoEhPermitido(atributo)) {
-      throw new Error(
-        `O atributo ${atributo} não existe/é utilizado pela classe ${this.classe}.`,
-      );
-    }
     return this.atributosEfetivos()[atributo];
   }
 
@@ -394,6 +474,13 @@ export abstract class Personagem implements Combatente {
       if (interceptacao.interceptado < danoBruto) {
         danoRestante = Math.max(CONFIG.danoMinimo, danoRestante);
       }
+    }
+
+    // O escudo é um recurso separado: absorve dano antes de tocar a vida.
+    if (danoRestante > 0 && this.escudoInterno > 0) {
+      const absorvido = Math.min(this.escudoInterno, danoRestante);
+      this.escudoInterno -= absorvido;
+      danoRestante -= absorvido;
     }
 
     const danoFinal = Math.min(
@@ -495,6 +582,7 @@ export abstract class Personagem implements Combatente {
   public recuperarTotalmente(): void {
     this.pontosDeVidaAtuais = this.pontosDeVidaMaximos;
     this.manaAtual = this.manaMaxima;
+    this.escudoInterno = 0;
     this.efeitosInternos.length = 0;
     this.tagsInternas.delete(TagDeCombate.MOLHADO);
     this.tagsInternas.delete(TagDeCombate.ATORDOADO);
@@ -504,10 +592,78 @@ export abstract class Personagem implements Combatente {
     }
   }
 
+  // -----------------------------------------------------------------------
+  // Recursos econômicos
+  // -----------------------------------------------------------------------
+
+  /** Soma ouro ao saldo. */
+  public adicionarOuro(quantidade: number): void {
+    this.ouroInterno += this.validarRecurso('ouro', quantidade);
+  }
+
+  /**
+   * Gasta ouro e lança `OuroInsuficienteError` quando o saldo não cobre o custo.
+   */
+  public gastarOuro(quantidade: number): void {
+    const custo = this.validarRecurso('ouro', quantidade);
+    if (this.ouroInterno < custo) {
+      throw new OuroInsuficienteError(custo, this.ouroInterno);
+    }
+    this.ouroInterno -= custo;
+  }
+
+  /** Acrescenta pontos de escudo ao personagem. */
+  public adicionarEscudo(quantidade: number): void {
+    this.escudoInterno += this.validarRecurso('escudo', quantidade);
+  }
+
+  /** Consome escudo; retorna a quantidade efetivamente absorvida. */
+  public consumirEscudo(quantidade: number): number {
+    const pedido = this.validarRecurso('escudo', quantidade);
+    const absorvido = Math.min(this.escudoInterno, pedido);
+    this.escudoInterno -= absorvido;
+    return absorvido;
+  }
+
+  /** Soma munição ao estoque. */
+  public adicionarMunicao(quantidade: number): void {
+    this.municaoInterna += this.validarRecurso('munição', quantidade);
+  }
+
+  /**
+   * Gasta munição e lança `MunicaoInsuficienteError` quando não há o suficiente.
+   */
+  public gastarMunicao(quantidade: number): void {
+    const custo = this.validarRecurso('munição', quantidade);
+    if (this.municaoInterna < custo) {
+      throw new MunicaoInsuficienteError(custo, this.municaoInterna);
+    }
+    this.municaoInterna -= custo;
+  }
+
+  /**
+   * Aumenta permanentemente a vida máxima e acompanha com a vida atual.
+   * Usado pela conversão de ouro do Paladino.
+   */
+  public aumentarVidaMaxima(quantidade: number): number {
+    const bonus = this.validarRecurso('vida máxima', quantidade);
+    this.bonusDeVidaMaximaInterno += bonus;
+    this.pontosDeVidaAtuais += bonus;
+    return bonus;
+  }
+
+  /** Valida um recurso que não pode ser negativo nem fracionário. */
+  private validarRecurso(nome: string, valor: number): number {
+    if (!Number.isFinite(valor) || valor < 0) {
+      throw new Error(`O valor de ${nome} deve ser finito e não negativo.`);
+    }
+    return Math.floor(valor);
+  }
+
   /**
    * Revive o personagem com uma fração da vida máxima.
    *
-   * Usado pelo Reviver do Curandeiro. Efeitos e marcas são limpos para evitar
+   * Usado pela ressurreição de aliados. Efeitos e marcas são limpos para evitar
    * que o aliado volte com debuffs antigos; a fila de turnos é responsabilidade
    * do módulo de combate (que não existe neste repositório ainda).
    */
@@ -560,11 +716,6 @@ export abstract class Personagem implements Combatente {
    * Rejeita atributo inexistente, quantidade inválida e saldo insuficiente.
    */
   public distribuirPontos(atributo: Atributo, quantidade: number): void {
-    if (!this.atributoEhPermitido(atributo)) {
-      throw new Error(
-        `A classe ${this.classe} não pode receber pontos em ${atributo}.`,
-      );
-    }
     if (!Number.isInteger(quantidade) || quantidade <= 0) {
       throw new Error('A quantidade de pontos deve ser um inteiro positivo.');
     }
@@ -734,6 +885,9 @@ export abstract class Personagem implements Combatente {
     contexto: ContextoDeHabilidade,
     alvos?: readonly Combatente[],
   ): ResultadoDeHabilidade {
+    if (!this.estaVivo()) {
+      throw new JogadorDerrotadoError(this.nome);
+    }
     const habilidade = this.obterHabilidade(nome);
     if (habilidade === undefined) {
       return {
@@ -753,7 +907,10 @@ export abstract class Personagem implements Combatente {
     alvo: Combatente,
     contexto: ContextoDeHabilidade,
   ): ResultadoDeDano {
-    if (!this.estaVivo() || !this.podeAgir || !alvo.estaVivo()) {
+    if (!this.estaVivo()) {
+      throw new JogadorDerrotadoError(this.nome);
+    }
+    if (!this.podeAgir || !alvo.estaVivo()) {
       return this.resultadoVazio();
     }
 
@@ -762,8 +919,8 @@ export abstract class Personagem implements Combatente {
       danoBruto: this.ataqueFisico,
       tipo: TipoDeDano.FISICO,
       distancia: this.distanciaDoAtaqueBasico(),
-      chanceDeCritico: this.chanceDeCriticoBase,
-      multiplicadorCritico: CONFIG.multiplicadorCriticoBase,
+      chanceDeCritico: this.chanceDeCriticoDoAtaqueBasico(),
+      multiplicadorCritico: this.multiplicadorCriticoDoAtaqueBasico(),
     });
 
     const resultado = alvo.receberDano(ataque, contexto);
@@ -805,14 +962,6 @@ export abstract class Personagem implements Combatente {
   public registrarDanoCausado(quantidade: number): void {
     if (!Number.isFinite(quantidade) || quantidade <= 0) return;
     this.aoCausarDano(quantidade);
-  }
-
-  /**
-   * Registro de uso elemental.
-   * O Mago sobrescreve para alimentar a afinidade; outras classes ignoram.
-   */
-  public registrarUsoDeElemento(_elemento: Elemento): void {
-    // Gancho opcional.
   }
 
   // -----------------------------------------------------------------------
@@ -919,28 +1068,28 @@ export abstract class Personagem implements Combatente {
     return 0;
   }
 
+  /** Chance de crítico do ataque básico; subclasses podem elevar. */
+  protected chanceDeCriticoDoAtaqueBasico(): number {
+    return this.chanceDeCriticoBase;
+  }
+
+  /** Multiplicador de crítico do ataque básico; subclasses podem elevar. */
+  protected multiplicadorCriticoDoAtaqueBasico(): number {
+    return CONFIG.multiplicadorCriticoBase;
+  }
+
   /** Distância usada pelo ataque básico (Arqueiro usa DISTANCIA). */
   protected distanciaDoAtaqueBasico(): Distancia {
     return Distancia.CORPO_A_CORPO;
   }
 
-  /** Atributo usado como foco mágico (Clérigo usa FE). */
+  /** Atributo usado como foco mágico. */
   protected atributoDeFocoBase(): Atributo {
     return Atributo.INTELIGENCIA;
   }
 
-  /** Indica se a classe pode ler/distribuir o atributo (Clérigo bloqueia INT). */
-  protected atributoEhPermitido(atributo: Atributo): boolean {
-    return atributo !== Atributo.FE;
-  }
-
-  /** Soma um valor a um atributo base, respeitando os atributos da classe. */
+  /** Soma um valor a um atributo base. */
   protected aumentarAtributoBase(atributo: Atributo, quantidade: number): void {
-    if (!this.atributoEhPermitido(atributo)) {
-      throw new Error(
-        `Atributo ${atributo} não pertence à classe ${this.classe}.`,
-      );
-    }
     this.atributosBaseInternos[atributo] += quantidade;
   }
 

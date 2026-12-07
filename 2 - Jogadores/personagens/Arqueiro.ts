@@ -141,6 +141,43 @@ export class Arqueiro extends Personagem {
     return Distancia.DISTANCIA;
   }
 
+  /** Precisão elevada: o ataque básico soma um bônus fixo de crítico. */
+  protected override chanceDeCriticoDoAtaqueBasico(): number {
+    return Math.min(
+      1,
+      this.chanceDeCriticoBase + CONFIG.arqueiro.ataqueRapido.bonusDeChanceCritica,
+    );
+  }
+
+  /** O crítico do Arqueiro usa o multiplicador alto do Tiro Crítico. */
+  protected override multiplicadorCriticoDoAtaqueBasico(): number {
+    return CONFIG.arqueiro.ataqueRapido.multiplicadorCritico;
+  }
+
+  /**
+   * A aceleração pode conceder um disparo extra no mesmo turno.
+   * A chance cresce com a agilidade até o teto configurado.
+   */
+  public override atacarBasico(
+    alvo: Combatente,
+    contexto: ContextoDeHabilidade,
+  ): ResultadoDeDano {
+    const primeiro = super.atacarBasico(alvo, contexto);
+    const cfg = CONFIG.arqueiro.ataqueRapido;
+    const chance = Math.min(
+      cfg.chanceMaxima,
+      this.aceleracao * cfg.chancePorAceleracao,
+    );
+    if (
+      this.podeAgir &&
+      alvo.estaVivo() &&
+      contexto.proximoAleatorio() < chance
+    ) {
+      super.atacarBasico(alvo, contexto);
+    }
+    return primeiro;
+  }
+
   /** Ser atingido corpo a corpo quebra a distância até o fim do turno. */
   protected override aoReceberAtaque(
     ataque: Ataque,

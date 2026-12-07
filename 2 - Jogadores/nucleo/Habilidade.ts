@@ -10,6 +10,7 @@
 import type { ContextoDeHabilidade } from './Tipos';
 import type { EfeitoDeStatus } from './EfeitoDeStatus';
 import type { Personagem } from './Personagem';
+import { JogadorDerrotadoError } from '../../3 - Mecanicas/excecoes/JogadorDerrotadoError';
 import type {
   Ataque,
   Combatente,
@@ -245,6 +246,9 @@ export abstract class Habilidade {
     contexto: ContextoDeHabilidade,
     alvos?: readonly Combatente[],
   ): ResultadoDeHabilidade {
+    if (!usuario.estaVivo()) {
+      throw new JogadorDerrotadoError(usuario.nome);
+    }
     const motivo = this.motivoParaNaoUsar(usuario, contexto, alvos);
     if (motivo !== null) {
       return this.falha(motivo);
@@ -278,7 +282,7 @@ export abstract class Habilidade {
     alvos: readonly Combatente[],
   ): ResultadoDeHabilidade;
 
-  /** Chamado apenas após uso bem-sucedido (ex.: afinidade do Mago). */
+  /** Chamado apenas após uso bem-sucedido (gancho opcional da classe). */
   protected aoUsarComSucesso(_usuario: Personagem): void {
     // Gancho opcional.
   }

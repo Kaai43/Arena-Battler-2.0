@@ -1,72 +1,54 @@
-# Resumo — Novas habilidades (Arena de Batalha 2.0)
+# Resumo — Elenco de seis classes (Arena de Batalha 2.0)
 
-Implementação do documento *Novas Habilidades* sobre o domínio existente, sem
-quebrar o comportamento anterior (demo com saída idêntica à baseline).
+Adaptação do módulo de personagens à especificação de personagens: exatamente
+seis classes, recursos novos, exceções personalizadas e criaturas invocadas.
+
+## Elenco
+- **Bárbaro**: dano cresce com a vida perdida; Berserk, Golpe Devastador,
+  Grito Intimidador e Sede de Sangue.
+- **Paladino**: converte ouro em escudo ou vida máxima (`OuroInsuficienteError`);
+  Proteção Divina, Martelo da Justiça, Provocar, Imposição de Mãos e Retribuição.
+- **Arqueiro**: Tiro Crítico, Chuva de Flechas, Mira Afiada, Recuo Ágil e
+  Armadilha; ataque básico usa distância, crítico e aceleração.
+- **Alquimista**: habilidades gastam munição (`MunicaoInsuficienteError`);
+  Frasco Ácido, Bomba de Fumaça Tóxica, Elixir Restaurador, Catalisador Volátil
+  e Poção de Vigor.
+- **Invocador**: mantém criaturas com vida, duração e comportamento próprios
+  (`Criaturas.ts`); poder escala com as criaturas ativas; cinco habilidades de
+  invocação, suporte e comando.
+- **Vampiro**: dreno de vida no ataque básico e nas habilidades, limitado pela
+  vida máxima; Sangramento, Forma de Névoa, Pacto de Sangue e Banquete Carmesim.
+
+Todas as classes estão disponíveis desde o início (sem desbloqueio por runs).
 
 ## Núcleo
-- `nucleo/Tipos.ts`: `FlagsDeAtaque.devolvido`, 13 novos `TipoDeEfeito`,
-  `Combatente.obterEfeito?()` e `ContextoDeHabilidade.consumirAcao?()`.
-- `nucleo/EfeitoDeStatus.ts`: efeitos genéricos reutilizáveis —
-  `EfeitoModificadorDeDano`, `EfeitoDeBarreira`, `EfeitoDeMarca`,
-  `EfeitoDeControle` (imunidade pós-controle), `Congelado`, `MiraAfiada`,
-  `EsquivaAumentada`, `Provocado`, `ImunidadeADebuffs`, `ImunidadeAControle`,
-  `SedeDeSangue`.
-- `nucleo/Habilidade.ts`: `custoDeManaPercentual`, `usosMaximosPorCombate`,
-  `reduzirCooldown`, `reiniciarUsosDoCombate` e seleção de aliados mortos para
-  ressurreição.
-- `nucleo/Personagem.ts`: esquiva/`podeAgir` consideram efeitos, bloqueio de
-  debuffs/controle por imunidade, `revivir`, `registrarDanoCausado` e gancho
-  `registrarUsoDeElemento`.
-- Novos `nucleo/Helpers.ts` (cura percentual, custo percentual de mana,
-  vulnerabilidade sagrada, alvo de provocação) e `nucleo/HabilidadesDeDano.ts`
-  (bases de dano em área/alvo único com bônus condicional).
-- Todo balanceamento permanece em `nucleo/Config.ts`.
-
-## Habilidades por classe
-- **Guerreiro**: Golpe Giratório, Quebra-Armadura, Segundo Fôlego.
-- **Mago**: Escudo Arcano, Meditação, Explosão Ígnea, Corrente Elétrica,
-  Prisão de Gelo, Vapor Escaldante, Muralha de Chamas, Choque Atordoante,
-  Nova Gélida, Tempestade Arcana, Tempestade de Raios Avançada, Chuva de
-  Meteoros, Era Glacial, Nuvem de Tempestade, Prisma Elemental, Cataclismo.
-  Foco e maestria elementais (10 usos e razão 2x; 6 usos em cada elemento).
-  Invocador e Necromante **não** herdam essas magias.
-- **Arqueiro**: Chuva de Flechas, Mira Afiada (consumida pelo Tiro Crítico),
-  Recuo Ágil, Armadilha.
-- **Curandeiro**: Cura em Grupo, Escudo de Luz, Reviver.
-- **Clérigo**: Exorcismo, Purificar, Julgamento Divino.
-- **Bárbaro**: Golpe Devastador, Grito Intimidador, Sede de Sangue.
-- **Paladino**: Martelo da Justiça, Provocar, Imposição de Mãos e Retribuição
-  (passiva na Proteção Divina).
+- `nucleo/Tipos.ts`: enum com as seis classes, remoção de `Elemento`, `FE` e
+  tags exclusivas das classes removidas.
+- `nucleo/Config.ts`: balanceamento das seis classes, economia do Paladino,
+  munição do Alquimista e criaturas do Invocador.
+- `nucleo/Personagem.ts`: `id`, `ouro`, `escudo`, `aceleracao`, `municao`,
+  `cartas`, `status`; escudo absorve dano antes da vida; `gastarOuro`,
+  `gastarMunicao`, `aumentarVidaMaxima`; ataque/habilidade de personagem
+  derrotado lança `JogadorDerrotadoError`.
+- `3 - Mecanicas/excecoes/`: `JogadorDerrotadoError`, `OuroInsuficienteError`,
+  `MunicaoInsuficienteError`.
+- Efeitos reutilizados: Veneno, Queimadura, Sangramento, Regeneração,
+  `EfeitoModificadorDeDano`, `EfeitoDeBarreira`, `EfeitoDeControle`,
+  `EfeitoDeMarca` e `ImunidadeADebuffs`.
 
 ## Testes
-- `tests/run.ts`: 36 cenários sem framework, com aleatoriedade determinística.
-- `npm test` compila com `tsc` e executa a suíte; `npm run typecheck` só valida.
-- Cobertura: fórmulas, cooldown, nível mínimo, mana, SOLO/PARTY, alvos mortos,
-  efeitos, barreiras, controle/imunidade, foco/maestria e herança.
-
-## Divergências e decisões
-- `Tempestade de Raios` → **Tempestade de Raios Avançada** (nome já existia).
-- `Provocar` expõe `alvoDeProvocacao()`; a escolha forçada de alvo cabe ao
-  futuro módulo de combate/IA.
-- `Meditação` consome a ação via `ContextoDeHabilidade.consumirAcao?()`.
-- `Reviver` não impede o aliado de agir no turno da ressurreição (ordem de
-  turnos pertence ao motor de batalha).
-- `Julgamento Divino` é multiplicativo: +10% geral e +25% sagrado resultam em
-  +37,5% no dano sagrado.
-- `Imposição de Mãos` cura 20% da vida máxima do Paladino sem aplicar
-  eficiência de habilidade, conforme a tabela de calibração.
-- Efeitos novos usam `Empilhamento.NENHUM` (renovam a maior duração, sem somar).
-
-## Ganchos para integração futura
-`ContextoDeHabilidade.consumirAcao`, `Combatente.obterEfeito`,
-`Habilidade.permiteAlvoMorto`, `reiniciarUsosDoCombate`, `Personagem.revivir`,
-`registrarUsoDeElemento` e `alvoDeProvocacao`.
+- `tests/run.ts`: 10 cenários sem framework, com aleatoriedade determinística.
+- Cobertura: elenco, fúria do Bárbaro (1 PV mínimo), dreno e teto de cura do
+  Vampiro, ouro/escudo do Paladino, munição/DoT do Alquimista, escala e ações
+  das criaturas do Invocador, `JogadorDerrotadoError`, escudo e controle.
+- `npm test` compila com `tsc` e executa a suíte.
 
 ## Validação
-- `npm test` → 36 aprovados, 0 falhas.
-- Demo compila e mantém a saída idêntica à baseline.
+- `npm test` → 10 aprovados, 0 falhas.
+- `2 - Jogadores/demo.ts` compila e executa os cenários das seis classes,
+  progressão, exceções e efeitos.
 
 ## Commits
 `e81fb20` núcleo · `ae6a36a` Mago · `1c858df` Guerreiro · `c9f910f` Arqueiro ·
 `3fa5904` Curandeiro · `c3f49eb` Clérigo · `833efe0` Bárbaro ·
-`8f6ac21` Paladino · `5e389ea` testes.
+`8f6ac21` Paladino · `5e389ea` testes · (nova entrega de seis classes).

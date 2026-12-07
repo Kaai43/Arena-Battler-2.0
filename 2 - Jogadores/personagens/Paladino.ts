@@ -10,6 +10,7 @@ import type { ContextoDeHabilidade } from '../nucleo/Tipos';
 import type {
   Ataque,
   Combatente,
+  ResultadoDeDano,
   ResultadoDeHabilidade,
 } from '../nucleo/Tipos';
 import { Habilidade, HabilidadeComAliados } from '../nucleo/Habilidade';
@@ -135,6 +136,52 @@ export class Paladino extends Personagem {
     return STATUS_BASE[ClasseDePersonagem.PALADINO];
   }
 
+  /** O Paladino começa com ouro extra para converter em defesa. */
+  protected override ouroInicial(): number {
+    return CONFIG.paladino.economia.ouroInicial;
+  }
+
+  /**
+   * Converte ouro em pontos de escudo, respeitando o teto configurado.
+   * Lança `OuroInsuficienteError` quando o saldo não cobre a conversão.
+   */
+  public converterOuroEmEscudo(quantidadeOuro: number): number {
+    const cfg = CONFIG.paladino.economia;
+    this.gastarOuro(quantidadeOuro);
+    const pontos = Math.floor(
+      quantidadeOuro / cfg.custoEmOuroPorPontoDeEscudo,
+    );
+    const espaco = Math.max(0, cfg.escudoMaximoDoPaladino - this.escudo);
+    const aplicado = Math.min(pontos, espaco);
+    this.adicionarEscudo(aplicado);
+    return aplicado;
+  }
+
+  /**
+   * Converte ouro em vida máxima permanente.
+   * Lança `OuroInsuficienteError` quando o saldo não cobre a conversão.
+   */
+  public converterOuroEmVidaMaxima(quantidadeOuro: number): number {
+    const cfg = CONFIG.paladino.economia;
+    this.gastarOuro(quantidadeOuro);
+    const pontos = Math.floor(
+      quantidadeOuro / cfg.custoEmOuroPorPontoDeVidaMaxima,
+    );
+    this.aumentarVidaMaxima(pontos);
+    return pontos;
+  }
+
+  /**
+   * Reduz o dano recebido usando o escudo e a defesa base.
+   * O escudo é consumido antes da vida pela própria classe base.
+   */
+  public override receberDano(
+    ataque: Ataque,
+    contexto: ContextoDeHabilidade,
+  ): ResultadoDeDano {
+    return super.receberDano(ataque, contexto);
+  }
+
   protected criarHabilidades(): Habilidade[] {
     return [
       new ProtecaoDivinaHabilidade(),
@@ -192,7 +239,9 @@ export class Paladino extends Personagem {
     }
 
     if (absorcao.custo > 0) {
-      this.sofrerDanoDireto(absorcao.custo);
+      // O escudo do Paladino pode pagar parte do custo da proteção.
+      const absorvidoPeloEscudo = this.consumirEscudo(absorcao.custo);
+      this.sofrerDanoDireto(absorcao.custo - absorvidoPeloEscudo);
     }
     if (absorcao.esgotou || !this.estaVivo()) {
       this.removerEfeito(TipoDeEfeito.PROTECAO_DIVINA);
