@@ -21,13 +21,23 @@ body {
   padding: 2rem 1rem;
 }
 
+body.modo-batalha-ativo {
+  align-items: stretch;
+  padding: 1.25rem 1.5rem 0 1.5rem;
+}
+
 .container {
   width: 100%;
-  max-width: 960px;
+  max-width: 1040px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1.5rem;
+}
+
+body.modo-batalha-ativo .container {
+  min-height: calc(100vh - 1.25rem);
+  justify-content: space-between;
 }
 
 .alerta-erro {
@@ -119,7 +129,7 @@ body {
   padding: 0.25rem 0.65rem;
 }
 
-/* Cartão central de personalização (estilo tela anterior) */
+/* Cartão central de personalização */
 .card-central {
   width: 100%;
   max-width: 400px;
@@ -222,10 +232,16 @@ body {
   margin-top: 0.5rem;
 }
 
+.acoes-topo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
 .btn-primario,
 .btn-secundario {
-  padding: 0.7rem 1.25rem;
-  font-size: 0.95rem;
+  padding: 0.65rem 1.15rem;
+  font-size: 0.92rem;
   font-weight: 500;
   border-radius: 6px;
   cursor: pointer;
@@ -248,63 +264,189 @@ body {
   border: 1px solid #cbd5e1;
 }
 
-/* Arena / Atributos */
+/* =========================================================================
+   Tela de Batalha (3 itens acima do retângulo + base: Baú | Meio Círculo | Gold)
+   ========================================================================= */
+
+.tela-batalha {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
 .topo-arena {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 1rem;
-  padding-bottom: 1rem;
+  padding-bottom: 0.85rem;
   border-bottom: 1px solid #e2e8f0;
 }
 
-.grade-atributos {
+.painel-dia-round {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.badge-ciclo {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #111111;
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+}
+
+.badge-ciclo.round-pve {
+  border-color: #0284c7;
+  background-color: #f0f9ff;
+  color: #0369a1;
+}
+
+.badge-ciclo.round-pvp {
+  border-color: #dc2626;
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+/* 3 cartas de itens aleatórios acima do retângulo */
+.area-itens {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.grade-itens {
+  width: 100%;
+  max-width: 820px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.carta-item {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 1rem;
+  min-height: 205px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   gap: 0.75rem;
 }
 
-.card-atributo {
+.carta-item-topo {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #111111;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.carta-item-meio {
+  font-size: 0.82rem;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.carta-item-efeito {
+  font-size: 0.88rem;
+  color: #111111;
+  background-color: #f8fafc;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 0.85rem;
-  background-color: #ffffff;
+  border-radius: 6px;
+  padding: 0.6rem;
+  line-height: 1.4;
+}
+
+/* Retângulo pequeno + faixa inferior com Baú, Meio Círculo (colado na borda) e Gold */
+.zona-inferior {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  gap: 1.25rem;
+  margin-top: auto;
 }
 
-.card-atributo span {
-  font-size: 0.78rem;
-  color: #64748b;
-  text-transform: uppercase;
+.retangulo-arena {
+  width: 100%;
+  max-width: 560px;
+  height: 88px;
+  border: 2px solid #111111;
+  border-radius: 10px;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.card-atributo strong {
-  font-size: 1.2rem;
+.faixa-base {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.caixa-bau {
+  justify-self: start;
+  width: 82px;
+  height: 82px;
+  margin-bottom: 1rem;
+  border: 2px solid #111111;
+  border-radius: 8px;
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 600;
   color: #111111;
 }
 
-.bloco-log h3 {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
+.meio-circulo {
+  justify-self: center;
+  width: 190px;
+  height: 95px;
+  border: 2px solid #111111;
+  border-bottom: none;
+  border-radius: 190px 190px 0 0;
+  background-color: #f8fafc;
 }
 
-.lista-log {
-  list-style: none;
-  border: 1px solid #e2e8f0;
+.painel-gold {
+  justify-self: end;
+  margin-bottom: 1rem;
+  min-width: 110px;
+  padding: 0.7rem 1rem;
+  border: 2px solid #111111;
   border-radius: 8px;
-  padding: 0.85rem 1rem;
-  background-color: #f8fafc;
+  background-color: #ffffff;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  font-size: 0.9rem;
-  color: #334155;
-  max-height: 220px;
-  overflow-y: auto;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.rotulo-gold {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.painel-gold strong {
+  font-size: 1.45rem;
+  color: #111111;
 }
 
 [hidden] {
@@ -313,7 +455,13 @@ body {
 
 @media (max-width: 760px) {
   .grade-cartas,
-  .grade-personagens {
+  .grade-personagens,
+  .grade-itens {
     grid-template-columns: 1fr;
+  }
+
+  .meio-circulo {
+    width: 140px;
+    height: 70px;
   }
 }

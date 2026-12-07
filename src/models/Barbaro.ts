@@ -10,7 +10,7 @@ export class Barbaro extends Personagem {
       defesa: 5,
       aceleracao: 10,
       escudo: 0,
-      ouro: 10,
+      ouro: 5,
     });
     this._multiplicadorFuria = 0.5;
   }

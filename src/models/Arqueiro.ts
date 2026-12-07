@@ -10,7 +10,7 @@ export class Arqueiro extends Personagem {
       defesa: 4,
       aceleracao: 25,
       escudo: 0,
-      ouro: 10,
+      ouro: 5,
     });
     this._chanceCritico = 0.25;
   }

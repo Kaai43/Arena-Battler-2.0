@@ -13,7 +13,7 @@ export class Alquimista extends Personagem {
       defesa: 5,
       aceleracao: 16,
       escudo: 4,
-      ouro: 10,
+      ouro: 5,
     });
     this._municao = 4;
   }

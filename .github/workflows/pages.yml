@@ -35,6 +35,7 @@ jobs:
           npx -y -p typescript tsc --project tsconfig.json
           cp src/ui/index.html dist-pages/index.html
           cp src/ui/styles.css dist-pages/styles.css
+          cp itens_catalogo.json dist-pages/itens_catalogo.json
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

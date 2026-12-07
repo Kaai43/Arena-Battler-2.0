@@ -54,7 +54,7 @@ export abstract class Personagem {
     this._defesa = Math.max(0, Math.floor(atributos.defesa));
     this._aceleracao = Math.max(0, Math.floor(atributos.aceleracao));
     this._escudo = Math.max(0, Math.floor(atributos.escudo ?? 0));
-    this._ouro = Math.max(0, Math.floor(atributos.ouro ?? 10));
+    this._ouro = Math.max(0, Math.floor(atributos.ouro ?? 5));
     this._cartas = [];
   }
 

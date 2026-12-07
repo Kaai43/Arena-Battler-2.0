@@ -10,7 +10,7 @@ export class Invocador extends Personagem {
       defesa: 4,
       aceleracao: 14,
       escudo: 5,
-      ouro: 10,
+      ouro: 5,
     });
     this._criaturas = ['Familiar Arcano'];
   }

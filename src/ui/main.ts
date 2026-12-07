@@ -2,12 +2,17 @@ import {
   Alquimista,
   Arqueiro,
   Barbaro,
+  ClasseItem,
   Invocador,
+  Item,
   Paladino,
   Personagem,
   Vampiro,
 } from '../models/index.js';
 import {
+  CatalogoItens,
+  CatalogoItensJson,
+  CicloDeDias,
   ModoArenaFantasmas,
   ModoBatalha,
   ModoDuelo,
@@ -86,10 +91,24 @@ const PERSONAGENS_SOBREVIVENCIA: readonly PersonagemPreDefinido[] = [
   { id: 'sobrev-vampiro', nome: 'Draven, o Vampiro', classe: 'VAMPIRO', resumo: 'Roubo de Vida ao atacar' },
 ];
 
+const MAPA_CLASSE_ITEM: Readonly<Record<ClasseDisponivel, ClasseItem>> = {
+  BARBARO: 'Barbaro',
+  PALADINO: 'Paladino',
+  ARQUEIRO: 'Arqueiro',
+  ALQUIMISTA: 'Alquimista',
+  INVOCADOR: 'Invocador',
+  VAMPIRO: 'Vampiro',
+};
+
+const catalogoItens = new CatalogoItens();
+let catalogoCarregado = false;
+
 let modoSelecionado: CartaDeModo | null = null;
 let personagemPreSelecionado: PersonagemPreDefinido | null = null;
+let classeAtual: ClasseDisponivel | null = null;
 let jogadorAtual: Personagem | null = null;
 let batalhaAtual: ModoBatalha | null = null;
+let cicloDeDias: CicloDeDias | null = null;
 
 // Elementos de interface
 const alertaErro = document.getElementById('alerta-erro') as HTMLDivElement | null;
@@ -113,10 +132,13 @@ const btnConfirmarPersonagem = document.getElementById('btn-confirmar-personagem
 
 const tituloArena = document.getElementById('titulo-arena') as HTMLHeadingElement | null;
 const resumoArena = document.getElementById('resumo-arena') as HTMLParagraphElement | null;
-const gradeAtributos = document.getElementById('grade-atributos') as HTMLDivElement | null;
-const btnExecutarTurno = document.getElementById('btn-executar-turno') as HTMLButtonElement | null;
+const badgeDia = document.getElementById('badge-dia') as HTMLSpanElement | null;
+const badgeRound = document.getElementById('badge-round') as HTMLSpanElement | null;
+const badgeIncome = document.getElementById('badge-income') as HTMLSpanElement | null;
+const btnPassarRodada = document.getElementById('btn-passar-rodada') as HTMLButtonElement | null;
 const btnTrocarModo = document.getElementById('btn-trocar-modo') as HTMLButtonElement | null;
-const listaLog = document.getElementById('lista-log') as HTMLUListElement | null;
+const gradeItens = document.getElementById('grade-itens') as HTMLDivElement | null;
+const valorGold = document.getElementById('valor-gold') as HTMLElement | null;
 
 function exibirErro(mensagem: string): void {
   if (!alertaErro) return;
@@ -137,6 +159,7 @@ function mostrarTela(ativa: HTMLElement | null): void {
       tela.hidden = tela !== ativa;
     }
   }
+  document.body.classList.toggle('modo-batalha-ativo', ativa === telaArena);
 }
 
 function criarPersonagem(classe: ClasseDisponivel, id: string, nome: string): Personagem {
@@ -154,6 +177,17 @@ function criarPersonagem(classe: ClasseDisponivel, id: string, nome: string): Pe
     case 'VAMPIRO':
       return new Vampiro(id, nome);
   }
+}
+
+async function garantirCatalogoItens(): Promise<void> {
+  if (catalogoCarregado) return;
+  const resposta = await fetch('./itens_catalogo.json');
+  if (!resposta.ok) {
+    throw new Error('Não foi possível carregar o catálogo de itens (itens_catalogo.json).');
+  }
+  const dados = (await resposta.json()) as CatalogoItensJson;
+  catalogoItens.carregarDeJson(dados);
+  catalogoCarregado = true;
 }
 
 function popularSelectClasses(): void {
@@ -244,47 +278,71 @@ function renderizarEscolhaPersonagens(): void {
   }
 }
 
-function renderizarAtributos(personagem: Personagem): void {
-  if (!gradeAtributos) return;
+function renderizarEstadoCicloEOuro(): void {
+  if (!jogadorAtual || !cicloDeDias) return;
 
-  const itens: Array<[string, string]> = [
-    ['Vida', `${personagem.vida} / ${personagem.vidaMaxima}`],
-    ['Ataque', String(personagem.ataque)],
-    ['Defesa', String(personagem.defesa)],
-    ['Aceleração (Haste)', String(personagem.aceleracao)],
-    ['Escudo', String(personagem.escudo)],
-    ['Ouro', String(personagem.ouro)],
-  ];
-
-  gradeAtributos.innerHTML = '';
-  for (const [rotulo, valor] of itens) {
-    const card = document.createElement('div');
-    card.className = 'card-atributo';
-
-    const span = document.createElement('span');
-    span.textContent = rotulo;
-
-    const strong = document.createElement('strong');
-    strong.textContent = valor;
-
-    card.append(span, strong);
-    gradeAtributos.appendChild(card);
+  if (valorGold) {
+    valorGold.textContent = String(jogadorAtual.ouro);
+  }
+  if (badgeDia) {
+    badgeDia.textContent = `Dia ${cicloDeDias.diaAtual}`;
+  }
+  if (badgeRound) {
+    const tipo = cicloDeDias.obterTipoDeRound();
+    const rotulo = cicloDeDias.obterRotuloTipoRound(tipo);
+    badgeRound.textContent = `Round ${cicloDeDias.roundAtual}/${cicloDeDias.roundsPorDia} — ${rotulo}`;
+    badgeRound.className = 'badge-ciclo';
+    if (tipo === 'PVE') {
+      badgeRound.classList.add('round-pve');
+    } else if (tipo === 'PVP') {
+      badgeRound.classList.add('round-pvp');
+    }
+  }
+  if (badgeIncome) {
+    badgeIncome.textContent = `+${cicloDeDias.incomePorRound} Ouro/rodada`;
   }
 }
 
-function renderizarLog(mensagens: readonly string[]): void {
-  if (!listaLog) return;
-  listaLog.innerHTML = '';
-  for (const mensagem of mensagens) {
-    const li = document.createElement('li');
-    li.textContent = mensagem;
-    listaLog.appendChild(li);
+function renderizarItensAleatorios(itens: readonly Item[]): void {
+  if (!gradeItens) return;
+  gradeItens.innerHTML = '';
+
+  for (const item of itens) {
+    const card = document.createElement('article');
+    card.className = 'carta-item';
+
+    const topo = document.createElement('h3');
+    topo.className = 'carta-item-topo';
+    topo.textContent = item.nome;
+
+    const meio = document.createElement('p');
+    meio.className = 'carta-item-meio';
+    meio.textContent = item.obterDescricao();
+
+    const embaixo = document.createElement('div');
+    embaixo.className = 'carta-item-efeito';
+    embaixo.textContent = item.efeito;
+
+    card.append(topo, meio, embaixo);
+    gradeItens.appendChild(card);
   }
 }
 
-function entrarNaArena(personagem: Personagem, modo: CartaDeModo): void {
+function sortearERenderizarTresItens(): void {
+  const classeFiltro = classeAtual ? MAPA_CLASSE_ITEM[classeAtual] : undefined;
+  const sorteados = catalogoItens.sortearItens(3, classeFiltro);
+  renderizarItensAleatorios(sorteados);
+}
+
+async function entrarNaArena(
+  personagem: Personagem,
+  classe: ClasseDisponivel,
+  modo: CartaDeModo,
+): Promise<void> {
   limparErro();
   jogadorAtual = personagem;
+  classeAtual = classe;
+  cicloDeDias = new CicloDeDias(5, 3, 6);
 
   try {
     if (modo.tipo === 'DUELO') {
@@ -305,12 +363,14 @@ function entrarNaArena(personagem: Personagem, modo: CartaDeModo): void {
 
     if (tituloArena) tituloArena.textContent = modo.titulo;
     if (resumoArena) {
-      resumoArena.textContent = `${personagem.nome} (${personagem.classe}) — ${modo.descricao}`;
+      resumoArena.textContent = `${personagem.nome} (${personagem.classe})`;
     }
 
-    renderizarAtributos(personagem);
-    renderizarLog(batalhaAtual.logBatalha);
+    renderizarEstadoCicloEOuro();
     mostrarTela(telaArena);
+
+    await garantirCatalogoItens();
+    sortearERenderizarTresItens();
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao iniciar a batalha.';
     exibirErro(mensagem);
@@ -321,13 +381,16 @@ function voltarParaModos(): void {
   limparErro();
   modoSelecionado = null;
   personagemPreSelecionado = null;
+  classeAtual = null;
   jogadorAtual = null;
   batalhaAtual = null;
+  cicloDeDias = null;
 
   if (btnIniciarModo) btnIniciarModo.disabled = true;
   if (btnConfirmarPersonagem) btnConfirmarPersonagem.disabled = true;
   if (inputNome) inputNome.value = '';
   if (selectClasse) selectClasse.value = '';
+  if (valorGold) valorGold.textContent = '0';
 
   renderizarCartasDeModos();
   mostrarTela(telaModos);
@@ -377,7 +440,7 @@ formPersonalizacao?.addEventListener('submit', (evento) => {
 
   try {
     const personagem = criarPersonagem(classe, `jogador-${Date.now()}`, nome);
-    entrarNaArena(personagem, modoSelecionado);
+    void entrarNaArena(personagem, classe, modoSelecionado);
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao criar personagem.';
     exibirErro(mensagem);
@@ -397,23 +460,25 @@ btnConfirmarPersonagem?.addEventListener('click', () => {
       `${personagemPreSelecionado.id}-${Date.now()}`,
       personagemPreSelecionado.nome,
     );
-    entrarNaArena(personagem, modoSelecionado);
+    void entrarNaArena(personagem, personagemPreSelecionado.classe, modoSelecionado);
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao selecionar personagem.';
     exibirErro(mensagem);
   }
 });
 
-btnExecutarTurno?.addEventListener('click', () => {
+btnPassarRodada?.addEventListener('click', () => {
   limparErro();
-  if (!batalhaAtual || !jogadorAtual) return;
+  if (!jogadorAtual || !cicloDeDias) return;
 
   try {
-    batalhaAtual.executarTurno();
-    renderizarAtributos(jogadorAtual);
-    renderizarLog(batalhaAtual.logBatalha);
+    cicloDeDias.avancarRound(jogadorAtual);
+    renderizarEstadoCicloEOuro();
+    if (catalogoCarregado) {
+      sortearERenderizarTresItens();
+    }
   } catch (erro) {
-    const mensagem = erro instanceof Error ? erro.message : 'Erro ao executar turno.';
+    const mensagem = erro instanceof Error ? erro.message : 'Erro ao avançar rodada.';
     exibirErro(mensagem);
   }
 });

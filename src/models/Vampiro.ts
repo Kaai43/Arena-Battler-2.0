@@ -10,7 +10,7 @@ export class Vampiro extends Personagem {
       defesa: 5,
       aceleracao: 15,
       escudo: 0,
-      ouro: 10,
+      ouro: 5,
     });
     this._taxaRouboVida = 0.35;
   }

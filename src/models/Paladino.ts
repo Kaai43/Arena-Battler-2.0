@@ -10,7 +10,7 @@ export class Paladino extends Personagem {
       defesa: 9,
       aceleracao: 8,
       escudo: 10,
-      ouro: 12,
+      ouro: 5,
     });
     this._reducaoDanoPercentual = 0.15;
   }
