@@ -1,0 +1,11 @@
+export { Carta } from './Carta.js';
+export type { BonusCarta, OpcoesCarta } from './Carta.js';
+export { Personagem } from './Personagem.js';
+export type { AtributosIniciais, SnapshotPersonagem } from './Personagem.js';
+export { Barbaro } from './Barbaro.js';
+export { Paladino } from './Paladino.js';
+export { Arqueiro } from './Arqueiro.js';
+export { Alquimista } from './Alquimista.js';
+export type { TipoPocao } from './Alquimista.js';
+export { Invocador } from './Invocador.js';
+export { Vampiro } from './Vampiro.js';

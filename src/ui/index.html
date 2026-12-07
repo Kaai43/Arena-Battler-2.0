@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arena de Batalha 2.0 — Escolha Inicial</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./ui/main.js"></script>
+  </head>
+  <body>
+    <main id="app" class="container">
+      <header class="cabecalho">
+        <h1>Arena de Batalha 2.0</h1>
+        <p class="subtitulo">
+          Escolha 1 entre 3 cartas iniciais para configurar sua jornada na arena.
+        </p>
+      </header>
+
+      <div id="alerta-erro" class="alerta-erro" role="alert" hidden></div>
+
+      <!-- Etapa 1: Escolha obrigatória de 1 entre 3 cartas -->
+      <section id="tela-cartas" class="painel" aria-labelledby="titulo-cartas">
+        <div class="painel-topo">
+          <h2 id="titulo-cartas">Escolha sua Carta Inicial</h2>
+          <div class="campo-inline">
+            <label for="nome-jogador">Nome:</label>
+            <input
+              id="nome-jogador"
+              type="text"
+              value="Desafiante"
+              placeholder="Seu nome na arena"
+              autocomplete="off"
+            />
+            <label for="classe-jogador">Classe:</label>
+            <select id="classe-jogador">
+              <option value="BARBARO">Bárbaro</option>
+              <option value="PALADINO">Paladino</option>
+              <option value="ARQUEIRO">Arqueiro</option>
+              <option value="ALQUIMISTA">Alquimista</option>
+              <option value="INVOCADOR">Invocador</option>
+              <option value="VAMPIRO">Vampiro</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="grade-cartas" class="grade-cartas" role="radiogroup" aria-label="Cartas iniciais"></div>
+
+        <div class="acoes-rodape">
+          <button id="btn-confirmar-carta" type="button" class="btn-primario" disabled>
+            Confirmar Carta e Avançar
+          </button>
+        </div>
+      </section>
+
+      <!-- Etapa 2: Tela de Preparação / Arena (esqueleto dos atributos, ouro e modos) -->
+      <section id="tela-preparacao" class="painel" aria-labelledby="titulo-preparacao" hidden>
+        <div class="painel-topo">
+          <div>
+            <h2 id="titulo-preparacao">Preparação da Arena</h2>
+            <p id="resumo-jogador" class="texto-suave"></p>
+          </div>
+          <button id="btn-voltar-cartas" type="button" class="btn-secundario">
+            Nova Partida
+          </button>
+        </div>
+
+        <div id="grade-atributos" class="grade-atributos"></div>
+
+        <section class="bloco-modos" aria-labelledby="titulo-modos">
+          <h3 id="titulo-modos">Modos de Batalha (Esqueleto)</h3>
+          <div id="grade-modos" class="grade-modos"></div>
+        </section>
+
+        <section class="bloco-log" aria-labelledby="titulo-log">
+          <h3 id="titulo-log">Registro da Arena</h3>
+          <ul id="lista-log" class="lista-log"></ul>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>
