@@ -3,78 +3,122 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arena de Batalha 2.0 — Escolha Inicial</title>
+    <title>Arena de Batalha 2.0</title>
     <link rel="stylesheet" href="./styles.css" />
     <script type="module" src="./ui/main.js"></script>
   </head>
   <body>
     <main id="app" class="container">
-      <header class="cabecalho">
-        <h1>Arena de Batalha 2.0</h1>
-        <p class="subtitulo">
-          Escolha 1 entre 3 cartas iniciais para configurar sua jornada na arena.
-        </p>
-      </header>
-
       <div id="alerta-erro" class="alerta-erro" role="alert" hidden></div>
 
-      <!-- Etapa 1: Escolha obrigatória de 1 entre 3 cartas -->
-      <section id="tela-cartas" class="painel" aria-labelledby="titulo-cartas">
-        <div class="painel-topo">
-          <h2 id="titulo-cartas">Escolha sua Carta Inicial</h2>
-          <div class="campo-inline">
-            <label for="nome-jogador">Nome:</label>
-            <input
-              id="nome-jogador"
-              type="text"
-              value="Desafiante"
-              placeholder="Seu nome na arena"
-              autocomplete="off"
-            />
-            <label for="classe-jogador">Classe:</label>
-            <select id="classe-jogador">
-              <option value="BARBARO">Bárbaro</option>
-              <option value="PALADINO">Paladino</option>
-              <option value="ARQUEIRO">Arqueiro</option>
-              <option value="ALQUIMISTA">Alquimista</option>
-              <option value="INVOCADOR">Invocador</option>
-              <option value="VAMPIRO">Vampiro</option>
-            </select>
-          </div>
-        </div>
+      <!-- Etapa 1: Tela em branco com 3 cartas de modos lado a lado -->
+      <section id="tela-modos" class="tela-central" aria-labelledby="titulo-modos">
+        <h1 id="titulo-modos" class="titulo-pagina">Escolha o Modo de Batalha</h1>
 
-        <div id="grade-cartas" class="grade-cartas" role="radiogroup" aria-label="Cartas iniciais"></div>
+        <div
+          id="grade-modos"
+          class="grade-cartas"
+          role="radiogroup"
+          aria-label="Modos de batalha"
+        ></div>
 
-        <div class="acoes-rodape">
-          <button id="btn-confirmar-carta" type="button" class="btn-primario" disabled>
-            Confirmar Carta e Avançar
+        <div class="acoes">
+          <button id="btn-iniciar-modo" type="button" class="btn-primario" disabled>
+            Continuar
           </button>
         </div>
       </section>
 
-      <!-- Etapa 2: Tela de Preparação / Arena (esqueleto dos atributos, ouro e modos) -->
-      <section id="tela-preparacao" class="painel" aria-labelledby="titulo-preparacao" hidden>
-        <div class="painel-topo">
-          <div>
-            <h2 id="titulo-preparacao">Preparação da Arena</h2>
-            <p id="resumo-jogador" class="texto-suave"></p>
+      <!-- Etapa 2A: Modo de Personalização (Modo Duelo e Arena de Fantasmas) -->
+      <section
+        id="tela-personalizacao"
+        class="card-central"
+        aria-labelledby="titulo-personalizacao"
+        hidden
+      >
+        <h2 id="titulo-personalizacao">Personalizar Personagem</h2>
+        <p id="subtitulo-personalizacao" class="texto-suave"></p>
+
+        <form id="form-personalizacao" class="form-personagem">
+          <div class="campo">
+            <label for="nome-personagem">Nome do personagem</label>
+            <input
+              id="nome-personagem"
+              name="nome"
+              type="text"
+              placeholder="Digite o nome..."
+              autocomplete="off"
+            />
           </div>
-          <button id="btn-voltar-cartas" type="button" class="btn-secundario">
-            Nova Partida
+
+          <div class="campo">
+            <label for="classe-personagem">Classe</label>
+            <select id="classe-personagem" name="classe">
+              <option value="">Selecione uma classe...</option>
+            </select>
+          </div>
+
+          <div class="acoes-duplas">
+            <button id="btn-voltar-personalizacao" type="button" class="btn-secundario">
+              Voltar
+            </button>
+            <button type="submit" class="btn-primario">Confirmar e Entrar</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Etapa 2B: Modo de Escolha de Personagem (Modo Sobrevivência) -->
+      <section
+        id="tela-escolha-personagem"
+        class="tela-central"
+        aria-labelledby="titulo-escolha-personagem"
+        hidden
+      >
+        <h2 id="titulo-escolha-personagem" class="titulo-pagina">
+          Escolha seu Personagem — Modo Sobrevivência
+        </h2>
+
+        <div
+          id="grade-personagens"
+          class="grade-personagens"
+          role="radiogroup"
+          aria-label="Personagens disponíveis"
+        ></div>
+
+        <div class="acoes-duplas">
+          <button id="btn-voltar-escolha" type="button" class="btn-secundario">
+            Voltar
+          </button>
+          <button id="btn-confirmar-personagem" type="button" class="btn-primario" disabled>
+            Iniciar Sobrevivência
+          </button>
+        </div>
+      </section>
+
+      <!-- Etapa 3: Preparação / Arena do modo selecionado -->
+      <section id="tela-arena" class="tela-central" aria-labelledby="titulo-arena" hidden>
+        <div class="topo-arena">
+          <div>
+            <h2 id="titulo-arena">Arena</h2>
+            <p id="resumo-arena" class="texto-suave"></p>
+          </div>
+          <button id="btn-trocar-modo" type="button" class="btn-secundario">
+            Trocar Modo
           </button>
         </div>
 
         <div id="grade-atributos" class="grade-atributos"></div>
 
-        <section class="bloco-modos" aria-labelledby="titulo-modos">
-          <h3 id="titulo-modos">Modos de Batalha (Esqueleto)</h3>
-          <div id="grade-modos" class="grade-modos"></div>
-        </section>
+        <div class="acoes">
+          <button id="btn-executar-turno" type="button" class="btn-primario">
+            Testar Turno (Esqueleto)
+          </button>
+        </div>
 
-        <section class="bloco-log" aria-labelledby="titulo-log">
-          <h3 id="titulo-log">Registro da Arena</h3>
+        <div class="bloco-log">
+          <h3>Registro da Batalha</h3>
           <ul id="lista-log" class="lista-log"></ul>
-        </section>
+        </div>
       </section>
     </main>
   </body>

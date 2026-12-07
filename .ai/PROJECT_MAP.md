@@ -39,9 +39,9 @@
 | `src/engine/ModoArenaFantasmas.ts` | `ModoArenaFantasmas` | esqueleto PvP assíncrono com snapshot/localStorage/Base64 e recompensa de ouro |
 | `src/engine/ModoSobrevivencia.ts` | `ModoSobrevivencia` | esqueleto de fila de Fantasmas com vida persistente, ouro e recorde |
 | `src/engine/index.ts` | Barrel export da engine | import único |
-| `src/ui/index.html` | Tela inicial (1 entre 3 cartas) e preparação da arena | sem regras de negócio |
-| `src/ui/styles.css` | Estilos da interface web | tema escuro responsivo |
-| `src/ui/main.ts` | Controle DOM da seleção de cartas, exibição de atributos e teste dos modos | consome `src/models` e `src/engine` |
+| `src/ui/index.html` | Tela em branco com 3 cartas de modo → Personalização (Duelo/Fantasmas) ou Escolha de Personagem (Sobrevivência) → Arena | sem regras de negócio |
+| `src/ui/styles.css` | Estilos da interface web | fundo branco minimalista |
+| `src/ui/main.ts` | Fluxo DOM: 3 cartas de modo, personalização, escolha de personagem e arena | consome `src/models` e `src/engine` |
 | `tests/.gitkeep` | Pasta de testes automatizados | a implementar |
 
 ## Onde mexer por tarefa
@@ -56,4 +56,5 @@
 | Testes automatizados | `tests/` |
 
 ## Últimas alterações (mais recente no topo)
+- UI refeita em estilo branco minimalista: 3 cartas de modo lado a lado (Duelo → Personalização, Sobrevivência → Escolha de Personagem, Arena de Fantasmas → Personalização) antes de entrar na arena.
 - Reorganização completa de pastas (`src/models`, `src/engine`, `src/errors`, `src/ui`, `tests`) removendo pastas enumeradas; implementação do Plano 1 (atributos Vida/Ataque/Defesa/Aceleração/Escudo/Ouro, 6 subclasses, 6 exceções, `SistemaOuro`, 3 modos de batalha e tela inicial de escolha de 1 entre 3 cartas) e atualização do GitHub Pages.

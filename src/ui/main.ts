@@ -2,7 +2,6 @@ import {
   Alquimista,
   Arqueiro,
   Barbaro,
-  Carta,
   Invocador,
   Paladino,
   Personagem,
@@ -15,6 +14,8 @@ import {
   ModoSobrevivencia,
 } from '../engine/index.js';
 
+type TipoModo = 'DUELO' | 'SOBREVIVENCIA' | 'FANTASMAS';
+
 type ClasseDisponivel =
   | 'BARBARO'
   | 'PALADINO'
@@ -23,43 +24,98 @@ type ClasseDisponivel =
   | 'INVOCADOR'
   | 'VAMPIRO';
 
-type TipoModo = 'DUELO' | 'SOBREVIVENCIA' | 'FANTASMAS';
+interface CartaDeModo {
+  readonly tipo: TipoModo;
+  readonly titulo: string;
+  readonly descricao: string;
+  readonly fluxo: 'PERSONALIZACAO' | 'ESCOLHA_PERSONAGEM';
+  readonly etiquetaFluxo: string;
+}
 
-const CARTAS_INICIAIS: readonly Carta[] = [
-  new Carta({
-    id: 'pacote-ouro',
-    titulo: 'Bolsa do Mercador',
-    descricao: 'Comece com economia reforçada para investir cedo na loja ou no Paladino.',
-    bonus: { ouro: 15, escudo: 5 },
-  }),
-  new Carta({
-    id: 'pacote-ofensivo',
-    titulo: 'Lâmina da Vanguarda',
-    descricao: 'Foco ofensivo imediato para pressionar adversários desde o primeiro turno.',
-    bonus: { ataque: 6, aceleracao: 10 },
-  }),
-  new Carta({
-    id: 'pacote-baluarte',
-    titulo: 'Égide do Sobrevivente',
-    descricao: 'Resistência ampliada para aguentar sequências longas de batalhas.',
-    bonus: { vida: 25, defesa: 4, escudo: 8 },
-  }),
+interface OpcaoDeClasse {
+  readonly valor: ClasseDisponivel;
+  readonly rotulo: string;
+}
+
+interface PersonagemPreDefinido {
+  readonly id: string;
+  readonly nome: string;
+  readonly classe: ClasseDisponivel;
+  readonly resumo: string;
+}
+
+const MODOS_DISPONIVEIS: readonly CartaDeModo[] = [
+  {
+    tipo: 'DUELO',
+    titulo: 'Modo Duelo',
+    descricao: 'Combate 1v1 direto entre dois jogadores. A vida é restaurada ao final.',
+    fluxo: 'PERSONALIZACAO',
+    etiquetaFluxo: 'Personalização (Nome + Classe)',
+  },
+  {
+    tipo: 'SOBREVIVENCIA',
+    titulo: 'Modo Sobrevivência',
+    descricao: 'Enfrente uma sequência de Fantasmas com vida persistente e ganhe Ouro.',
+    fluxo: 'ESCOLHA_PERSONAGEM',
+    etiquetaFluxo: 'Escolha de Personagem',
+  },
+  {
+    tipo: 'FANTASMAS',
+    titulo: 'Arena de Fantasmas',
+    descricao: 'PvP assíncrono contra builds salvas. Vença para ganhar Ouro e salvar seu Fantasma.',
+    fluxo: 'PERSONALIZACAO',
+    etiquetaFluxo: 'Personalização (Nome + Classe)',
+  },
 ];
 
-let cartaSelecionada: Carta | null = null;
-let jogadorAtual: Personagem | null = null;
+const CLASSES_DISPONIVEIS: readonly OpcaoDeClasse[] = [
+  { valor: 'BARBARO', rotulo: 'Bárbaro' },
+  { valor: 'PALADINO', rotulo: 'Paladino' },
+  { valor: 'ARQUEIRO', rotulo: 'Arqueiro' },
+  { valor: 'ALQUIMISTA', rotulo: 'Alquimista' },
+  { valor: 'INVOCADOR', rotulo: 'Invocador' },
+  { valor: 'VAMPIRO', rotulo: 'Vampiro' },
+];
 
+const PERSONAGENS_SOBREVIVENCIA: readonly PersonagemPreDefinido[] = [
+  { id: 'sobrev-barbaro', nome: 'Kael, o Bárbaro', classe: 'BARBARO', resumo: 'Fúria: mais dano ao perder vida' },
+  { id: 'sobrev-paladino', nome: 'Aurelia, a Paladina', classe: 'PALADINO', resumo: 'Reduz dano e converte Ouro em Escudo' },
+  { id: 'sobrev-arqueiro', nome: 'Lyra, a Arqueira', classe: 'ARQUEIRO', resumo: 'Alta Aceleração (Haste) e Crítico' },
+  { id: 'sobrev-alquimista', nome: 'Vesper, o Alquimista', classe: 'ALQUIMISTA', resumo: 'Poções de Veneno e Queimadura' },
+  { id: 'sobrev-invocador', nome: 'Orion, o Invocador', classe: 'INVOCADOR', resumo: 'Dano escala com criaturas ativas' },
+  { id: 'sobrev-vampiro', nome: 'Draven, o Vampiro', classe: 'VAMPIRO', resumo: 'Roubo de Vida ao atacar' },
+];
+
+let modoSelecionado: CartaDeModo | null = null;
+let personagemPreSelecionado: PersonagemPreDefinido | null = null;
+let jogadorAtual: Personagem | null = null;
+let batalhaAtual: ModoBatalha | null = null;
+
+// Elementos de interface
 const alertaErro = document.getElementById('alerta-erro') as HTMLDivElement | null;
-const telaCartas = document.getElementById('tela-cartas') as HTMLElement | null;
-const telaPreparacao = document.getElementById('tela-preparacao') as HTMLElement | null;
-const gradeCartas = document.getElementById('grade-cartas') as HTMLDivElement | null;
-const inputNome = document.getElementById('nome-jogador') as HTMLInputElement | null;
-const selectClasse = document.getElementById('classe-jogador') as HTMLSelectElement | null;
-const btnConfirmar = document.getElementById('btn-confirmar-carta') as HTMLButtonElement | null;
-const btnVoltar = document.getElementById('btn-voltar-cartas') as HTMLButtonElement | null;
-const resumoJogador = document.getElementById('resumo-jogador') as HTMLParagraphElement | null;
-const gradeAtributos = document.getElementById('grade-atributos') as HTMLDivElement | null;
+const telaModos = document.getElementById('tela-modos') as HTMLElement | null;
+const telaPersonalizacao = document.getElementById('tela-personalizacao') as HTMLElement | null;
+const telaEscolhaPersonagem = document.getElementById('tela-escolha-personagem') as HTMLElement | null;
+const telaArena = document.getElementById('tela-arena') as HTMLElement | null;
+
 const gradeModos = document.getElementById('grade-modos') as HTMLDivElement | null;
+const btnIniciarModo = document.getElementById('btn-iniciar-modo') as HTMLButtonElement | null;
+
+const subtituloPersonalizacao = document.getElementById('subtitulo-personalizacao') as HTMLParagraphElement | null;
+const formPersonalizacao = document.getElementById('form-personalizacao') as HTMLFormElement | null;
+const inputNome = document.getElementById('nome-personagem') as HTMLInputElement | null;
+const selectClasse = document.getElementById('classe-personagem') as HTMLSelectElement | null;
+const btnVoltarPersonalizacao = document.getElementById('btn-voltar-personalizacao') as HTMLButtonElement | null;
+
+const gradePersonagens = document.getElementById('grade-personagens') as HTMLDivElement | null;
+const btnVoltarEscolha = document.getElementById('btn-voltar-escolha') as HTMLButtonElement | null;
+const btnConfirmarPersonagem = document.getElementById('btn-confirmar-personagem') as HTMLButtonElement | null;
+
+const tituloArena = document.getElementById('titulo-arena') as HTMLHeadingElement | null;
+const resumoArena = document.getElementById('resumo-arena') as HTMLParagraphElement | null;
+const gradeAtributos = document.getElementById('grade-atributos') as HTMLDivElement | null;
+const btnExecutarTurno = document.getElementById('btn-executar-turno') as HTMLButtonElement | null;
+const btnTrocarModo = document.getElementById('btn-trocar-modo') as HTMLButtonElement | null;
 const listaLog = document.getElementById('lista-log') as HTMLUListElement | null;
 
 function exibirErro(mensagem: string): void {
@@ -72,6 +128,15 @@ function limparErro(): void {
   if (!alertaErro) return;
   alertaErro.textContent = '';
   alertaErro.hidden = true;
+}
+
+function mostrarTela(ativa: HTMLElement | null): void {
+  const telas = [telaModos, telaPersonalizacao, telaEscolhaPersonagem, telaArena];
+  for (const tela of telas) {
+    if (tela) {
+      tela.hidden = tela !== ativa;
+    }
+  }
 }
 
 function criarPersonagem(classe: ClasseDisponivel, id: string, nome: string): Personagem {
@@ -91,71 +156,98 @@ function criarPersonagem(classe: ClasseDisponivel, id: string, nome: string): Pe
   }
 }
 
-function formatarBonus(carta: Carta): string[] {
-  const itens: string[] = [];
-  const { vida, ataque, defesa, aceleracao, escudo, ouro } = carta.bonus;
-  if (vida) itens.push(`+${vida} Vida`);
-  if (ataque) itens.push(`+${ataque} Ataque`);
-  if (defesa) itens.push(`+${defesa} Defesa`);
-  if (aceleracao) itens.push(`+${aceleracao} Aceleração (Haste)`);
-  if (escudo) itens.push(`+${escudo} Escudo`);
-  if (ouro) itens.push(`+${ouro} Ouro`);
-  return itens;
+function popularSelectClasses(): void {
+  if (!selectClasse) return;
+  for (const classe of CLASSES_DISPONIVEIS) {
+    const option = document.createElement('option');
+    option.value = classe.valor;
+    option.textContent = classe.rotulo;
+    selectClasse.appendChild(option);
+  }
 }
 
-function renderizarCartasIniciais(): void {
-  if (!gradeCartas) return;
-  gradeCartas.innerHTML = '';
+function renderizarCartasDeModos(): void {
+  if (!gradeModos) return;
+  gradeModos.innerHTML = '';
 
-  for (const carta of CARTAS_INICIAIS) {
+  for (const modo of MODOS_DISPONIVEIS) {
+    const selecionada = modoSelecionado?.tipo === modo.tipo;
     const botao = document.createElement('button');
     botao.type = 'button';
-    botao.className = 'carta-opcao';
+    botao.className = selecionada ? 'carta-opcao selecionada' : 'carta-opcao';
     botao.setAttribute('role', 'radio');
-    botao.setAttribute('aria-checked', String(cartaSelecionada?.id === carta.id));
-
-    if (cartaSelecionada?.id === carta.id) {
-      botao.classList.add('selecionada');
-    }
+    botao.setAttribute('aria-checked', String(selecionada));
 
     const titulo = document.createElement('div');
     titulo.className = 'carta-titulo';
-    titulo.textContent = carta.titulo;
+    titulo.textContent = modo.titulo;
 
     const descricao = document.createElement('p');
     descricao.className = 'carta-descricao';
-    descricao.textContent = carta.descricao;
+    descricao.textContent = modo.descricao;
 
-    const listaBonus = document.createElement('ul');
-    listaBonus.className = 'lista-bonus';
-    for (const textoBonus of formatarBonus(carta)) {
-      const li = document.createElement('li');
-      li.className = 'badge-bonus';
-      li.textContent = textoBonus;
-      listaBonus.appendChild(li);
-    }
+    const tag = document.createElement('span');
+    tag.className = 'carta-tag';
+    tag.textContent = modo.etiquetaFluxo;
 
-    botao.append(titulo, descricao, listaBonus);
+    botao.append(titulo, descricao, tag);
     botao.addEventListener('click', () => {
       limparErro();
-      cartaSelecionada = carta;
-      if (btnConfirmar) {
-        btnConfirmar.disabled = false;
+      modoSelecionado = modo;
+      if (btnIniciarModo) {
+        btnIniciarModo.disabled = false;
       }
-      renderizarCartasIniciais();
+      renderizarCartasDeModos();
     });
 
-    gradeCartas.appendChild(botao);
+    gradeModos.appendChild(botao);
+  }
+}
+
+function renderizarEscolhaPersonagens(): void {
+  if (!gradePersonagens) return;
+  gradePersonagens.innerHTML = '';
+
+  for (const preset of PERSONAGENS_SOBREVIVENCIA) {
+    const instanciaPreview = criarPersonagem(preset.classe, preset.id, preset.nome);
+    const selecionada = personagemPreSelecionado?.id === preset.id;
+
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = selecionada ? 'card-personagem selecionada' : 'card-personagem';
+    botao.setAttribute('role', 'radio');
+    botao.setAttribute('aria-checked', String(selecionada));
+
+    const titulo = document.createElement('div');
+    titulo.className = 'carta-titulo';
+    titulo.textContent = preset.nome;
+
+    const resumo = document.createElement('p');
+    resumo.className = 'texto-suave';
+    resumo.textContent = preset.resumo;
+
+    const stats = document.createElement('p');
+    stats.className = 'stats-mini';
+    stats.textContent = `Vida ${instanciaPreview.vidaMaxima} • Atq ${instanciaPreview.ataque} • Def ${instanciaPreview.defesa} • Haste ${instanciaPreview.aceleracao} • Ouro ${instanciaPreview.ouro}`;
+
+    botao.append(titulo, resumo, stats);
+    botao.addEventListener('click', () => {
+      limparErro();
+      personagemPreSelecionado = preset;
+      if (btnConfirmarPersonagem) {
+        btnConfirmarPersonagem.disabled = false;
+      }
+      renderizarEscolhaPersonagens();
+    });
+
+    gradePersonagens.appendChild(botao);
   }
 }
 
 function renderizarAtributos(personagem: Personagem): void {
-  if (!gradeAtributos || !resumoJogador) return;
+  if (!gradeAtributos) return;
 
-  const cartaNome = personagem.cartas[0]?.titulo ?? 'Nenhuma';
-  resumoJogador.textContent = `${personagem.nome} (${personagem.classe}) • Carta inicial: ${cartaNome}`;
-
-  const atributos: Array<[string, string]> = [
+  const itens: Array<[string, string]> = [
     ['Vida', `${personagem.vida} / ${personagem.vidaMaxima}`],
     ['Ataque', String(personagem.ataque)],
     ['Defesa', String(personagem.defesa)],
@@ -165,13 +257,16 @@ function renderizarAtributos(personagem: Personagem): void {
   ];
 
   gradeAtributos.innerHTML = '';
-  for (const [rotulo, valor] of atributos) {
+  for (const [rotulo, valor] of itens) {
     const card = document.createElement('div');
     card.className = 'card-atributo';
+
     const span = document.createElement('span');
     span.textContent = rotulo;
+
     const strong = document.createElement('strong');
     strong.textContent = valor;
+
     card.append(span, strong);
     gradeAtributos.appendChild(card);
   }
@@ -187,117 +282,147 @@ function renderizarLog(mensagens: readonly string[]): void {
   }
 }
 
-function testarModo(tipo: TipoModo): void {
-  if (!jogadorAtual) return;
+function entrarNaArena(personagem: Personagem, modo: CartaDeModo): void {
   limparErro();
+  jogadorAtual = personagem;
 
   try {
-    let modo: ModoBatalha;
-    if (tipo === 'DUELO') {
+    if (modo.tipo === 'DUELO') {
       const oponente = new Paladino('oponente-duelo', 'Rival do Duelo');
-      modo = new ModoDuelo(jogadorAtual, oponente);
-    } else if (tipo === 'SOBREVIVENCIA') {
+      batalhaAtual = new ModoDuelo(personagem, oponente);
+    } else if (modo.tipo === 'SOBREVIVENCIA') {
       const fila = [
         new Arqueiro('fantasma-1', 'Fantasma Explorador'),
         new Vampiro('fantasma-2', 'Fantasma Carmesim'),
       ];
-      modo = new ModoSobrevivencia(jogadorAtual, fila);
+      batalhaAtual = new ModoSobrevivencia(personagem, fila);
     } else {
       const fantasma = new Barbaro('fantasma-arena', 'Fantasma da Arena');
-      modo = new ModoArenaFantasmas(jogadorAtual, fantasma);
+      batalhaAtual = new ModoArenaFantasmas(personagem, fantasma);
     }
 
-    modo.iniciarBatalha();
-    modo.executarTurno();
-    renderizarAtributos(jogadorAtual);
-    renderizarLog(modo.logBatalha);
+    batalhaAtual.iniciarBatalha();
+
+    if (tituloArena) tituloArena.textContent = modo.titulo;
+    if (resumoArena) {
+      resumoArena.textContent = `${personagem.nome} (${personagem.classe}) — ${modo.descricao}`;
+    }
+
+    renderizarAtributos(personagem);
+    renderizarLog(batalhaAtual.logBatalha);
+    mostrarTela(telaArena);
   } catch (erro) {
-    const mensagem = erro instanceof Error ? erro.message : 'Erro inesperado ao iniciar modo.';
+    const mensagem = erro instanceof Error ? erro.message : 'Erro ao iniciar a batalha.';
     exibirErro(mensagem);
   }
 }
 
-function renderizarModos(): void {
-  if (!gradeModos) return;
+function voltarParaModos(): void {
+  limparErro();
+  modoSelecionado = null;
+  personagemPreSelecionado = null;
+  jogadorAtual = null;
+  batalhaAtual = null;
 
-  const modos: Array<{ tipo: TipoModo; titulo: string; descricao: string }> = [
-    {
-      tipo: 'DUELO',
-      titulo: 'Modo Duelo',
-      descricao: '1v1 direto entre dois personagens cadastrados (esqueleto inicial).',
-    },
-    {
-      tipo: 'SOBREVIVENCIA',
-      titulo: 'Modo Sobrevivência',
-      descricao: 'Sequência de Fantasmas com vida persistente e recompensa de Ouro.',
-    },
-    {
-      tipo: 'FANTASMAS',
-      titulo: 'Arena de Fantasmas',
-      descricao: 'PvP assíncrono contra builds salvas em snapshot local ou Base64.',
-    },
-  ];
+  if (btnIniciarModo) btnIniciarModo.disabled = true;
+  if (btnConfirmarPersonagem) btnConfirmarPersonagem.disabled = true;
+  if (inputNome) inputNome.value = '';
+  if (selectClasse) selectClasse.value = '';
 
-  gradeModos.innerHTML = '';
-  for (const item of modos) {
-    const card = document.createElement('article');
-    card.className = 'card-modo';
-
-    const h4 = document.createElement('h4');
-    h4.textContent = item.titulo;
-
-    const p = document.createElement('p');
-    p.textContent = item.descricao;
-
-    const botao = document.createElement('button');
-    botao.type = 'button';
-    botao.className = 'btn-primario';
-    botao.textContent = 'Testar Esqueleto';
-    botao.addEventListener('click', () => testarModo(item.tipo));
-
-    card.append(h4, p, botao);
-    gradeModos.appendChild(card);
-  }
+  renderizarCartasDeModos();
+  mostrarTela(telaModos);
 }
 
-btnConfirmar?.addEventListener('click', () => {
+// Eventos
+btnIniciarModo?.addEventListener('click', () => {
+  limparErro();
+  if (!modoSelecionado) {
+    exibirErro('Selecione uma das 3 cartas de modo antes de continuar.');
+    return;
+  }
+
+  if (modoSelecionado.fluxo === 'ESCOLHA_PERSONAGEM') {
+    personagemPreSelecionado = null;
+    if (btnConfirmarPersonagem) btnConfirmarPersonagem.disabled = true;
+    renderizarEscolhaPersonagens();
+    mostrarTela(telaEscolhaPersonagem);
+  } else {
+    if (subtituloPersonalizacao) {
+      subtituloPersonalizacao.textContent = `${modoSelecionado.titulo} — Escolha o nome e a classe do seu personagem.`;
+    }
+    mostrarTela(telaPersonalizacao);
+  }
+});
+
+formPersonalizacao?.addEventListener('submit', (evento) => {
+  evento.preventDefault();
   limparErro();
 
-  if (!cartaSelecionada) {
-    exibirErro('Selecione 1 das 3 cartas iniciais antes de avançar.');
+  if (!modoSelecionado) {
+    exibirErro('Nenhum modo de batalha selecionado.');
+    return;
+  }
+
+  const nome = inputNome?.value.trim() ?? '';
+  const classe = selectClasse?.value as ClasseDisponivel | '';
+
+  if (!nome) {
+    exibirErro('Digite o nome do personagem para continuar.');
+    return;
+  }
+  if (!classe) {
+    exibirErro('Selecione uma classe para continuar.');
     return;
   }
 
   try {
-    const nome = inputNome?.value ?? 'Desafiante';
-    const classe = (selectClasse?.value ?? 'BARBARO') as ClasseDisponivel;
     const personagem = criarPersonagem(classe, `jogador-${Date.now()}`, nome);
-    personagem.adicionarCarta(cartaSelecionada);
-    jogadorAtual = personagem;
-
-    if (telaCartas) telaCartas.hidden = true;
-    if (telaPreparacao) telaPreparacao.hidden = false;
-
-    renderizarAtributos(personagem);
-    renderizarModos();
-    renderizarLog([
-      `Personagem ${personagem.nome} (${personagem.classe}) criado com a carta "${cartaSelecionada.titulo}".`,
-      'Escolha um dos 3 modos acima para testar o esqueleto de batalha.',
-    ]);
+    entrarNaArena(personagem, modoSelecionado);
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao criar personagem.';
     exibirErro(mensagem);
   }
 });
 
-btnVoltar?.addEventListener('click', () => {
+btnConfirmarPersonagem?.addEventListener('click', () => {
   limparErro();
-  cartaSelecionada = null;
-  jogadorAtual = null;
-  if (btnConfirmar) btnConfirmar.disabled = true;
-  if (telaPreparacao) telaPreparacao.hidden = true;
-  if (telaCartas) telaCartas.hidden = false;
-  renderizarCartasIniciais();
+  if (!modoSelecionado || !personagemPreSelecionado) {
+    exibirErro('Escolha um personagem para iniciar o Modo Sobrevivência.');
+    return;
+  }
+
+  try {
+    const personagem = criarPersonagem(
+      personagemPreSelecionado.classe,
+      `${personagemPreSelecionado.id}-${Date.now()}`,
+      personagemPreSelecionado.nome,
+    );
+    entrarNaArena(personagem, modoSelecionado);
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : 'Erro ao selecionar personagem.';
+    exibirErro(mensagem);
+  }
 });
 
-renderizarCartasIniciais();
+btnExecutarTurno?.addEventListener('click', () => {
+  limparErro();
+  if (!batalhaAtual || !jogadorAtual) return;
+
+  try {
+    batalhaAtual.executarTurno();
+    renderizarAtributos(jogadorAtual);
+    renderizarLog(batalhaAtual.logBatalha);
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : 'Erro ao executar turno.';
+    exibirErro(mensagem);
+  }
+});
+
+btnVoltarPersonalizacao?.addEventListener('click', voltarParaModos);
+btnVoltarEscolha?.addEventListener('click', voltarParaModos);
+btnTrocarModo?.addEventListener('click', voltarParaModos);
+
+// Inicialização
+popularSelectClasses();
+renderizarCartasDeModos();
+mostrarTela(telaModos);
