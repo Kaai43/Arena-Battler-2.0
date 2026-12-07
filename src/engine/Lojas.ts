@@ -11,22 +11,29 @@ export type CategoriaLoja =
 
 /**
  * Classe base abstrata das lojas do jogo (polimorfismo).
- * Cada loja concreta define seu filtro de itens elegíveis no catálogo.
+ * Cada loja possui um lojista nomeado (`_nomeLojista`), o que vende (`_oQueVende`)
+ * e o filtro próprio de itens elegíveis no catálogo.
  */
 export abstract class Loja {
   private readonly _id: string;
   private readonly _nome: string;
+  private readonly _nomeLojista: string;
+  private readonly _oQueVende: string;
   private readonly _descricao: string;
   private readonly _categoria: CategoriaLoja;
 
   protected constructor(
     id: string,
     nome: string,
+    nomeLojista: string,
+    oQueVende: string,
     descricao: string,
     categoria: CategoriaLoja,
   ) {
     this._id = id;
     this._nome = nome;
+    this._nomeLojista = nomeLojista;
+    this._oQueVende = oQueVende;
     this._descricao = descricao;
     this._categoria = categoria;
   }
@@ -37,6 +44,16 @@ export abstract class Loja {
 
   public get nome(): string {
     return this._nome;
+  }
+
+  /** Nome do lojista exibido no centro do círculo clicável acima do tabuleiro. */
+  public get nomeLojista(): string {
+    return this._nomeLojista;
+  }
+
+  /** Rótulo curto do que o lojista vende, exibido embaixo do nome no círculo. */
+  public get oQueVende(): string {
+    return this._oQueVende;
   }
 
   public get descricao(): string {
@@ -53,22 +70,36 @@ export abstract class Loja {
     classePersonagem?: ClasseItem,
   ): Item[];
 
-  /** Sorteia até `quantidade` itens (padrão 3) dentre os elegíveis desta loja. */
+  /**
+   * Sorteia até `quantidade` itens (padrão 3) dentre os elegíveis desta loja.
+   * Se o filtro específico tiver menos itens que `quantidade`, completa com itens neutros/da classe.
+   */
   public gerarOfertas(
     catalogo: CatalogoItens,
     quantidade = 3,
     classePersonagem?: ClasseItem,
   ): Item[] {
     const elegiveis = [...this.filtrarItensElegiveis(catalogo, classePersonagem)];
-    for (let i = elegiveis.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [elegiveis[i], elegiveis[j]] = [elegiveis[j], elegiveis[i]];
+    const embaralhados = this.embaralhar(elegiveis);
+    const selecionados = embaralhados.slice(0, Math.min(quantidade, embaralhados.length));
+
+    if (selecionados.length < quantidade) {
+      const idsUsados = new Set(selecionados.map((item) => item.id));
+      const extras = catalogo
+        .sortearItens(quantidade * 2, classePersonagem)
+        .filter((item) => !idsUsados.has(item.id));
+      for (const extra of extras) {
+        if (selecionados.length >= quantidade) break;
+        selecionados.push(extra);
+        idsUsados.add(extra.id);
+      }
     }
-    return elegiveis.slice(0, Math.max(0, Math.min(quantidade, elegiveis.length)));
+
+    return selecionados;
   }
 
   /**
-   * Esqueleto de compra na loja: consome o custo do item em ouro do personagem
+   * Executa a compra de um item na loja: consome o custo em ouro do personagem
    * (lança `OuroInsuficienteError` se o saldo for insuficiente).
    */
   public comprarItem(personagem: Personagem, item: Item): void {
@@ -77,17 +108,28 @@ export abstract class Loja {
 
   /** Utilitário protegido para verificar se o item contém alguma palavra-chave nas tags ou efeito. */
   protected contemPalavraChave(item: Item, termos: readonly string[]): boolean {
-    const texto = `${item.tags.join(' ')} ${item.efeito}`.toLowerCase();
+    const texto = `${item.nome} ${item.tags.join(' ')} ${item.efeito}`.toLowerCase();
     return termos.some((termo) => texto.includes(termo.toLowerCase()));
+  }
+
+  private embaralhar(lista: Item[]): Item[] {
+    const copia = [...lista];
+    for (let i = copia.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copia[i], copia[j]] = [copia[j], copia[i]];
+    }
+    return copia;
   }
 }
 
-/** 1. Esqueleto da loja focada em armas neutras. */
+/** 1. Lojista Borin — Armas Neutras. */
 export class LojaArmasNeutras extends Loja {
   constructor() {
     super(
       'loja-armas-neutras',
       'Loja de Armas Neutras',
+      'Borin',
+      'Armas Neutras',
       'Oferece armas e equipamentos neutros utilizáveis por qualquer classe.',
       'ARMAS_NEUTRAS',
     );
@@ -102,12 +144,14 @@ export class LojaArmasNeutras extends Loja {
   }
 }
 
-/** 2. Esqueleto da loja focada em armas e amigos/criaturas. */
+/** 2. Lojista Mira — Armas e Amigos. */
 export class LojaArmasEAmigos extends Loja {
   constructor() {
     super(
       'loja-armas-amigos',
       'Loja de Armas e Amigos',
+      'Mira',
+      'Armas e Amigos',
       'Combina armamentos ofensivos com criaturas e companheiros de combate.',
       'ARMAS_E_AMIGOS',
     );
@@ -125,12 +169,14 @@ export class LojaArmasEAmigos extends Loja {
   }
 }
 
-/** 3. Esqueleto da loja focada em aliados e criaturas auxiliares. */
+/** 3. Lojista Talia — Aliados. */
 export class LojaAliados extends Loja {
   constructor() {
     super(
       'loja-aliados',
       'Loja de Aliados',
+      'Talia',
+      'Aliados',
       'Especializada em aliados, criaturas invocadas e sinergias de grupo.',
       'ALIADOS',
     );
@@ -148,12 +194,14 @@ export class LojaAliados extends Loja {
   }
 }
 
-/** 4. Esqueleto da loja focada em itens de ataque e dano. */
+/** 4. Lojista Krag — Itens de Ataque. */
 export class LojaItensAtaque extends Loja {
   constructor() {
     super(
       'loja-ataque',
       'Loja de Itens de Ataque',
+      'Krag',
+      'Itens de Ataque',
       'Concentra itens voltados para dano direto, crítico e escalonamento ofensivo.',
       'ITENS_ATAQUE',
     );
@@ -171,12 +219,14 @@ export class LojaItensAtaque extends Loja {
   }
 }
 
-/** 5. Esqueleto da loja focada em itens de cura, escudo e proteção. */
+/** 5. Lojista Elara — Cura e Proteção. */
 export class LojaCuraEProtecao extends Loja {
   constructor() {
     super(
       'loja-cura-protecao',
       'Loja de Cura e Proteção',
+      'Elara',
+      'Cura e Proteção',
       'Oferece escudos, defesas, regeneração e recuperação de vida.',
       'CURA_E_PROTECAO',
     );
@@ -194,12 +244,14 @@ export class LojaCuraEProtecao extends Loja {
   }
 }
 
-/** 6. Esqueleto da loja focada em Aceleração (Haste) e recarga rápida. */
+/** 6. Lojista Zed — Haste. */
 export class LojaHaste extends Loja {
   constructor() {
     super(
       'loja-haste',
       'Loja de Haste',
+      'Zed',
+      'Haste',
       'Especializada em Aceleração (Haste) e redução de tempo de recarga.',
       'HASTE',
     );
@@ -227,4 +279,14 @@ export function criarLojasPadrao(): Loja[] {
     new LojaCuraEProtecao(),
     new LojaHaste(),
   ];
+}
+
+/** Sorteia `quantidade` lojas aleatórias (padrão 3) para exibição como círculos de lojistas. */
+export function sortearLojas(quantidade = 3): Loja[] {
+  const todas = criarLojasPadrao();
+  for (let i = todas.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [todas[i], todas[j]] = [todas[j], todas[i]];
+  }
+  return todas.slice(0, Math.max(1, Math.min(quantidade, todas.length)));
 }

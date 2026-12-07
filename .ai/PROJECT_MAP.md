@@ -29,16 +29,17 @@
 | `src/errors/index.ts` | Barrel export das exceções | import único |
 | `itens_catalogo.json` | Catálogo com 100 itens (10 neutros + 15 especiais por classe) | copiado para `dist-pages/` no Pages |
 | `src/models/Carta.ts` | `Carta`, `BonusCarta`, `OpcoesCarta` | bônus de atributos, custo em ouro e recarga (Haste) |
-| `src/models/Item.ts` | `Item`, `ClasseItem`, `TipoItem`, `DadosItemJson` | modelo de item com nome, descrição e efeito |
+| `src/models/Item.ts` | `Item`, `ClasseItem`, `TipoItem`, `TamanhoEspacos`, `DadosItemJson` | modelo de item com tamanho (1/2/3 espaços), nome, descrição e efeito |
 | `src/models/InimigoPvE.ts` | `abstract InimigoPvE`, `SlimeErrante`, `GoblinSaqueador`, `CavaleiroSombrio`, `DragaoDaArena`, `criarInimigosPvEOrdenados` | 4 inimigos PvE ordenados da esquerda (fácil) à direita (difícil) |
 | `src/models/Personagem.ts` | `abstract Personagem`, `AtributosIniciais`, `SnapshotPersonagem` | esqueleto base com `_vida`, `_ataque`, `_defesa`, `_aceleracao`, `_escudo`, `_ouro`, `_cartas` |
 | `src/models/{Barbaro,Paladino,Arqueiro,Alquimista,Invocador,Vampiro}.ts` | 6 subclasses de `Personagem` (esqueleto Plano 1) | usadas pela engine/UI |
 | `src/models/index.ts` | Barrel export dos modelos | import único |
 | `src/engine/SistemaOuro.ts` | `SistemaOuro` | compra de cartas e recompensas de ouro |
+| `src/engine/Tabuleiro.ts` | `Tabuleiro`, `ItemNoTabuleiro` | gerencia 10 espaços do tabuleiro, Baú vazio inicial e reordenação sem sobreposição |
 | `src/engine/CicloDeDias.ts` | `CicloDeDias`, `TipoDeRound`, `ResultadoDeRound` | dias com 6 rounds (R3=PvE, R6=PvP), ouro inicial 5 e income configurável (padrão +3) |
 | `src/engine/CatalogoItens.ts` | `CatalogoItens`, `CatalogoItensJson` | carrega `itens_catalogo.json` e sorteia 3 itens aleatórios (Neutro + classe) |
 | `src/engine/CatalogoHabilidades.ts` | `CatalogoHabilidades`, `HabilidadeDeClasseResumo` | conecta habilidades das 6 classes da PR #9 ao tabuleiro da tela de batalha |
-| `src/engine/Lojas.ts` | `abstract Loja`, `LojaArmasNeutras`, `LojaArmasEAmigos`, `LojaAliados`, `LojaItensAtaque`, `LojaCuraEProtecao`, `LojaHaste`, `criarLojasPadrao` | 6 esqueletos polimórficos de lojas |
+| `src/engine/Lojas.ts` | `abstract Loja`, 6 lojas com lojistas nomeados (`Borin`, `Mira`, `Talia`, `Krag`, `Elara`, `Zed`), `criarLojasPadrao`, `sortearLojas` | 6 lojas polimórficas exibidas em círculos |
 | `src/engine/ModoBatalha.ts` | `abstract ModoBatalha` | base polimórfica (`_turnoAtual`, `_limiteTurnos`, `_logBatalha`) |
 | `src/engine/ModoDuelo.ts` | `ModoDuelo` | esqueleto 1v1 com restauração de vida ao final |
 | `src/engine/ModoArenaFantasmas.ts` | `ModoArenaFantasmas` | esqueleto PvP assíncrono com snapshot/localStorage/Base64 |
@@ -65,6 +66,7 @@
 | Testes automatizados | `tests/run.ts` |
 
 ## Últimas alterações (mais recente no topo)
+- Início de partida padronizado (Dia 1, Round 1, tabuleiro vazio, Baú vazio, 5 Gold), círculos clicáveis de lojistas nomeados (`Borin`, `Mira`, `Talia`, `Krag`, `Elara`, `Zed`) acima do tabuleiro, itens com tamanho proporcional (1 = fino em pé, 2 = médio, 3 = grande) e arrastar-e-soltar fluido no tabuleiro (`Tabuleiro.ts` + Pointer Events).
 - Adicionado botão de alternância de tema (Claro/Escuro) na tela inicial, criados 6 esqueletos de lojas (`src/engine/Lojas.ts`) e 4 esqueletos de inimigos PvE ordenados do mais fácil ao mais difícil (`src/models/InimigoPvE.ts`).
 - Integradas as habilidades das 6 classes da PR #9 (`CatalogoHabilidades.ts`) dentro do retângulo/tabuleiro da tela de batalha, adicionados comentários JSDoc em classes/funções de `src/` para orientar a equipe e sincronizadas as branches `Design` e `personagens` com `main`.
 - Tela de batalha atualizada com sistema de dias/rounds (`CicloDeDias`: 6 rounds/dia, R3 PvE, R6 PvP, ouro inicial 5, income +3/rodada, botão Passar Rodada), catálogo de itens (`Item`, `CatalogoItens` + `itens_catalogo.json`) exibindo 3 cartas aleatórias (nome, descrição, efeito) acima do retângulo, e faixa inferior com Baú à esquerda, meio círculo colado na borda inferior e Gold à direita.

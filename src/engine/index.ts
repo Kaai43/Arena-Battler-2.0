@@ -1,4 +1,6 @@
 export { SistemaOuro } from './SistemaOuro.js';
+export { Tabuleiro } from './Tabuleiro.js';
+export type { ItemNoTabuleiro } from './Tabuleiro.js';
 export { CicloDeDias } from './CicloDeDias.js';
 export type { ResultadoDeRound, TipoDeRound } from './CicloDeDias.js';
 export { CatalogoItens } from './CatalogoItens.js';
@@ -14,6 +16,7 @@ export {
   LojaCuraEProtecao,
   LojaHaste,
   criarLojasPadrao,
+  sortearLojas,
 } from './Lojas.js';
 export type { CategoriaLoja } from './Lojas.js';
 export { ModoBatalha } from './ModoBatalha.js';

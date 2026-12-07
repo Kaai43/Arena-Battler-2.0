@@ -124,19 +124,42 @@
           </div>
         </header>
 
-        <!-- 3 itens aleatórios acima do retângulo -->
-        <section class="area-itens" aria-label="Escolha aleatória de itens">
-          <div id="grade-itens" class="grade-itens"></div>
+        <!-- Área acima do retângulo: círculos dos lojistas OU itens da loja aberta -->
+        <section class="area-superior-batalha" aria-label="Lojistas e loja">
+          <div id="painel-lojistas" class="painel-lojistas">
+            <p class="texto-suave">Escolha um lojista para entrar na loja:</p>
+            <div id="grade-lojistas" class="grade-lojistas"></div>
+          </div>
+
+          <div id="painel-loja-aberta" class="painel-loja-aberta" hidden>
+            <div class="topo-loja-aberta">
+              <div>
+                <h3 id="titulo-loja-aberta">Loja</h3>
+                <p id="subtitulo-loja-aberta" class="texto-suave"></p>
+              </div>
+              <button id="btn-sair-loja" type="button" class="btn-secundario">
+                Voltar aos Lojistas
+              </button>
+            </div>
+            <div id="grade-itens" class="grade-itens"></div>
+          </div>
         </section>
 
-        <!-- Retângulo pequeno (com habilidades da classe da PR #9) + base inferior (Baú | Meio Círculo | Gold) -->
+        <!-- Retângulo (Tabuleiro com arrastar e soltar fluido) + base inferior (Baú | Meio Círculo | Gold) -->
         <div class="zona-inferior">
-          <div id="retangulo-arena" class="retangulo-arena" aria-label="Tabuleiro de habilidades e itens"></div>
-          <p id="detalhe-habilidade" class="detalhe-habilidade texto-suave" hidden></p>
+          <p id="info-tabuleiro" class="texto-suave info-tabuleiro">
+            Tabuleiro vazio (0/10 espaços) — compre itens na loja e arraste para reorganizar.
+          </p>
+          <div
+            id="retangulo-arena"
+            class="retangulo-arena"
+            aria-label="Tabuleiro de armas e itens"
+          ></div>
 
           <div class="faixa-base">
             <div class="caixa-bau" aria-label="Baú">
               <span>Baú</span>
+              <small id="contador-bau">0</small>
             </div>
 
             <div class="meio-circulo" aria-label="Espaço do personagem"></div>

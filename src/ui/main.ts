@@ -1,8 +1,8 @@
 /**
  * Controlador da interface web (DOM) da Arena de Batalha 2.0.
  *
- * Responsabilidade: apenas renderizar telas, capturar eventos do usuário e
- * delegar todas as regras de negócio para `src/models/` e `src/engine/`.
+ * Responsabilidade: renderizar telas, tema, círculos de lojistas, loja aberta,
+ * tabuleiro com drag-and-drop fluido e delegar regras de negócio para `src/models/` e `src/engine/`.
  */
 import {
   Alquimista,
@@ -16,15 +16,17 @@ import {
   Vampiro,
 } from '../models/index.js';
 import {
-  CatalogoHabilidades,
   CatalogoItens,
   CatalogoItensJson,
   CicloDeDias,
-  HabilidadeDeClasseResumo,
+  ItemNoTabuleiro,
+  Loja,
   ModoArenaFantasmas,
   ModoBatalha,
   ModoDuelo,
   ModoSobrevivencia,
+  Tabuleiro,
+  sortearLojas,
 } from '../engine/index.js';
 
 type TipoModo = 'DUELO' | 'SOBREVIVENCIA' | 'FANTASMAS';
@@ -109,6 +111,9 @@ const MAPA_CLASSE_ITEM: Readonly<Record<ClasseDisponivel, Exclude<ClasseItem, 'N
 };
 
 const CHAVE_TEMA_STORAGE = 'arena_batalha_tema_v1';
+const LARGURA_SLOT_PX = 62;
+const GAP_SLOT_PX = 6;
+const PASSO_SLOT_PX = LARGURA_SLOT_PX + GAP_SLOT_PX;
 
 const catalogoItens = new CatalogoItens();
 let catalogoCarregado = false;
@@ -119,6 +124,10 @@ let classeAtual: ClasseDisponivel | null = null;
 let jogadorAtual: Personagem | null = null;
 let batalhaAtual: ModoBatalha | null = null;
 let cicloDeDias: CicloDeDias | null = null;
+let tabuleiroAtual: Tabuleiro = new Tabuleiro(10);
+let lojistasDaRodada: Loja[] = [];
+let lojaAberta: Loja | null = null;
+let ofertasDaLoja: Item[] = [];
 
 // Referências dos elementos HTML
 const alertaErro = document.getElementById('alerta-erro') as HTMLDivElement | null;
@@ -148,12 +157,21 @@ const badgeRound = document.getElementById('badge-round') as HTMLSpanElement | n
 const badgeIncome = document.getElementById('badge-income') as HTMLSpanElement | null;
 const btnPassarRodada = document.getElementById('btn-passar-rodada') as HTMLButtonElement | null;
 const btnTrocarModo = document.getElementById('btn-trocar-modo') as HTMLButtonElement | null;
+
+const painelLojistas = document.getElementById('painel-lojistas') as HTMLDivElement | null;
+const gradeLojistas = document.getElementById('grade-lojistas') as HTMLDivElement | null;
+const painelLojaAberta = document.getElementById('painel-loja-aberta') as HTMLDivElement | null;
+const tituloLojaAberta = document.getElementById('titulo-loja-aberta') as HTMLHeadingElement | null;
+const subtituloLojaAberta = document.getElementById('subtitulo-loja-aberta') as HTMLParagraphElement | null;
+const btnSairLoja = document.getElementById('btn-sair-loja') as HTMLButtonElement | null;
 const gradeItens = document.getElementById('grade-itens') as HTMLDivElement | null;
+
+const infoTabuleiro = document.getElementById('info-tabuleiro') as HTMLParagraphElement | null;
 const retanguloArena = document.getElementById('retangulo-arena') as HTMLDivElement | null;
-const detalheHabilidade = document.getElementById('detalhe-habilidade') as HTMLParagraphElement | null;
+const contadorBau = document.getElementById('contador-bau') as HTMLElement | null;
 const valorGold = document.getElementById('valor-gold') as HTMLElement | null;
 
-/** Aplica o tema escolhido ('claro' ou 'escuro') no corpo da página e atualiza o rótulo do botão. */
+/** Aplica o tema escolhido ('claro' ou 'escuro') no corpo da página e atualiza o botão. */
 function aplicarTema(escuro: boolean): void {
   document.body.classList.toggle('tema-escuro', escuro);
   if (btnAlternarTema) {
@@ -323,12 +341,15 @@ function renderizarEscolhaPersonagens(): void {
   }
 }
 
-/** Atualiza na tela o indicador de Dia, Round (Preparação / PvE / PvP), Income e saldo de Gold. */
+/** Atualiza na tela o indicador de Dia, Round (Preparação / PvE / PvP), Income, Gold e Baú. */
 function renderizarEstadoCicloEOuro(): void {
   if (!jogadorAtual || !cicloDeDias) return;
 
   if (valorGold) {
     valorGold.textContent = String(jogadorAtual.ouro);
+  }
+  if (contadorBau) {
+    contadorBau.textContent = String(tabuleiroAtual.inventarioBau.length);
   }
   if (badgeDia) {
     badgeDia.textContent = `Dia ${cicloDeDias.diaAtual}`;
@@ -349,12 +370,83 @@ function renderizarEstadoCicloEOuro(): void {
   }
 }
 
-/** Renderiza os 3 itens sorteados acima do retângulo (topo: nome, meio: descrição, embaixo: efeito). */
-function renderizarItensAleatorios(itens: readonly Item[]): void {
+/** Exibe os círculos clicáveis dos lojistas acima do tabuleiro (nome no meio, o que vende embaixo). */
+function mostrarPainelLojistas(): void {
+  lojaAberta = null;
+  ofertasDaLoja = [];
+  if (painelLojaAberta) painelLojaAberta.hidden = true;
+  if (painelLojistas) painelLojistas.hidden = false;
+  renderizarCirculosLojistas();
+}
+
+/** Renderiza os círculos dos lojistas sorteados para a rodada. */
+function renderizarCirculosLojistas(): void {
+  if (!gradeLojistas) return;
+  gradeLojistas.innerHTML = '';
+
+  for (const loja of lojistasDaRodada) {
+    const circulo = document.createElement('button');
+    circulo.type = 'button';
+    circulo.className = 'circulo-lojista';
+    circulo.title = loja.descricao;
+
+    const nome = document.createElement('span');
+    nome.className = 'circulo-lojista-nome';
+    nome.textContent = loja.nomeLojista;
+
+    const vende = document.createElement('span');
+    vende.className = 'circulo-lojista-vende';
+    vende.textContent = loja.oQueVende;
+
+    circulo.append(nome, vende);
+    circulo.addEventListener('click', () => {
+      void abrirLoja(loja);
+    });
+
+    gradeLojistas.appendChild(circulo);
+  }
+}
+
+/** Abre a loja do lojista clicado e gera até 3 ofertas compatíveis com a especialidade dele. */
+async function abrirLoja(loja: Loja): Promise<void> {
+  limparErro();
+  try {
+    await garantirCatalogoItens();
+    lojaAberta = loja;
+    const classeFiltro = classeAtual ? MAPA_CLASSE_ITEM[classeAtual] : undefined;
+    ofertasDaLoja = loja.gerarOfertas(catalogoItens, 3, classeFiltro);
+
+    if (tituloLojaAberta) {
+      tituloLojaAberta.textContent = `${loja.nomeLojista} — ${loja.nome}`;
+    }
+    if (subtituloLojaAberta) {
+      subtituloLojaAberta.textContent = loja.descricao;
+    }
+
+    if (painelLojistas) painelLojistas.hidden = true;
+    if (painelLojaAberta) painelLojaAberta.hidden = false;
+
+    renderizarOfertasDaLoja();
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : 'Erro ao abrir loja.';
+    exibirErro(mensagem);
+  }
+}
+
+/** Renderiza os 3 itens da loja aberta (topo: nome, meio: descrição + tamanho, embaixo: efeito + Comprar). */
+function renderizarOfertasDaLoja(): void {
   if (!gradeItens) return;
   gradeItens.innerHTML = '';
 
-  for (const item of itens) {
+  if (ofertasDaLoja.length === 0) {
+    const aviso = document.createElement('p');
+    aviso.className = 'texto-suave';
+    aviso.textContent = 'Todos os itens desta loja já foram comprados.';
+    gradeItens.appendChild(aviso);
+    return;
+  }
+
+  for (const item of ofertasDaLoja) {
     const card = document.createElement('article');
     card.className = 'carta-item';
 
@@ -370,75 +462,195 @@ function renderizarItensAleatorios(itens: readonly Item[]): void {
     embaixo.className = 'carta-item-efeito';
     embaixo.textContent = item.efeito;
 
-    card.append(topo, meio, embaixo);
+    const btnComprar = document.createElement('button');
+    btnComprar.type = 'button';
+    btnComprar.className = 'btn-comprar-item';
+    btnComprar.textContent = `Comprar (${item.custoOuro} Gold)`;
+    btnComprar.addEventListener('click', () => comprarItemDaLoja(item));
+
+    card.append(topo, meio, embaixo, btnComprar);
     gradeItens.appendChild(card);
   }
 }
 
+/** Compra o item da loja aberta, desconta Gold e posiciona no Tabuleiro conforme seu tamanho. */
+function comprarItemDaLoja(item: Item): void {
+  limparErro();
+  if (!jogadorAtual || !lojaAberta) return;
+
+  try {
+    if (tabuleiroAtual.encontrarPosicaoLivre(item.tamanhoEspacos) === null) {
+      throw new Error(
+        `Sem espaço livre no tabuleiro para "${item.nome}" (${item.tamanhoEspacos} espaço(s)).`,
+      );
+    }
+
+    lojaAberta.comprarItem(jogadorAtual, item);
+    tabuleiroAtual.adicionarItem(item);
+    ofertasDaLoja = ofertasDaLoja.filter((oferta) => oferta.id !== item.id);
+
+    renderizarEstadoCicloEOuro();
+    renderizarOfertasDaLoja();
+    renderizarTabuleiro();
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : 'Erro ao comprar item.';
+    exibirErro(mensagem);
+  }
+}
+
 /**
- * Renderiza no retângulo (tabuleiro) as habilidades exclusivas da classe
- * integradas da PR #9, permitindo clicar para ver o efeito completo.
+ * Renderiza o retângulo do tabuleiro com 10 slots e os itens comprados
+ * (1 espaço = fino em pé, 2 = médio, 3 = grande) com drag-and-drop fluido via Pointer Events.
  */
-function renderizarHabilidadesNoTabuleiro(classe: ClasseDisponivel): void {
+function renderizarTabuleiro(): void {
   if (!retanguloArena) return;
   retanguloArena.innerHTML = '';
-  if (detalheHabilidade) {
-    detalheHabilidade.textContent = '';
-    detalheHabilidade.hidden = true;
+
+  const ocupados = tabuleiroAtual.espacosOcupados;
+  if (infoTabuleiro) {
+    infoTabuleiro.textContent =
+      ocupados === 0
+        ? `Tabuleiro vazio (0/${tabuleiroAtual.capacidadeEspacos} espaços) — clique em um lojista acima para comprar itens.`
+        : `Tabuleiro (${ocupados}/${tabuleiroAtual.capacidadeEspacos} espaços) — arraste qualquer arma para esquerda, meio ou direita.`;
   }
 
-  const habilidades: readonly HabilidadeDeClasseResumo[] = CatalogoHabilidades.listarPorClasse(
-    MAPA_CLASSE_ITEM[classe],
-  );
+  const trilha = document.createElement('div');
+  trilha.className = 'trilha-slots';
 
-  for (const hab of habilidades) {
-    const slot = document.createElement('button');
-    slot.type = 'button';
-    slot.className = 'slot-habilidade';
-    slot.title = hab.descricao;
-
-    const nome = document.createElement('strong');
-    nome.textContent = hab.nome;
-
-    const recurso = document.createElement('span');
-    recurso.textContent = hab.recurso;
-
-    slot.append(nome, recurso);
-    slot.addEventListener('click', () => {
-      for (const outro of retanguloArena.querySelectorAll('.slot-habilidade')) {
-        outro.classList.remove('ativa');
-      }
-      slot.classList.add('ativa');
-      if (detalheHabilidade) {
-        detalheHabilidade.textContent = `${hab.nome} (${hab.recurso}): ${hab.descricao}`;
-        detalheHabilidade.hidden = false;
-      }
-    });
-
-    retanguloArena.appendChild(slot);
+  // Slots de fundo (10 espaços)
+  for (let i = 0; i < tabuleiroAtual.capacidadeEspacos; i += 1) {
+    const slot = document.createElement('div');
+    slot.className = 'slot-fundo';
+    trilha.appendChild(slot);
   }
-}
 
-/** Sorteia 3 itens aleatórios (Neutros + especiais da classe atual) e atualiza a área de itens. */
-function sortearERenderizarTresItens(): void {
-  const classeFiltro = classeAtual ? MAPA_CLASSE_ITEM[classeAtual] : undefined;
-  const sorteados = catalogoItens.sortearItens(3, classeFiltro);
-  renderizarItensAleatorios(sorteados);
+  // Prévia visual do slot durante o arraste
+  const preview = document.createElement('div');
+  preview.className = 'preview-slot';
+  preview.hidden = true;
+  trilha.appendChild(preview);
+
+  // Mapa de elementos para animar suavemente os outros itens durante o arraste
+  const elementosPorInstancia = new Map<string, HTMLElement>();
+
+  for (const entrada of tabuleiroAtual.itens) {
+    const card = criarElementoItemNoTabuleiro(entrada, trilha, preview, elementosPorInstancia);
+    elementosPorInstancia.set(entrada.instanciaId, card);
+    trilha.appendChild(card);
+  }
+
+  retanguloArena.appendChild(trilha);
 }
 
 /**
- * Inicializa o modo escolhido, o ciclo de dias (ouro inicial 5, income +3),
- * as habilidades da classe no tabuleiro e os 3 itens aleatórios.
+ * Cria o elemento visual de um item no tabuleiro e configura o arrastar-e-soltar fluido
+ * (`pointerdown` → `pointermove` → `pointerup`) com reordenação animada em tempo real.
  */
-async function entrarNaArena(
+function criarElementoItemNoTabuleiro(
+  entrada: ItemNoTabuleiro,
+  trilha: HTMLElement,
+  preview: HTMLElement,
+  elementosPorInstancia: Map<string, HTMLElement>,
+): HTMLElement {
+  const el = document.createElement('div');
+  el.className = `item-tabuleiro tamanho-${entrada.item.tamanhoEspacos}`;
+  el.style.left = `${entrada.posicaoInicio * PASSO_SLOT_PX}px`;
+  el.title = `${entrada.item.nome} (${entrada.item.tamanhoEspacos} espaço(s)): ${entrada.item.efeito}`;
+
+  const nome = document.createElement('div');
+  nome.className = 'item-tab-nome';
+  nome.textContent = entrada.item.nome;
+
+  const meta = document.createElement('div');
+  meta.className = 'item-tab-meta';
+  meta.textContent =
+    entrada.item.tamanhoEspacos === 1
+      ? '1 esp.'
+      : `${entrada.item.tamanhoEspacos} esp.`;
+
+  el.append(nome, meta);
+
+  el.addEventListener('pointerdown', (eventoInicio) => {
+    eventoInicio.preventDefault();
+    el.setPointerCapture(eventoInicio.pointerId);
+
+    const inicioX = eventoInicio.clientX;
+    const inicioY = eventoInicio.clientY;
+    const leftInicialPx = entrada.posicaoInicio * PASSO_SLOT_PX;
+    const larguraItemPx =
+      entrada.item.tamanhoEspacos * LARGURA_SLOT_PX +
+      (entrada.item.tamanhoEspacos - 1) * GAP_SLOT_PX;
+
+    el.classList.add('arrastando');
+    preview.hidden = false;
+    preview.style.width = `${larguraItemPx}px`;
+    preview.style.left = `${leftInicialPx}px`;
+
+    const aoMover = (eventoMove: PointerEvent): void => {
+      const dx = eventoMove.clientX - inicioX;
+      const dy = eventoMove.clientY - inicioY;
+      el.style.transform = `translate3d(${dx}px, ${dy * 0.25}px, 0) scale(1.04)`;
+
+      const novaLeftAprox = leftInicialPx + dx;
+      const slotAlvo = Math.max(
+        0,
+        Math.min(
+          tabuleiroAtual.capacidadeEspacos - entrada.item.tamanhoEspacos,
+          Math.round(novaLeftAprox / PASSO_SLOT_PX),
+        ),
+      );
+
+      if (slotAlvo !== entrada.posicaoInicio) {
+        const moveu = tabuleiroAtual.moverItemPara(entrada.instanciaId, slotAlvo);
+        if (moveu) {
+          preview.style.left = `${entrada.posicaoInicio * PASSO_SLOT_PX}px`;
+          // Atualiza suavemente a posição de todos os outros itens no tabuleiro
+          for (const outro of tabuleiroAtual.itens) {
+            if (outro.instanciaId === entrada.instanciaId) continue;
+            const outroEl = elementosPorInstancia.get(outro.instanciaId);
+            if (outroEl) {
+              outroEl.style.left = `${outro.posicaoInicio * PASSO_SLOT_PX}px`;
+            }
+          }
+        }
+      }
+    };
+
+    const aoSoltar = (): void => {
+      el.removeEventListener('pointermove', aoMover);
+      el.removeEventListener('pointerup', aoSoltar);
+      el.removeEventListener('pointercancel', aoSoltar);
+
+      el.classList.remove('arrastando');
+      el.style.transform = '';
+      el.style.left = `${entrada.posicaoInicio * PASSO_SLOT_PX}px`;
+      preview.hidden = true;
+      trilha.dataset.ultimaAtualizacao = String(Date.now());
+    };
+
+    el.addEventListener('pointermove', aoMover);
+    el.addEventListener('pointerup', aoSoltar);
+    el.addEventListener('pointercancel', aoSoltar);
+  });
+
+  return el;
+}
+
+/**
+ * Inicializa qualquer modo no Dia 1, Round 1, com Tabuleiro vazio, Baú vazio,
+ * 5 de Gold e 3 lojistas clicáveis em círculos acima do retângulo.
+ */
+function entrarNaArena(
   personagem: Personagem,
   classe: ClasseDisponivel,
   modo: CartaDeModo,
-): Promise<void> {
+): void {
   limparErro();
   jogadorAtual = personagem;
   classeAtual = classe;
   cicloDeDias = new CicloDeDias(5, 3, 6);
+  tabuleiroAtual = new Tabuleiro(10);
+  lojistasDaRodada = sortearLojas(3);
 
   try {
     if (modo.tipo === 'DUELO') {
@@ -463,11 +675,9 @@ async function entrarNaArena(
     }
 
     renderizarEstadoCicloEOuro();
-    renderizarHabilidadesNoTabuleiro(classe);
+    mostrarPainelLojistas();
+    renderizarTabuleiro();
     mostrarTela(telaArena);
-
-    await garantirCatalogoItens();
-    sortearERenderizarTresItens();
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao iniciar a batalha.';
     exibirErro(mensagem);
@@ -483,12 +693,17 @@ function voltarParaModos(): void {
   jogadorAtual = null;
   batalhaAtual = null;
   cicloDeDias = null;
+  tabuleiroAtual.limpar();
+  lojistasDaRodada = [];
+  lojaAberta = null;
+  ofertasDaLoja = [];
 
   if (btnIniciarModo) btnIniciarModo.disabled = true;
   if (btnConfirmarPersonagem) btnConfirmarPersonagem.disabled = true;
   if (inputNome) inputNome.value = '';
   if (selectClasse) selectClasse.value = '';
   if (valorGold) valorGold.textContent = '0';
+  if (contadorBau) contadorBau.textContent = '0';
 
   renderizarCartasDeModos();
   mostrarTela(telaModos);
@@ -538,7 +753,7 @@ formPersonalizacao?.addEventListener('submit', (evento) => {
 
   try {
     const personagem = criarPersonagem(classe, `jogador-${Date.now()}`, nome);
-    void entrarNaArena(personagem, classe, modoSelecionado);
+    entrarNaArena(personagem, classe, modoSelecionado);
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao criar personagem.';
     exibirErro(mensagem);
@@ -558,7 +773,7 @@ btnConfirmarPersonagem?.addEventListener('click', () => {
       `${personagemPreSelecionado.id}-${Date.now()}`,
       personagemPreSelecionado.nome,
     );
-    void entrarNaArena(personagem, personagemPreSelecionado.classe, modoSelecionado);
+    entrarNaArena(personagem, personagemPreSelecionado.classe, modoSelecionado);
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao selecionar personagem.';
     exibirErro(mensagem);
@@ -571,14 +786,18 @@ btnPassarRodada?.addEventListener('click', () => {
 
   try {
     cicloDeDias.avancarRound(jogadorAtual);
+    lojistasDaRodada = sortearLojas(3);
     renderizarEstadoCicloEOuro();
-    if (catalogoCarregado) {
-      sortearERenderizarTresItens();
-    }
+    mostrarPainelLojistas();
   } catch (erro) {
     const mensagem = erro instanceof Error ? erro.message : 'Erro ao avançar rodada.';
     exibirErro(mensagem);
   }
+});
+
+btnSairLoja?.addEventListener('click', () => {
+  limparErro();
+  mostrarPainelLojistas();
 });
 
 btnAlternarTema?.addEventListener('click', () => {

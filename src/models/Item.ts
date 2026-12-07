@@ -9,6 +9,9 @@ export type ClasseItem =
 
 export type TipoItem = 'Ativo' | 'Passivo';
 
+/** Quantidade de espaços que o item ocupa no tabuleiro (1 = fino, 2 = médio, 3 = grande). */
+export type TamanhoEspacos = 1 | 2 | 3;
+
 export interface DadosItemJson {
   readonly id: string;
   readonly nome: string;
@@ -19,11 +22,12 @@ export interface DadosItemJson {
   readonly custoOuro: number;
   readonly municao: number | null;
   readonly efeito: string;
+  readonly tamanhoEspacos?: TamanhoEspacos;
 }
 
 /**
- * Representa um item do catálogo (`itens_catalogo.json`) exibido nas escolhas
- * aleatórias acima do tabuleiro e utilizado nas builds de combate.
+ * Representa um item do catálogo (`itens_catalogo.json`) exibido nas lojas
+ * e posicionado no tabuleiro conforme seu tamanho em espaços (1, 2 ou 3).
  */
 export class Item {
   private readonly _id: string;
@@ -35,6 +39,7 @@ export class Item {
   private readonly _custoOuro: number;
   private readonly _municao: number | null;
   private readonly _efeito: string;
+  private readonly _tamanhoEspacos: TamanhoEspacos;
 
   constructor(dados: DadosItemJson) {
     this._id = dados.id.trim();
@@ -46,6 +51,7 @@ export class Item {
     this._custoOuro = Math.max(0, Math.floor(dados.custoOuro));
     this._municao = dados.municao;
     this._efeito = dados.efeito.trim();
+    this._tamanhoEspacos = dados.tamanhoEspacos ?? Item.inferirTamanhoEspacos(dados);
   }
 
   public get id(): string {
@@ -84,9 +90,56 @@ export class Item {
     return this._efeito;
   }
 
-  /** Monta a linha de descrição exibida no meio da carta (tipo, classe, tags, recarga, munição e custo). */
+  /** Quantidade de espaços que o item ocupa no tabuleiro (1 = fino, 2 = médio, 3 = grande). */
+  public get tamanhoEspacos(): TamanhoEspacos {
+    return this._tamanhoEspacos;
+  }
+
+  /**
+   * Infere o tamanho em espaços (1, 2 ou 3) a partir das tags, nome, efeito e custo
+   * quando o JSON não especifica explicitamente `tamanhoEspacos`.
+   */
+  private static inferirTamanhoEspacos(dados: DadosItemJson): TamanhoEspacos {
+    const texto = `${dados.nome} ${dados.tags.join(' ')} ${dados.efeito}`.toLowerCase();
+
+    if (
+      dados.custoOuro >= 7 ||
+      texto.includes('propriedade') ||
+      texto.includes('fortaleza') ||
+      texto.includes('altar') ||
+      texto.includes('catapulta') ||
+      texto.includes('balista') ||
+      texto.includes('machado grande') ||
+      texto.includes('espada longa')
+    ) {
+      return 3;
+    }
+
+    if (
+      dados.custoOuro >= 5 ||
+      texto.includes('escudo') ||
+      texto.includes('arco') ||
+      texto.includes('cajado') ||
+      texto.includes('armadura') ||
+      texto.includes('machado') ||
+      texto.includes('espada') ||
+      texto.includes('lança') ||
+      texto.includes('martelo')
+    ) {
+      return 2;
+    }
+
+    return 1;
+  }
+
+  /** Monta a linha de descrição exibida no meio da carta (tipo, classe, tamanho, recarga, munição e custo). */
   public obterDescricao(): string {
-    const partes: string[] = [this._tipo, this._classe];
+    const rotuloTamanho =
+      this._tamanhoEspacos === 1
+        ? '1 espaço'
+        : `${this._tamanhoEspacos} espaços`;
+    const partes: string[] = [this._tipo, this._classe, rotuloTamanho];
+
     if (this._tags.length > 0) {
       partes.push(this._tags.join(', '));
     }
