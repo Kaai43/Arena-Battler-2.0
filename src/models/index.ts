@@ -11,3 +11,12 @@ export { Alquimista } from './Alquimista.js';
 export type { TipoPocao } from './Alquimista.js';
 export { Invocador } from './Invocador.js';
 export { Vampiro } from './Vampiro.js';
+export {
+  InimigoPvE,
+  SlimeErrante,
+  GoblinSaqueador,
+  CavaleiroSombrio,
+  DragaoDaArena,
+  criarInimigosPvEOrdenados,
+} from './InimigoPvE.js';
+export type { ConfiguracaoInimigoPvE, DificuldadePvE } from './InimigoPvE.js';

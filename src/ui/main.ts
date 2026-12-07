@@ -108,6 +108,8 @@ const MAPA_CLASSE_ITEM: Readonly<Record<ClasseDisponivel, Exclude<ClasseItem, 'N
   VAMPIRO: 'Vampiro',
 };
 
+const CHAVE_TEMA_STORAGE = 'arena_batalha_tema_v1';
+
 const catalogoItens = new CatalogoItens();
 let catalogoCarregado = false;
 
@@ -127,6 +129,7 @@ const telaArena = document.getElementById('tela-arena') as HTMLElement | null;
 
 const gradeModos = document.getElementById('grade-modos') as HTMLDivElement | null;
 const btnIniciarModo = document.getElementById('btn-iniciar-modo') as HTMLButtonElement | null;
+const btnAlternarTema = document.getElementById('btn-alternar-tema') as HTMLButtonElement | null;
 
 const subtituloPersonalizacao = document.getElementById('subtitulo-personalizacao') as HTMLParagraphElement | null;
 const formPersonalizacao = document.getElementById('form-personalizacao') as HTMLFormElement | null;
@@ -149,6 +152,30 @@ const gradeItens = document.getElementById('grade-itens') as HTMLDivElement | nu
 const retanguloArena = document.getElementById('retangulo-arena') as HTMLDivElement | null;
 const detalheHabilidade = document.getElementById('detalhe-habilidade') as HTMLParagraphElement | null;
 const valorGold = document.getElementById('valor-gold') as HTMLElement | null;
+
+/** Aplica o tema escolhido ('claro' ou 'escuro') no corpo da página e atualiza o rótulo do botão. */
+function aplicarTema(escuro: boolean): void {
+  document.body.classList.toggle('tema-escuro', escuro);
+  if (btnAlternarTema) {
+    btnAlternarTema.textContent = escuro ? 'Tema: Escuro' : 'Tema: Claro';
+  }
+  try {
+    localStorage.setItem(CHAVE_TEMA_STORAGE, escuro ? 'escuro' : 'claro');
+  } catch {
+    // Ignora caso localStorage esteja indisponível
+  }
+}
+
+/** Restaura o tema salvo anteriormente no navegador. */
+function inicializarTema(): void {
+  let escuro = false;
+  try {
+    escuro = localStorage.getItem(CHAVE_TEMA_STORAGE) === 'escuro';
+  } catch {
+    escuro = false;
+  }
+  aplicarTema(escuro);
+}
 
 /** Exibe mensagens de erro vindas das exceções de domínio ou validação na tela. */
 function exibirErro(mensagem: string): void {
@@ -554,11 +581,17 @@ btnPassarRodada?.addEventListener('click', () => {
   }
 });
 
+btnAlternarTema?.addEventListener('click', () => {
+  const estaEscuro = document.body.classList.contains('tema-escuro');
+  aplicarTema(!estaEscuro);
+});
+
 btnVoltarPersonalizacao?.addEventListener('click', voltarParaModos);
 btnVoltarEscolha?.addEventListener('click', voltarParaModos);
 btnTrocarModo?.addEventListener('click', voltarParaModos);
 
 // Inicialização da aplicação
+inicializarTema();
 popularSelectClasses();
 renderizarCartasDeModos();
 mostrarTela(telaModos);

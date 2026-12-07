@@ -5,6 +5,17 @@ export { CatalogoItens } from './CatalogoItens.js';
 export type { CatalogoItensJson } from './CatalogoItens.js';
 export { CatalogoHabilidades } from './CatalogoHabilidades.js';
 export type { HabilidadeDeClasseResumo } from './CatalogoHabilidades.js';
+export {
+  Loja,
+  LojaArmasNeutras,
+  LojaArmasEAmigos,
+  LojaAliados,
+  LojaItensAtaque,
+  LojaCuraEProtecao,
+  LojaHaste,
+  criarLojasPadrao,
+} from './Lojas.js';
+export type { CategoriaLoja } from './Lojas.js';
 export { ModoBatalha } from './ModoBatalha.js';
 export { ModoDuelo } from './ModoDuelo.js';
 export { ModoArenaFantasmas } from './ModoArenaFantasmas.js';

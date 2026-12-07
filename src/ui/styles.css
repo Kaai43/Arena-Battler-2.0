@@ -58,6 +58,15 @@ body.modo-batalha-ativo .container {
   gap: 1.5rem;
 }
 
+.topo-inicial {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 .titulo-pagina {
   font-size: 1.5rem;
   font-weight: 600;
@@ -489,6 +498,76 @@ body.modo-batalha-ativo .container {
 
 [hidden] {
   display: none !important;
+}
+
+/* Tema Escuro (ativado pelo botão na tela inicial) */
+body.tema-escuro {
+  background-color: #0f172a;
+  color: #f8fafc;
+}
+
+body.tema-escuro .titulo-pagina,
+body.tema-escuro .carta-titulo,
+body.tema-escuro .carta-item-topo,
+body.tema-escuro .carta-item-efeito,
+body.tema-escuro .caixa-bau,
+body.tema-escuro .painel-gold strong,
+body.tema-escuro .slot-habilidade,
+body.tema-escuro .badge-ciclo {
+  color: #f8fafc;
+}
+
+body.tema-escuro .texto-suave,
+body.tema-escuro .carta-descricao,
+body.tema-escuro .carta-item-meio,
+body.tema-escuro .stats-mini,
+body.tema-escuro .campo label,
+body.tema-escuro .rotulo-gold,
+body.tema-escuro .slot-habilidade span {
+  color: #94a3b8;
+}
+
+body.tema-escuro .carta-opcao,
+body.tema-escuro .card-central,
+body.tema-escuro .card-personagem,
+body.tema-escuro .carta-item,
+body.tema-escuro .retangulo-arena,
+body.tema-escuro .caixa-bau,
+body.tema-escuro .painel-gold,
+body.tema-escuro .campo input,
+body.tema-escuro .campo select,
+body.tema-escuro .btn-secundario {
+  background-color: #1e293b;
+  color: #f8fafc;
+  border-color: #475569;
+}
+
+body.tema-escuro .carta-opcao.selecionada,
+body.tema-escuro .card-personagem.selecionada,
+body.tema-escuro .slot-habilidade:hover,
+body.tema-escuro .slot-habilidade.ativa {
+  border-color: #f8fafc;
+  background-color: #273549;
+}
+
+body.tema-escuro .carta-tag,
+body.tema-escuro .badge-ciclo,
+body.tema-escuro .carta-item-efeito,
+body.tema-escuro .slot-habilidade,
+body.tema-escuro .meio-circulo {
+  background-color: #0f172a;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+body.tema-escuro .btn-primario {
+  background-color: #f8fafc;
+  color: #0f172a;
+}
+
+body.tema-escuro .topo-arena,
+body.tema-escuro .carta-item-topo {
+  border-color: #334155;
 }
 
 @media (max-width: 760px) {
