@@ -1657,7 +1657,7 @@ export class BatalhaView {
       const btnContinuar = document.createElement("button");
       btnContinuar.type = "button";
       btnContinuar.className = "btn-menu";
-      btnContinuar.textContent = vitoria ? "Continuar Exploração" : "Voltar aos Modos";
+      btnContinuar.textContent = vitoria ? "Continuar Exploração" : "Tentar Novamente";
       btnContinuar.addEventListener("click", () => {
         this._aoFinalizarDungeon?.(vitoria);
       });

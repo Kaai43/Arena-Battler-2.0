@@ -339,14 +339,19 @@ function inicializarNavegacaoSpa(): void {
             throw new Error("Dificuldade de Dungeon inválida.");
           }
           const escolhida = personagensDisponiveis[indiceSelecionado];
-          mostrarTela("ativa");
-          dungeonView = new DungeonView(
-            telaAtiva,
-            escolhida.fabrica,
-            dificuldade,
-            () => mostrarTela("menu")
-          );
-          dungeonView.montar();
+          const iniciarDungeon = (): void => {
+            desmontarViewsAtivas();
+            mostrarTela("ativa");
+            dungeonView = new DungeonView(
+              telaAtiva,
+              escolhida.fabrica,
+              dificuldade,
+              () => mostrarTela("menu"),
+              () => iniciarDungeon()
+            );
+            dungeonView.montar();
+          };
+          iniciarDungeon();
         } catch (erro: unknown) {
           mostrarTela("menu");
           exibirErroVisual(

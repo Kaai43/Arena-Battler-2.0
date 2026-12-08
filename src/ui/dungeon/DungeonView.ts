@@ -33,6 +33,7 @@ export class DungeonView {
 
   private readonly _container: HTMLElement;
   private readonly _aoVoltarModos: () => void;
+  private readonly _aoTentarNovamente?: () => void;
   private readonly _teclasPressionadas = new Set<string>();
   private readonly _heroi: Personagem;
   private readonly _progressao: ProgressaoJogador;
@@ -99,10 +100,12 @@ export class DungeonView {
     container: HTMLElement,
     fabricaHeroi: () => Personagem,
     dificuldade: DificuldadeDungeon,
-    aoVoltarModos: () => void
+    aoVoltarModos: () => void,
+    aoTentarNovamente?: () => void
   ) {
     this._container = container;
     this._aoVoltarModos = aoVoltarModos;
+    this._aoTentarNovamente = aoTentarNovamente;
     this._heroi = fabricaHeroi();
     this._progressao = new ProgressaoJogador(this._heroi);
     const progressoSalvo = ProgressoStorage.carregar(this._heroi.classe);
@@ -480,7 +483,11 @@ export class DungeonView {
     this._batalhaView = null;
     if (!vitoria) {
       ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
-      this._aoVoltarModos();
+      if (this._aoTentarNovamente) {
+        this._aoTentarNovamente();
+      } else {
+        this._aoVoltarModos();
+      }
       return;
     }
 
