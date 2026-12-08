@@ -6,6 +6,7 @@ import {
   Paladino,
 } from "../../domain/classes/index.js";
 import {
+  ControladorMovimentoDungeon,
   Coordenada,
   GerenciadorSpawnInimigos,
 } from "../../domain/dungeon/index.js";
@@ -13,9 +14,9 @@ import {
 /**
  * Controlador visual da tela do Modo Dungeon (exploração livre inicial).
  *
- * - **Responsabilidade:** Renderizar a sala preta com borda branca em Canvas, movimentar o quadrado vermelho via teclado e gerenciar o ciclo de animação.
- * - **Conceito de POO aplicado:** Encapsulamento do estado de renderização/input e composição com `GerenciadorSpawnInimigos` (em standby).
- * - **Comportamento exclusivo:** Força fundo `#000000` independente do tema ativo e normaliza movimento diagonal com delta time.
+ * - **Responsabilidade:** Renderizar a sala preta com borda branca em Canvas, capturar teclado e sincronizar com `ControladorMovimentoDungeon`.
+ * - **Conceito de POO aplicado:** Encapsulamento do estado visual e composição com `ControladorMovimentoDungeon` e `GerenciadorSpawnInimigos`.
+ * - **Comportamento exclusivo:** Força fundo `#000000` independente do tema ativo e garante desmontagem limpa de `requestAnimationFrame` e listeners.
  */
 export class DungeonView {
   private static readonly _tamanhoSala = 560;
@@ -23,16 +24,13 @@ export class DungeonView {
   private static readonly _velocidadePxPorSeg = 220;
 
   private readonly _container: HTMLElement;
-  private readonly _aoVoltarMenu: () => void;
+  private readonly _aoVoltarModos: () => void;
   private readonly _teclasPressionadas = new Set<string>();
+  private readonly _movimento: ControladorMovimentoDungeon;
   private readonly _gerenciadorSpawns: GerenciadorSpawnInimigos;
 
   private _canvas: HTMLCanvasElement | null = null;
   private _contexto: CanvasRenderingContext2D | null = null;
-  private _posicaoX =
-    (DungeonView._tamanhoSala - DungeonView._tamanhoJogador) / 2;
-  private _posicaoY =
-    (DungeonView._tamanhoSala - DungeonView._tamanhoJogador) / 2;
   private _idFrame: number | null = null;
   private _ultimoTimestamp = 0;
 
@@ -62,9 +60,15 @@ export class DungeonView {
     this._teclasPressionadas.clear();
   };
 
-  constructor(container: HTMLElement, aoVoltarMenu: () => void) {
+  constructor(container: HTMLElement, aoVoltarModos: () => void) {
     this._container = container;
-    this._aoVoltarMenu = aoVoltarMenu;
+    this._aoVoltarModos = aoVoltarModos;
+
+    this._movimento = new ControladorMovimentoDungeon(
+      DungeonView._tamanhoSala,
+      DungeonView._tamanhoJogador,
+      DungeonView._velocidadePxPorSeg
+    );
 
     // Esqueleto de spawns preparado para fases futuras (em standby nesta etapa).
     this._gerenciadorSpawns = new GerenciadorSpawnInimigos({
@@ -89,13 +93,10 @@ export class DungeonView {
    * Exibe a tela da Dungeon com fundo preto absoluto e inicia o loop de movimentação.
    */
   montar(): void {
+    this.desmontar();
     document.body.classList.add("em-dungeon");
-    this._teclasPressionadas.clear();
     this._gerenciadorSpawns.limparSpawns();
-    this._posicaoX =
-      (DungeonView._tamanhoSala - DungeonView._tamanhoJogador) / 2;
-    this._posicaoY =
-      (DungeonView._tamanhoSala - DungeonView._tamanhoJogador) / 2;
+    this._movimento.centralizar();
 
     const tela = document.createElement("section");
     tela.className = "dungeon-tela";
@@ -110,11 +111,12 @@ export class DungeonView {
 
     const btnVoltar = document.createElement("button");
     btnVoltar.type = "button";
+    btnVoltar.id = "btn-dungeon-voltar";
     btnVoltar.className = "btn-dungeon-voltar";
-    btnVoltar.textContent = "Voltar ao Menu";
+    btnVoltar.textContent = "Voltar aos Modos";
     btnVoltar.addEventListener("click", () => {
       this.desmontar();
-      this._aoVoltarMenu();
+      this._aoVoltarModos();
     });
 
     barraTopo.append(titulo, btnVoltar);
@@ -123,6 +125,7 @@ export class DungeonView {
     palco.className = "dungeon-palco";
 
     const canvas = document.createElement("canvas");
+    canvas.id = "dungeon-canvas";
     canvas.className = "dungeon-canvas";
     canvas.width = DungeonView._tamanhoSala;
     canvas.height = DungeonView._tamanhoSala;
@@ -148,16 +151,19 @@ export class DungeonView {
     window.addEventListener("keyup", this._aoSoltarTecla);
     window.addEventListener("blur", this._aoPerderFoco);
 
-    this._ultimoTimestamp = performance.now();
+    this._ultimoTimestamp =
+      typeof performance !== "undefined" ? performance.now() : Date.now();
     this.desenhar();
-    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    if (typeof window.requestAnimationFrame === "function") {
+      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    }
   }
 
   /**
    * Encerra o loop de animação, remove listeners de teclado e restaura o tema anterior.
    */
   desmontar(): void {
-    if (this._idFrame !== null) {
+    if (this._idFrame !== null && typeof window.cancelAnimationFrame === "function") {
       window.cancelAnimationFrame(this._idFrame);
       this._idFrame = null;
     }
@@ -165,27 +171,36 @@ export class DungeonView {
     window.removeEventListener("keyup", this._aoSoltarTecla);
     window.removeEventListener("blur", this._aoPerderFoco);
     this._teclasPressionadas.clear();
+    this._canvas = null;
+    this._contexto = null;
     document.body.classList.remove("em-dungeon");
   }
 
   /**
-   * Expõe a posição atual do jogador como `Coordenada` de domínio (útil para integrações futuras).
+   * Expõe a posição atual do jogador no domínio.
    */
   obterPosicaoAtual(): Coordenada {
-    return new Coordenada(this._posicaoX, this._posicaoY);
+    return this._movimento.posicao;
   }
 
   private readonly atualizarQuadro = (timestamp: number): void => {
-    const deltaSegundos = Math.min(0.05, (timestamp - this._ultimoTimestamp) / 1000);
+    if (!this._canvas) {
+      return;
+    }
+
+    const deltaSegundos = (timestamp - this._ultimoTimestamp) / 1000;
     this._ultimoTimestamp = timestamp;
 
-    this.atualizarPosicao(deltaSegundos);
+    const { eixoX, eixoY } = this.lerDirecaoTeclado();
+    this._movimento.mover(eixoX, eixoY, deltaSegundos);
     this.desenhar();
 
-    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    if (typeof window.requestAnimationFrame === "function") {
+      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    }
   };
 
-  private atualizarPosicao(deltaSegundos: number): void {
+  private lerDirecaoTeclado(): { eixoX: number; eixoY: number } {
     let eixoX = 0;
     let eixoY = 0;
 
@@ -214,46 +229,25 @@ export class DungeonView {
       eixoY += 1;
     }
 
-    if (eixoX === 0 && eixoY === 0) {
-      return;
-    }
-
-    // Normaliza vetores diagonais para manter a mesma velocidade em qualquer direção.
-    if (eixoX !== 0 && eixoY !== 0) {
-      const fatorDiagonal = 1 / Math.SQRT2;
-      eixoX *= fatorDiagonal;
-      eixoY *= fatorDiagonal;
-    }
-
-    const deslocamento = DungeonView._velocidadePxPorSeg * deltaSegundos;
-    const limiteMaximo =
-      DungeonView._tamanhoSala - DungeonView._tamanhoJogador;
-
-    this._posicaoX = Math.max(
-      0,
-      Math.min(limiteMaximo, this._posicaoX + eixoX * deslocamento)
-    );
-    this._posicaoY = Math.max(
-      0,
-      Math.min(limiteMaximo, this._posicaoY + eixoY * deslocamento)
-    );
+    return { eixoX, eixoY };
   }
 
   private desenhar(): void {
-    if (!this._contexto) {
+    if (!this._contexto || !this._canvas) {
       return;
     }
 
     const ctx = this._contexto;
     const tamanho = DungeonView._tamanhoSala;
+    const pos = this._movimento.posicao;
 
     ctx.fillStyle = "#000000";
     ctx.fillRect(0, 0, tamanho, tamanho);
 
     ctx.fillStyle = "#E53935";
     ctx.fillRect(
-      Math.round(this._posicaoX),
-      Math.round(this._posicaoY),
+      Math.round(pos.x),
+      Math.round(pos.y),
       DungeonView._tamanhoJogador,
       DungeonView._tamanhoJogador
     );

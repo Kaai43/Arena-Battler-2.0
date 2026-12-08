@@ -8,6 +8,7 @@ import {
   Paladino,
 } from "../domain/classes/index.js";
 import {
+  ControladorMovimentoDungeon,
   Coordenada,
   GerenciadorSpawnInimigos,
 } from "../domain/dungeon/index.js";
@@ -37,6 +38,20 @@ function assertEqual<T>(atual: T, esperado: T, contexto?: string): void {
 function assertCondition(condicao: boolean, mensagem: string): void {
   if (!condicao) {
     throw new Error(mensagem);
+  }
+}
+
+function assertClose(
+  atual: number,
+  esperado: number,
+  tolerancia: number = 1e-9,
+  contexto?: string
+): void {
+  if (Math.abs(atual - esperado) > tolerancia) {
+    const prefixo = contexto ? `${contexto}: ` : "";
+    throw new Error(
+      `${prefixo}esperado aproximadamente ${esperado}, mas recebeu ${atual}.`
+    );
   }
 }
 
@@ -999,6 +1014,169 @@ registrarTeste(
       () => dueloDerrota.executarAcaoJogador("ATAQUE_BASICO", boss),
       (erro) => erro instanceof BatalhaInvalidaError,
       "BatalhaInvalidaError ao agir após derrota do jogador"
+    );
+  }
+);
+
+// Teste 22: ControladorMovimentoDungeon - centro inicial, movimentação nas 4 direções e centralizar()
+registrarTeste(
+  "22. Dungeon: ControladorMovimentoDungeon inicia centralizado, move nas 4 direções e restaura centro com centralizar()",
+  () => {
+    const controlador = new ControladorMovimentoDungeon(560, 28, 200);
+    const centroEsperado = (560 - 28) / 2; // 266
+
+    assertEqual(controlador.tamanhoSala, 560);
+    assertEqual(controlador.tamanhoJogador, 28);
+    assertEqual(controlador.velocidadePxPorSeg, 200);
+    assertEqual(controlador.posicao.x, centroEsperado, "X inicial centralizado");
+    assertEqual(controlador.posicao.y, centroEsperado, "Y inicial centralizado");
+
+    // Direita (+X) por 0.05s -> +10px
+    const posDir = controlador.mover(1, 0, 0.05);
+    assertEqual(posDir.x, 276, "movimento para direita");
+    assertEqual(posDir.y, 266, "Y inalterado ao mover para direita");
+
+    // Esquerda (-X) por 0.05s -> -10px (volta a 266)
+    const posEsq = controlador.mover(-1, 0, 0.05);
+    assertEqual(posEsq.x, 266, "movimento para esquerda");
+    assertEqual(posEsq.y, 266, "Y inalterado ao mover para esquerda");
+
+    // Baixo (+Y) por 0.05s -> +10px
+    const posBaixo = controlador.mover(0, 1, 0.05);
+    assertEqual(posBaixo.x, 266, "X inalterado ao mover para baixo");
+    assertEqual(posBaixo.y, 276, "movimento para baixo");
+
+    // Cima (-Y) por 0.025s -> -5px
+    const posCima = controlador.mover(0, -1, 0.025);
+    assertEqual(posCima.x, 266, "X inalterado ao mover para cima");
+    assertEqual(posCima.y, 271, "movimento para cima");
+
+    // Sem entrada ou delta 0 mantém posição atual
+    const posParado = controlador.mover(0, 0, 0.05);
+    assertEqual(posParado.x, 266);
+    assertEqual(posParado.y, 271);
+
+    // centralizar() restaura para o centro exato
+    controlador.mover(1, 0, 0.05);
+    const posCentralizada = controlador.centralizar();
+    assertEqual(posCentralizada.x, centroEsperado, "X restaurado ao centro");
+    assertEqual(posCentralizada.y, centroEsperado, "Y restaurado ao centro");
+    assertEqual(controlador.posicao.x, centroEsperado);
+    assertEqual(controlador.posicao.y, centroEsperado);
+  }
+);
+
+// Teste 23: ControladorMovimentoDungeon - normalização diagonal (1 / Math.SQRT2)
+registrarTeste(
+  "23. Dungeon: ControladorMovimentoDungeon normaliza deslocamento diagonal mantendo velocidade constante",
+  () => {
+    const controlador = new ControladorMovimentoDungeon(560, 28, 200);
+    const centro = new Coordenada(266, 266);
+    const delta = 0.05; // deslocamento linear esperado = 200 * 0.05 = 10px
+    const passoDiagonal = (200 * delta) / Math.SQRT2;
+
+    const posDiag = controlador.mover(1, -1, delta);
+    assertClose(posDiag.x, centro.x + passoDiagonal, 1e-9, "deslocamento X diagonal");
+    assertClose(posDiag.y, centro.y - passoDiagonal, 1e-9, "deslocamento Y diagonal");
+
+    // Distância euclidiana total percorrida deve ser igual à velocidade * delta (10px)
+    const distanciaTotal = centro.calcularDistancia(posDiag);
+    assertClose(
+      distanciaTotal,
+      200 * delta,
+      1e-9,
+      "módulo do vetor de deslocamento diagonal deve permanecer constante"
+    );
+  }
+);
+
+// Teste 24: ControladorMovimentoDungeon - colisão com as 4 paredes
+registrarTeste(
+  "24. Dungeon: ControladorMovimentoDungeon respeita estritamente os limites das 4 paredes",
+  () => {
+    const tamanhoSala = 100;
+    const tamanhoJogador = 20;
+    const limiteMaximo = tamanhoSala - tamanhoJogador; // 80
+    const controlador = new ControladorMovimentoDungeon(tamanhoSala, tamanhoJogador, 1000);
+
+    // Move repetidamente para esquerda e cima até encostar em (0, 0)
+    for (let i = 0; i < 10; i += 1) {
+      controlador.mover(-1, -1, 0.05);
+    }
+    assertEqual(controlador.posicao.x, 0, "limite parede esquerda (>= 0)");
+    assertEqual(controlador.posicao.y, 0, "limite parede superior (>= 0)");
+
+    // Tenta ultrapassar parede esquerda e superior novamente
+    controlador.mover(-1, 0, 0.05);
+    assertEqual(controlador.posicao.x, 0);
+    controlador.mover(0, -1, 0.05);
+    assertEqual(controlador.posicao.y, 0);
+
+    // Move repetidamente para direita e baixo até encostar em (80, 80)
+    for (let i = 0; i < 10; i += 1) {
+      controlador.mover(1, 1, 0.05);
+    }
+    assertEqual(controlador.posicao.x, limiteMaximo, "limite parede direita (<= 80)");
+    assertEqual(controlador.posicao.y, limiteMaximo, "limite parede inferior (<= 80)");
+
+    // Tenta ultrapassar parede direita e inferior novamente
+    controlador.mover(1, 0, 0.05);
+    assertEqual(controlador.posicao.x, limiteMaximo);
+    controlador.mover(0, 1, 0.05);
+    assertEqual(controlador.posicao.y, limiteMaximo);
+  }
+);
+
+// Teste 25: ControladorMovimentoDungeon - validação de dimensões, velocidade e parâmetros inválidos
+registrarTeste(
+  "25. Dungeon: ControladorMovimentoDungeon lança BatalhaInvalidaError para dimensões, velocidade ou parâmetros inválidos",
+  () => {
+    assertThrows(
+      () => new ControladorMovimentoDungeon(0, 28, 220),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para tamanhoSala <= 0"
+    );
+    assertThrows(
+      () => new ControladorMovimentoDungeon(Number.NaN, 28, 220),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para tamanhoSala NaN"
+    );
+    assertThrows(
+      () => new ControladorMovimentoDungeon(560, 0, 220),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para tamanhoJogador <= 0"
+    );
+    assertThrows(
+      () => new ControladorMovimentoDungeon(100, 120, 220),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para tamanhoJogador > tamanhoSala"
+    );
+    assertThrows(
+      () => new ControladorMovimentoDungeon(560, 28, 0),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para velocidade <= 0"
+    );
+    assertThrows(
+      () => new ControladorMovimentoDungeon(560, 28, Number.POSITIVE_INFINITY),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para velocidade Infinity"
+    );
+
+    const controlador = new ControladorMovimentoDungeon();
+    assertThrows(
+      () => controlador.mover(Number.NaN, 0, 0.016),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para eixoX NaN"
+    );
+    assertThrows(
+      () => controlador.mover(1, Number.POSITIVE_INFINITY, 0.016),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para eixoY Infinity"
+    );
+    assertThrows(
+      () => controlador.mover(1, 0, Number.NaN),
+      (erro) => erro instanceof BatalhaInvalidaError,
+      "BatalhaInvalidaError para deltaSegundos NaN"
     );
   }
 );
