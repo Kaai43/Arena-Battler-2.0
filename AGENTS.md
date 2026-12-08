@@ -13,12 +13,21 @@ Você **NUNCA** deve marcar uma tarefa como concluída sem antes acionar, em seq
 - **Encapsulamento:** Todos os atributos privados DEVEM usar o prefixo `_` (ex: `private _vida: number`, `protected _ataque: number`).
 - **POO Real:** Uso obrigatório de herança, polimorfismo, sobrescrita de métodos (`override`), reutilização via `super` e getters/setters apenas quando houver necessidade real.
 - **Arquitetura Desacoplada:**
-  - `src/domain/` -> Regras de negócio, classes de personagens, exceções e modos de batalha (ZERO referência a `document`, `window` ou HTML).
+  - `src/domain/` -> Regras de negócio, classes de personagens, exceções e modos de batalha (ZERO referência a `document`, `window` ou HTML):
+    - `src/domain/base/` -> Classe abstrata base (`Personagem.ts`).
+    - `src/domain/classes/` -> 5 classes de RPG (`Guerreiro.ts`, `Mago.ts`, `Arqueiro.ts`, `Paladino.ts`, `Clerigo.ts`).
+    - `src/domain/errors/` -> Exceções personalizadas filhas de `Error`.
+    - `src/domain/modes/` -> Base `ModoBatalha.ts` e modos (`ModoDuelo.ts`, `ModoDungeon.ts`, `ModoAutomatico.ts`).
+    - `src/domain/ai/` -> Estratégia de decisão ponderada (`EstrategiaDecisao.ts`).
   - `src/ui/` -> Manipulação do DOM, temas e eventos da interface web.
   - `src/tests/` -> Testes automatizados em TypeScript puro.
 - **Comportamento Único por Classe:** Nenhuma subclasse de personagem pode se limitar a alterar valores numéricos. Toda classe deve sobrescrever ou implementar comportamento próprio.
 - **Exceções Personalizadas:** Usar `throw`, `try` e `catch` com classes filhas de `Error` (mínimo 3). Toda exceção capturada na UI deve ser exibida visualmente ao usuário.
-- **Git Seguro:** Nunca apague `.git`, nunca reescreva histórico (`push --force`) e respeite o fluxo incremental de commits objetivos.
+- **Regra Permanente de Git (Commit + Push a Cada Mudança):**
+  1. Sempre que finalizar uma alteração aprovada pelos 2 subagentes, execute `git status`, `git add` apenas dos arquivos pertinentes, `git commit -m "<mensagem objetiva>"` e `git push`.
+  2. **Proibido** usar mensagens genéricas como "atualização", "mudanças", "parte 2" ou "fix". Use mensagens descritivas no presente (ex: `Organiza estrutura de dominio POO e documenta classes`).
+  3. **Nunca** apague `.git`, **nunca** reescreva histórico (`git push --force`) e **nunca** apague a tag `baseline`.
+  4. **Deploy Contínuo (GitHub Pages):** Antes de todo `git push`, verifique obrigatoriamente se `npm run build` (gerando `dist/` completo com `index.html`, CSS e JS relativo) e `npm test` passam sem erros, garantindo que o GitHub Pages nunca quebre.
 
 ---
 

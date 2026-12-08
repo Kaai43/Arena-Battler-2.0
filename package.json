@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Arena de Batalha 2.0 - RPG web em TypeScript, HTML e CSS puros.",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-static.mjs",
     "typecheck": "tsc --noEmit",
     "test": "tsc && node dist/tests/arena.test.js"
   },

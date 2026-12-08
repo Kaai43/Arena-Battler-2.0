@@ -1,7 +1,11 @@
-import { Personagem } from "./Personagem.js";
+import { Personagem } from "../base/Personagem.js";
 
 /**
- * Mago arcano com baixa vitalidade e alto poder mágico baseado em energia.
+ * Conjurador ofensivo de baixa vitalidade focado em dano mágico e gestão de energia.
+ *
+ * - **Responsabilidade:** Causar alto dano mágico e sustentar seu próprio fluxo de mana em combate.
+ * - **Conceito de POO aplicado:** Herança (`extends`), Reutilização (`super.atacar`) e Sobrescrita (`override`).
+ * - **Comportamento exclusivo:** Regenera +5 de energia no ataque básico e a *Bola de Fogo* ignora 100% da defesa física.
  */
 export class Mago extends Personagem {
   private static readonly _custoBolaDeFogo = 25;
@@ -35,7 +39,7 @@ export class Mago extends Personagem {
   }
 
   /**
-   * Canaliza foco arcano ao realizar um ataque básico, recuperando energia.
+   * Reutiliza o ataque básico via `super` e canaliza +5 de energia arcana ao final do golpe.
    */
   override atacar(alvo: Personagem): number {
     const danoCausado = super.atacar(alvo);
@@ -44,7 +48,7 @@ export class Mago extends Personagem {
   }
 
   /**
-   * Bola de Fogo: dano mágico elevado que ignora completamente a defesa física do alvo.
+   * Lança *Bola de Fogo* causando 1.6x do ataque como dano mágico que ignora defesa física.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, false);

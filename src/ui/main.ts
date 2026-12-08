@@ -1,11 +1,11 @@
+import { Personagem } from "../domain/base/Personagem.js";
 import {
   Arqueiro,
   Clerigo,
   Guerreiro,
   Mago,
   Paladino,
-  Personagem,
-} from "../domain/models/index.js";
+} from "../domain/classes/index.js";
 import { inicializarTema } from "./theme.js";
 
 function criarInstanciasClassesDisponiveis(): Personagem[] {

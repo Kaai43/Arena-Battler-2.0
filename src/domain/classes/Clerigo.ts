@@ -1,7 +1,11 @@
-import { Personagem } from "./Personagem.js";
+import { Personagem, TipoHabilidadeEspecial } from "../base/Personagem.js";
 
 /**
- * Clérigo de suporte focado em restauração de vida.
+ * Sacerdote de suporte focado em restauração de vitalidade própria ou aliada.
+ *
+ * - **Responsabilidade:** Manter combatentes vivos por meio de cura direta em turno.
+ * - **Conceito de POO aplicado:** Herança (`extends Personagem`) e Polimorfismo (`override`).
+ * - **Comportamento exclusivo:** A *Cura Sagrada* permite autoalvo ou aliado vivo, restaurando 35 de vida respeitando `_vidaMaxima`.
  */
 export class Clerigo extends Personagem {
   private static readonly _custoCuraSagrada = 20;
@@ -34,8 +38,12 @@ export class Clerigo extends Personagem {
     return Clerigo._custoCuraSagrada;
   }
 
+  override get tipoHabilidadeEspecial(): TipoHabilidadeEspecial {
+    return "DEFENSIVA_CURA";
+  }
+
   /**
-   * Cura Sagrada: restaura vida do alvo (própria ou de um aliado), respeitando a vida máxima.
+   * Conjura *Cura Sagrada* no alvo (próprio ou aliado), limitada a `_vidaMaxima`.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, true);

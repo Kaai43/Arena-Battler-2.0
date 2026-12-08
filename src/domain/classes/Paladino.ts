@@ -1,7 +1,11 @@
-import { Personagem } from "./Personagem.js";
+import { Personagem, TipoHabilidadeEspecial } from "../base/Personagem.js";
 
 /**
- * Paladino tanque sagrado com redução passiva de dano e proteção divina.
+ * Tanque sagrado com mitigação passiva de dano e proteção divina temporária.
+ *
+ * - **Responsabilidade:** Absorver impactos em combate e sustentar a própria defesa com cura moderada.
+ * - **Conceito de POO aplicado:** Herança (`extends`), Sobrescrita (`override receberDano`) e Reutilização (`super`).
+ * - **Comportamento exclusivo:** Reduz passivamente 20% de todo dano recebido e 50% quando *Escudo Divino* está ativo.
  */
 export class Paladino extends Personagem {
   private static readonly _custoEscudoDivino = 20;
@@ -35,12 +39,16 @@ export class Paladino extends Personagem {
     return Paladino._custoEscudoDivino;
   }
 
+  override get tipoHabilidadeEspecial(): TipoHabilidadeEspecial {
+    return "DEFENSIVA_CURA";
+  }
+
   get escudoDivinoAtivo(): boolean {
     return this._escudoDivinoAtivo;
   }
 
   /**
-   * Reduz passivamente 20% do dano recebido, ou 50% quando o Escudo Divino está ativo.
+   * Sobrescreve `receberDano` para mitigar 20% passivamente ou 50% com *Escudo Divino* ativo.
    */
   override receberDano(dano: number): number {
     if (!Number.isFinite(dano) || dano < 0) {
@@ -55,7 +63,7 @@ export class Paladino extends Personagem {
   }
 
   /**
-   * Escudo Divino: ativa proteção que reduz o próximo dano pela metade e restaura vida do alvo.
+   * Invoca *Escudo Divino*, ativando redução de 50% no próximo dano e curando 20 de vida do alvo.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, true);

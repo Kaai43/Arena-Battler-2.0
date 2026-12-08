@@ -4,6 +4,8 @@ import {
   JogadorDerrotadoError,
 } from "../errors/index.js";
 
+export type TipoHabilidadeEspecial = "OFENSIVA" | "DEFENSIVA_CURA";
+
 export interface AtributosIniciais {
   id: string;
   nome: string;
@@ -14,7 +16,11 @@ export interface AtributosIniciais {
 }
 
 /**
- * Classe base abstrata para todos os personagens do RPG Arena de Batalha 2.0.
+ * Classe abstrata base para todos os combatentes do RPG Arena de Batalha 2.0.
+ *
+ * - **Responsabilidade:** Definir o estado fundamental, validações de combate e contrato de ações de um personagem.
+ * - **Conceito de POO aplicado:** Encapsulamento (atributos `_nomeAtributo`), Abstração e Polimorfismo (`usarHabilidadeEspecial`).
+ * - **Comportamento exclusivo:** Centraliza proteção de invariantes de vida/energia e delega a especialização tática às subclasses.
  */
 export abstract class Personagem {
   private readonly _id: string;
@@ -87,10 +93,23 @@ export abstract class Personagem {
   abstract get nomeHabilidadeEspecial(): string;
   abstract get custoHabilidadeEspecial(): number;
 
+  /**
+   * Indica polimorficamente a natureza tática da habilidade especial da classe.
+   */
+  get tipoHabilidadeEspecial(): TipoHabilidadeEspecial {
+    return "OFENSIVA";
+  }
+
+  /**
+   * Informa se o personagem ainda possui pontos de vida positivos.
+   */
   estaVivo(): boolean {
     return this._vida > 0;
   }
 
+  /**
+   * Aplica dano ao personagem garantindo que a vida nunca fique abaixo de zero.
+   */
   receberDano(dano: number): number {
     if (!Number.isFinite(dano) || dano < 0) {
       throw new BatalhaInvalidaError("O dano recebido não pode ser negativo ou inválido.");
@@ -102,6 +121,9 @@ export abstract class Personagem {
     return vidaAnterior - this._vida;
   }
 
+  /**
+   * Restaura pontos de vida respeitando o limite máximo de `_vidaMaxima`.
+   */
   receberCura(quantidade: number): number {
     if (!Number.isFinite(quantidade) || quantidade < 0) {
       throw new BatalhaInvalidaError("A cura recebida não pode ser negativa ou inválida.");
@@ -117,6 +139,9 @@ export abstract class Personagem {
     return this._vida - vidaAnterior;
   }
 
+  /**
+   * Valida se atacante e alvo estão vivos e se o autoalvo é permitido para a ação.
+   */
   protected validarAcao(alvo: Personagem, permitirAutoAlvo: boolean): void {
     if (!this.estaVivo()) {
       throw new JogadorDerrotadoError(
@@ -135,6 +160,9 @@ export abstract class Personagem {
     }
   }
 
+  /**
+   * Consome energia para execução de habilidade ou lança `EnergiaInsuficienteError`.
+   */
   protected consumirEnergia(custo: number): void {
     if (!Number.isFinite(custo) || custo < 0) {
       throw new BatalhaInvalidaError("O custo de energia da habilidade é inválido.");
@@ -147,11 +175,17 @@ export abstract class Personagem {
     this._energia -= custo;
   }
 
+  /**
+   * Executa um ataque físico básico contra o alvo mitigado por metade da defesa.
+   */
   atacar(alvo: Personagem): number {
     this.validarAcao(alvo, false);
     const danoCalculado = Math.max(1, this._ataque - Math.floor(alvo.defesa * 0.5));
     return alvo.receberDano(danoCalculado);
   }
 
+  /**
+   * Executa a habilidade especial única de cada subclasse sobre o alvo informado.
+   */
   abstract usarHabilidadeEspecial(alvo: Personagem): number;
 }

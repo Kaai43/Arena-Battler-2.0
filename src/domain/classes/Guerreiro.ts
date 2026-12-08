@@ -1,7 +1,11 @@
-import { Personagem } from "./Personagem.js";
+import { Personagem } from "../base/Personagem.js";
 
 /**
- * Guerreiro focado em força bruta e resistência física.
+ * Combatente corpo a corpo especializado em força bruta e penetração de armadura.
+ *
+ * - **Responsabilidade:** Atuar como atacante físico resistente de linha de frente.
+ * - **Conceito de POO aplicado:** Herança (`extends Personagem`), Reutilização (`super`) e Polimorfismo (`override`).
+ * - **Comportamento exclusivo:** O *Golpe Pesado* aplica dano multiplicado por 1.5x ignorando 70% da defesa do alvo.
  */
 export class Guerreiro extends Personagem {
   private static readonly _custoGolpePesado = 15;
@@ -34,7 +38,7 @@ export class Guerreiro extends Personagem {
   }
 
   /**
-   * Golpe Pesado: causa dano ampliado ignorando 70% da defesa do alvo.
+   * Executa o *Golpe Pesado*, causando dano ampliado que ignora 70% da defesa física do alvo.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, false);

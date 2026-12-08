@@ -1,8 +1,12 @@
+import { Personagem } from "../base/Personagem.js";
 import { BatalhaInvalidaError } from "../errors/index.js";
-import { Personagem } from "./Personagem.js";
 
 /**
- * Arqueiro ágil especializado em disparos de precisão com chance de dano crítico.
+ * Atirador ágil especializado em precisão e disparos com chance de dano crítico.
+ *
+ * - **Responsabilidade:** Realizar ataques à distância com potencial de dano crítico multiplicado.
+ * - **Conceito de POO aplicado:** Encapsulamento (`_chanceCritico`, `_geradorAleatorio`), Herança e Polimorfismo (`override`).
+ * - **Comportamento exclusivo:** O *Tiro Certeiro* sorteia crítico (2x de dano) conforme `_chanceCritico` ou 1.25x em acerto comum.
  */
 export class Arqueiro extends Personagem {
   private static readonly _custoTiroCerteiro = 20;
@@ -53,7 +57,7 @@ export class Arqueiro extends Personagem {
   }
 
   /**
-   * Tiro Certeiro: aplica multiplicador crítico (2x) conforme chance de crítico, ou 1.25x no disparo normal.
+   * Dispara *Tiro Certeiro*, aplicando multiplicador 2x em acerto crítico ou 1.25x no disparo padrão.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, false);
