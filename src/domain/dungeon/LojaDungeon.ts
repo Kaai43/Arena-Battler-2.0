@@ -325,6 +325,62 @@ export class LojaDungeon {
   }
 
   /**
+   * Usado pelo Modo Automático: gasta todo o ouro disponível em itens completamente aleatórios da Loja
+   * (garantindo ao menos 1 item para liberar a saída e evitando acúmulo excessivo de ouro).
+   */
+  comprarTudoAleatoriamente(
+    heroi: Personagem,
+    progressao: ProgressaoJogador,
+    nivelLoja: number = 10,
+    gerador: () => number = Math.random
+  ): ItemLoja[] {
+    const catalogo = this.listarItensParaClasse(heroi.classe, nivelLoja);
+    if (catalogo.length === 0) {
+      return [];
+    }
+
+    const comprados: ItemLoja[] = [];
+    const menorPreco = Math.min(...catalogo.map((item) => item.preco));
+
+    if (progressao.ouro < menorPreco) {
+      const idx = Math.min(
+        catalogo.length - 1,
+        Math.max(0, Math.floor(gerador() * catalogo.length))
+      );
+      const resgate = this.resgatarEscolhaLoja(
+        catalogo[idx].id,
+        heroi,
+        progressao,
+        nivelLoja
+      );
+      comprados.push(resgate.item);
+      return comprados;
+    }
+
+    let limiteSeguranca = 100;
+    while (limiteSeguranca > 0) {
+      limiteSeguranca -= 1;
+      const acessiveis = catalogo.filter((item) => item.preco <= progressao.ouro);
+      if (acessiveis.length === 0) {
+        break;
+      }
+      const idx = Math.min(
+        acessiveis.length - 1,
+        Math.max(0, Math.floor(gerador() * acessiveis.length))
+      );
+      const resultado = this.comprarItem(
+        acessiveis[idx].id,
+        heroi,
+        progressao,
+        nivelLoja
+      );
+      comprados.push(resultado.item);
+    }
+
+    return comprados;
+  }
+
+  /**
    * Valida classe/ouro, debita o custo e aplica o bônus permanente ao herói.
    */
   comprarItem(

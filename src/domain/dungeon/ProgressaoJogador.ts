@@ -267,6 +267,18 @@ export class ProgressaoJogador {
     }
 
     const nivelAnterior = this._nivel;
+    if (this._marcoLojaPendente !== null) {
+      return {
+        experienciaRecebida: 0,
+        nivelAnterior,
+        nivelAtual: this._nivel,
+        niveisGanhos: 0,
+        atingiuNivelMaximo: this.nivelMaximoAlcancado,
+        desbloqueouLoja: null,
+        desbloqueouAliado: null,
+      };
+    }
+
     const experienciaRecebida = Math.round(quantidade);
     this._experienciaTotal += experienciaRecebida;
     this._experiencia += experienciaRecebida;
@@ -276,6 +288,7 @@ export class ProgressaoJogador {
 
     while (
       this._nivel < ProgressaoJogador.NIVEL_MAXIMO &&
+      this._marcoLojaPendente === null &&
       this._experiencia >= this.experienciaParaProximoNivel
     ) {
       this._experiencia -= this.experienciaParaProximoNivel;
@@ -299,6 +312,11 @@ export class ProgressaoJogador {
 
     if (this.nivelMaximoAlcancado) {
       this._experiencia = 0;
+    } else if (this._marcoLojaPendente !== null) {
+      this._experiencia = Math.min(
+        this._experiencia,
+        Math.max(0, this.experienciaParaProximoNivel - 1)
+      );
     }
 
     return {

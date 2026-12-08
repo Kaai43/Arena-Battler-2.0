@@ -580,6 +580,9 @@ export class DungeonView {
         this._btnIndicadorLoja.disabled = false;
         this._btnIndicadorLoja.classList.add("disponivel");
         this._btnIndicadorLoja.textContent = `Abrir Loja (Nv. ${nivelLoja})`;
+        if (this._status) {
+          this._status.textContent = `⚠️ Loja Nv. ${nivelLoja} aberta! Você NÃO subirá de nível até visitar a loja e comprar pelo menos 1 item.`;
+        }
       } else {
         const prox = this._progressao.proximoNivelLoja;
         this._btnIndicadorLoja.disabled = true;

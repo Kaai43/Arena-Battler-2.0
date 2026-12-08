@@ -273,8 +273,11 @@ registrarTeste(
     const heroi = new Guerreiro("Herói Max", "heroi-m");
     const progressao = new ProgressaoJogador(heroi);
 
-    // Força nível máximo via múltiplas adições grandes
+    // Força nível máximo via múltiplas adições grandes (visitando a loja quando liberar)
     while (progressao.nivel < ProgressaoJogador.NIVEL_MAXIMO) {
+      if (progressao.lojaDisponivel) {
+        progressao.marcarLojaVisitada();
+      }
       progressao.adicionarExperiencia(999999);
     }
 
@@ -778,6 +781,11 @@ registrarTeste(
     assertEqual(progressao.lojaDisponivel, true, "nível 20 libera loja");
     assertEqual(progressao.nivelLojaDisponivel, 20);
 
+    // Enquanto a loja está aberta, o personagem não sobe de nível
+    const resBloqueado = progressao.adicionarExperiencia(9999);
+    assertEqual(resBloqueado.nivelAtual, 20, "nível fica pausado enquanto loja está aberta");
+    progressao.marcarLojaVisitada();
+
     // Sobe até o nível 25 -> libera 1º recrutamento de aliado
     while (progressao.nivel < 25) {
       progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
@@ -797,6 +805,9 @@ registrarTeste(
     const refArqueiro25 = new Arqueiro("Ref 25", "ref-25");
     const progRef25 = new ProgressaoJogador(refArqueiro25);
     while (progRef25.nivel < 25) {
+      if (progRef25.lojaDisponivel) {
+        progRef25.marcarLojaVisitada();
+      }
       progRef25.adicionarExperiencia(progRef25.experienciaParaProximoNivel);
     }
     assertEqual(aliado25.vidaMaxima, refArqueiro25.vidaMaxima, "vidaMaxima igual ao nível 25");
@@ -813,6 +824,9 @@ registrarTeste(
 
     // Sobe até nível 50 -> recruta 2º aliado
     while (progressao.nivel < 50) {
+      if (progressao.lojaDisponivel) {
+        progressao.marcarLojaVisitada();
+      }
       progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
     }
     assertEqual(progressao.nivelMarcoAliadoPendente, 50);
@@ -821,6 +835,9 @@ registrarTeste(
 
     // Sobe até nível 99 -> recruta 3º aliado (inclui bônus de maestria Nv 99)
     while (progressao.nivel < 99) {
+      if (progressao.lojaDisponivel) {
+        progressao.marcarLojaVisitada();
+      }
       progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
     }
     assertEqual(progressao.nivel, 99);
@@ -1115,6 +1132,12 @@ registrarTeste(
         heroi.energiaMaxima > manaAntes,
       "item escolhido na loja aplica bônus real no herói"
     );
+
+    // Modo Automático gasta todo o ouro disponível em itens aleatórios
+    prog.adicionarOuro(500);
+    const compradosAuto = loja.comprarTudoAleatoriamente(heroi, prog, 10, () => 0.3);
+    assertCondition(compradosAuto.length >= 5, "modo automático compra vários itens até zerar o ouro útil");
+    assertCondition(prog.ouro < 45, "ouro restante abaixo do item mais barato");
   }
 );
 
