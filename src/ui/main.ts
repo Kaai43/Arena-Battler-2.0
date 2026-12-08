@@ -7,10 +7,11 @@ import {
   Paladino,
 } from "../domain/classes/index.js";
 import { BatalhaView } from "./battle/BatalhaView.js";
+import { DificuldadeDungeon } from "../domain/dungeon/MapaDungeon.js";
 import { DungeonView } from "./dungeon/DungeonView.js";
 import { inicializarTema } from "./theme.js";
 
-type TelaId = "menu" | "personagens" | "ativa";
+type TelaId = "menu" | "personagens" | "dificuldade" | "ativa";
 type ModoJogavel = "duelo" | "dungeon";
 
 interface OpcaoPersonagemMenu {
@@ -143,9 +144,11 @@ function renderizarFichaSubmenu(
 function inicializarNavegacaoSpa(): void {
   const telaMenu = document.getElementById("tela-menu");
   const telaPersonagens = document.getElementById("tela-personagens");
+  const telaDificuldade = document.getElementById("tela-dificuldade");
   const telaAtiva = document.getElementById("tela-ativa");
 
   const btnVoltarMenu = document.getElementById("btn-voltar-menu");
+  const btnVoltarPersonagens = document.getElementById("btn-voltar-personagens");
   const btnFecharSubmenu = document.getElementById("btn-fechar-submenu");
   const btnConfirmarPersonagem = document.getElementById(
     "btn-confirmar-personagem"
@@ -159,8 +162,10 @@ function inicializarNavegacaoSpa(): void {
   if (
     !telaMenu ||
     !telaPersonagens ||
+    !telaDificuldade ||
     !telaAtiva ||
     !btnVoltarMenu ||
+    !btnVoltarPersonagens ||
     !btnFecharSubmenu ||
     !btnConfirmarPersonagem ||
     !avisoModo ||
@@ -192,8 +197,10 @@ function inicializarNavegacaoSpa(): void {
     document.body.classList.remove("em-dungeon");
   };
 
-  const fecharSubmenu = (): void => {
-    indiceSelecionado = null;
+  const fecharSubmenu = (preservarSelecao: boolean = false): void => {
+    if (!preservarSelecao) {
+      indiceSelecionado = null;
+    }
     submenuPersonagem.classList.remove("aberto");
     submenuPersonagem.setAttribute("aria-hidden", "true");
     const retangulos = listaClasses.querySelectorAll<HTMLButtonElement>(
@@ -231,11 +238,12 @@ function inicializarNavegacaoSpa(): void {
       avisoModo.hidden = true;
     }
     if (destino !== "personagens") {
-      fecharSubmenu();
+      fecharSubmenu(destino === "dificuldade");
     }
 
     telaMenu.hidden = destino !== "menu";
     telaPersonagens.hidden = destino !== "personagens";
+    telaDificuldade.hidden = destino !== "dificuldade";
     telaAtiva.hidden = destino !== "ativa";
   };
 
@@ -281,6 +289,42 @@ function inicializarNavegacaoSpa(): void {
     fecharSubmenu();
   });
 
+  btnVoltarPersonagens.addEventListener("click", () => {
+    mostrarTela("personagens");
+  });
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-dificuldade-dungeon]")
+    .forEach((botao) => {
+      botao.addEventListener("click", () => {
+        try {
+          if (modoEscolhido !== "dungeon" || indiceSelecionado === null) {
+            throw new Error("Selecione novamente um personagem para a Dungeon.");
+          }
+          const dificuldade = botao.dataset.dificuldadeDungeon;
+          if (dificuldade !== "NORMAL" && dificuldade !== "DIFICIL") {
+            throw new Error("Dificuldade de Dungeon inválida.");
+          }
+          const escolhida = personagensDisponiveis[indiceSelecionado];
+          mostrarTela("ativa");
+          dungeonView = new DungeonView(
+            telaAtiva,
+            escolhida.fabrica,
+            dificuldade,
+            () => mostrarTela("menu")
+          );
+          dungeonView.montar();
+        } catch (erro: unknown) {
+          mostrarTela("menu");
+          exibirErroVisual(
+            erro instanceof Error
+              ? `Erro ao iniciar Dungeon: ${erro.message}`
+              : "Erro inesperado ao iniciar Dungeon."
+          );
+        }
+      });
+    });
+
   const botoesModo =
     document.querySelectorAll<HTMLButtonElement>("[data-modo-menu]");
   botoesModo.forEach((botao) => {
@@ -311,16 +355,12 @@ function inicializarNavegacaoSpa(): void {
       }
 
       const escolhida = personagensDisponiveis[indiceSelecionado];
-      mostrarTela("ativa");
-
       if (modoEscolhido === "dungeon") {
-        dungeonView = new DungeonView(telaAtiva, () => {
-          mostrarTela("menu");
-        });
-        dungeonView.montar();
+        mostrarTela("dificuldade");
         return;
       }
 
+      mostrarTela("ativa");
       batalhaView = new BatalhaView(telaAtiva, () => {
         mostrarTela("menu");
       });

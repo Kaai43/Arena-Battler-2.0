@@ -1,31 +1,43 @@
 import { BatalhaInvalidaError } from "../errors/index.js";
 import { Coordenada } from "./Coordenada.js";
 
-/**
- * Controla a movimentação livre e a colisão com paredes do jogador dentro da sala da Dungeon.
- *
- * - **Responsabilidade:** Calcular deslocamento suave por delta time com normalização diagonal e respeitar os limites da sala.
- * - **Conceito de POO aplicado:** Encapsulamento (`_posicao`, `_tamanhoSala`, `_tamanhoJogador`, `_velocidadePxPorSeg`).
- * - **Comportamento exclusivo:** Mantém a velocidade constante em diagonais (`1 / √2`) e impede ultrapassar qualquer borda da sala.
- */
+export interface OpcoesMovimentoDungeon {
+  altura?: number;
+  posicaoInicial?: Coordenada;
+  validarPosicao?: (posicao: Coordenada, tamanhoJogador: number) => boolean;
+}
+
+/** Movimento por delta time com normalização diagonal, limites e colisão do mapa. */
 export class ControladorMovimentoDungeon {
   private _posicao: Coordenada;
+  private readonly _posicaoInicial: Coordenada;
   private readonly _tamanhoSala: number;
+  private readonly _alturaSala: number;
   private readonly _tamanhoJogador: number;
   private readonly _velocidadePxPorSeg: number;
+  private readonly _validarPosicao?: (
+    posicao: Coordenada,
+    tamanhoJogador: number
+  ) => boolean;
 
   constructor(
     tamanhoSala: number = 560,
     tamanhoJogador: number = 28,
-    velocidadePxPorSeg: number = 220
+    velocidadePxPorSeg: number = 220,
+    opcoes: OpcoesMovimentoDungeon = {}
   ) {
+    const altura = opcoes.altura ?? tamanhoSala;
     if (!Number.isFinite(tamanhoSala) || tamanhoSala <= 0) {
       throw new BatalhaInvalidaError("O tamanho da sala da Dungeon deve ser maior que zero.");
+    }
+    if (!Number.isFinite(altura) || altura <= 0) {
+      throw new BatalhaInvalidaError("A altura da sala da Dungeon deve ser maior que zero.");
     }
     if (
       !Number.isFinite(tamanhoJogador) ||
       tamanhoJogador <= 0 ||
-      tamanhoJogador > tamanhoSala
+      tamanhoJogador > tamanhoSala ||
+      tamanhoJogador > altura
     ) {
       throw new BatalhaInvalidaError(
         "O tamanho do jogador na Dungeon deve ser maior que zero e caber na sala."
@@ -38,9 +50,17 @@ export class ControladorMovimentoDungeon {
     }
 
     this._tamanhoSala = tamanhoSala;
+    this._alturaSala = altura;
     this._tamanhoJogador = tamanhoJogador;
     this._velocidadePxPorSeg = velocidadePxPorSeg;
-    this._posicao = this.calcularCentro();
+    this._validarPosicao = opcoes.validarPosicao;
+
+    const centro = this.calcularCentro();
+    this._posicaoInicial = opcoes.posicaoInicial ?? centro;
+    if (!this.posicaoValida(this._posicaoInicial)) {
+      throw new BatalhaInvalidaError("A posição inicial do jogador não é navegável.");
+    }
+    this._posicao = this._posicaoInicial;
   }
 
   get posicao(): Coordenada {
@@ -49,6 +69,10 @@ export class ControladorMovimentoDungeon {
 
   get tamanhoSala(): number {
     return this._tamanhoSala;
+  }
+
+  get alturaSala(): number {
+    return this._alturaSala;
   }
 
   get tamanhoJogador(): number {
@@ -60,21 +84,37 @@ export class ControladorMovimentoDungeon {
   }
 
   private calcularCentro(): Coordenada {
-    const centro = (this._tamanhoSala - this._tamanhoJogador) / 2;
-    return new Coordenada(centro, centro);
+    return new Coordenada(
+      (this._tamanhoSala - this._tamanhoJogador) / 2,
+      (this._alturaSala - this._tamanhoJogador) / 2
+    );
   }
 
-  /**
-   * Reposiciona o jogador exatamente no centro da sala da Dungeon.
-   */
+  private posicaoValida(posicao: Coordenada): boolean {
+    const dentroDosLimites =
+      posicao.x >= 0 &&
+      posicao.y >= 0 &&
+      posicao.x <= this._tamanhoSala - this._tamanhoJogador &&
+      posicao.y <= this._alturaSala - this._tamanhoJogador;
+    return (
+      dentroDosLimites &&
+      (this._validarPosicao?.(posicao, this._tamanhoJogador) ?? true)
+    );
+  }
+
   centralizar(): Coordenada {
-    this._posicao = this.calcularCentro();
+    const centro = this.calcularCentro();
+    if (this.posicaoValida(centro)) {
+      this._posicao = centro;
+    }
     return this._posicao;
   }
 
-  /**
-   * Atualiza a posição do jogador de acordo com os eixos de direção e o tempo decorrido (`deltaSegundos`).
-   */
+  reiniciar(): Coordenada {
+    this._posicao = this._posicaoInicial;
+    return this._posicao;
+  }
+
   mover(eixoX: number, eixoY: number, deltaSegundos: number): Coordenada {
     if (
       !Number.isFinite(eixoX) ||
@@ -93,7 +133,6 @@ export class ControladorMovimentoDungeon {
 
     let dirX = Math.sign(eixoX);
     let dirY = Math.sign(eixoY);
-
     if (dirX !== 0 && dirY !== 0) {
       const fatorDiagonal = 1 / Math.SQRT2;
       dirX *= fatorDiagonal;
@@ -101,18 +140,36 @@ export class ControladorMovimentoDungeon {
     }
 
     const deslocamento = this._velocidadePxPorSeg * deltaLimitado;
-    const limiteMaximo = this._tamanhoSala - this._tamanhoJogador;
-
-    const novoX = Math.max(
-      0,
-      Math.min(limiteMaximo, this._posicao.x + dirX * deslocamento)
+    const destino = new Coordenada(
+      Math.max(
+        0,
+        Math.min(
+          this._tamanhoSala - this._tamanhoJogador,
+          this._posicao.x + dirX * deslocamento
+        )
+      ),
+      Math.max(
+        0,
+        Math.min(
+          this._alturaSala - this._tamanhoJogador,
+          this._posicao.y + dirY * deslocamento
+        )
+      )
     );
-    const novoY = Math.max(
-      0,
-      Math.min(limiteMaximo, this._posicao.y + dirY * deslocamento)
-    );
 
-    this._posicao = new Coordenada(novoX, novoY);
+    if (this.posicaoValida(destino)) {
+      this._posicao = destino;
+      return this._posicao;
+    }
+
+    // Desliza pelas paredes quando somente um dos eixos continua navegável.
+    const destinoHorizontal = new Coordenada(destino.x, this._posicao.y);
+    const destinoVertical = new Coordenada(this._posicao.x, destino.y);
+    if (this.posicaoValida(destinoHorizontal)) {
+      this._posicao = destinoHorizontal;
+    } else if (this.posicaoValida(destinoVertical)) {
+      this._posicao = destinoVertical;
+    }
     return this._posicao;
   }
 }

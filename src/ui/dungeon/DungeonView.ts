@@ -1,38 +1,54 @@
+import { Personagem } from "../../domain/base/Personagem.js";
 import {
-  Arqueiro,
-  Clerigo,
-  Guerreiro,
-  Mago,
-  Paladino,
-} from "../../domain/classes/index.js";
-import {
-  ControladorMovimentoDungeon,
+  AnjoBoss,
   Coordenada,
-  GerenciadorSpawnInimigos,
+  DificuldadeDungeon,
+  ExploracaoDungeon,
+  ProgressaoJogador,
+  SpawnInimigo,
 } from "../../domain/dungeon/index.js";
+import { BatalhaView } from "../battle/BatalhaView.js";
+import { obterSpriteInimigo } from "./spritesInimigos.js";
 
-/**
- * Controlador visual da tela do Modo Dungeon (exploração livre inicial).
- *
- * - **Responsabilidade:** Renderizar a sala preta com borda branca em Canvas, capturar teclado e sincronizar com `ControladorMovimentoDungeon`.
- * - **Conceito de POO aplicado:** Encapsulamento do estado visual e composição com `ControladorMovimentoDungeon` e `GerenciadorSpawnInimigos`.
- * - **Comportamento exclusivo:** Força fundo `#000000` independente do tema ativo e garante desmontagem limpa de `requestAnimationFrame` e listeners.
- */
+/** Tela Canvas da exploração, com câmera, névoa e transição para os encontros. */
 export class DungeonView {
-  private static readonly _tamanhoSala = 560;
-  private static readonly _tamanhoJogador = 28;
-  private static readonly _velocidadePxPorSeg = 220;
+  private static readonly _larguraViewport = 1000;
+  private static readonly _alturaViewport = 562;
+  private static readonly _raioLuzAtual = 190;
+  private static readonly _caminhosSprites = [
+    "./inimigos/soldadinho_goblin.png",
+    "./inimigos/arqueiro_goblin.png",
+    "./inimigos/bruxa.png",
+    "./inimigos/gigante.png",
+    "./inimigos/anjo_boss.png",
+  ];
 
   private readonly _container: HTMLElement;
   private readonly _aoVoltarModos: () => void;
   private readonly _teclasPressionadas = new Set<string>();
-  private readonly _movimento: ControladorMovimentoDungeon;
-  private readonly _gerenciadorSpawns: GerenciadorSpawnInimigos;
+  private readonly _heroi: Personagem;
+  private readonly _progressao: ProgressaoJogador;
+  private readonly _exploracao: ExploracaoDungeon;
+  private readonly _imagensInimigos = new Map<string, HTMLImageElement>();
 
+  private _telaExploracao: HTMLElement | null = null;
   private _canvas: HTMLCanvasElement | null = null;
   private _contexto: CanvasRenderingContext2D | null = null;
+  private _canvasNevoa: HTMLCanvasElement | null = null;
+  private _contextoNevoa: CanvasRenderingContext2D | null = null;
+  private _imagemMapa: HTMLImageElement | null = null;
   private _idFrame: number | null = null;
   private _ultimoTimestamp = 0;
+  private _recursosProntos = false;
+  private _emBatalha = false;
+  private _batalhaView: BatalhaView | null = null;
+  private _hudNivel: HTMLElement | null = null;
+  private _hudXpTexto: HTMLElement | null = null;
+  private _hudXpPreenchimento: HTMLElement | null = null;
+  private _hudVida: HTMLElement | null = null;
+  private _hudMana: HTMLElement | null = null;
+  private _status: HTMLElement | null = null;
+  private _erro: HTMLElement | null = null;
 
   private readonly _aoPressionarTecla = (evento: KeyboardEvent): void => {
     const tecla = evento.key.toLowerCase();
@@ -60,196 +76,468 @@ export class DungeonView {
     this._teclasPressionadas.clear();
   };
 
-  constructor(container: HTMLElement, aoVoltarModos: () => void) {
+  constructor(
+    container: HTMLElement,
+    fabricaHeroi: () => Personagem,
+    dificuldade: DificuldadeDungeon,
+    aoVoltarModos: () => void
+  ) {
     this._container = container;
     this._aoVoltarModos = aoVoltarModos;
-
-    this._movimento = new ControladorMovimentoDungeon(
-      DungeonView._tamanhoSala,
-      DungeonView._tamanhoJogador,
-      DungeonView._velocidadePxPorSeg
-    );
-
-    // Esqueleto de spawns preparado para fases futuras (em standby nesta etapa).
-    this._gerenciadorSpawns = new GerenciadorSpawnInimigos({
-      limitesMapa: {
-        largura: DungeonView._tamanhoSala,
-        altura: DungeonView._tamanhoSala,
-        margemParede: DungeonView._tamanhoJogador,
-      },
-      limiteMaximoInimigos: 3,
-      poolInimigos: [
-        (i) => new Guerreiro(`Guarda ${i}`, `dg-g-${i}`),
-        (i) => new Arqueiro(`Atirador ${i}`, `dg-a-${i}`),
-        (i) => new Mago(`Cultista ${i}`, `dg-m-${i}`),
-        (i) => new Paladino(`Sentinela ${i}`, `dg-p-${i}`),
-        (i) => new Clerigo(`Acólito ${i}`, `dg-c-${i}`),
-      ],
-      distanciaMinimaDoJogador: 140,
-    });
+    this._heroi = fabricaHeroi();
+    this._progressao = new ProgressaoJogador(this._heroi);
+    this._exploracao = new ExploracaoDungeon(dificuldade, this._progressao);
   }
 
-  /**
-   * Exibe a tela da Dungeon com fundo preto absoluto e inicia o loop de movimentação.
-   */
   montar(): void {
     this.desmontar();
     document.body.classList.add("em-dungeon");
-    this._gerenciadorSpawns.limparSpawns();
-    this._movimento.centralizar();
+    this._emBatalha = false;
 
     const tela = document.createElement("section");
     tela.className = "dungeon-tela";
-    tela.setAttribute("aria-label", "Modo Dungeon");
+    tela.setAttribute("aria-label", `Modo Dungeon ${this._exploracao.mapa.dificuldade}`);
 
     const barraTopo = document.createElement("div");
     barraTopo.className = "dungeon-topo";
-
     const titulo = document.createElement("h2");
     titulo.className = "dungeon-titulo";
-    titulo.textContent = "Modo Dungeon — Exploração";
-
+    titulo.textContent = `${this._exploracao.mapa.nome} · ${this._exploracao.mapa.dificuldade === "DIFICIL" ? "Difícil" : "Normal"}`;
     const btnVoltar = document.createElement("button");
     btnVoltar.type = "button";
     btnVoltar.id = "btn-dungeon-voltar";
     btnVoltar.className = "btn-dungeon-voltar";
     btnVoltar.textContent = "Voltar aos Modos";
-    btnVoltar.addEventListener("click", () => {
-      this.desmontar();
-      this._aoVoltarModos();
-    });
-
+    btnVoltar.addEventListener("click", () => this._aoVoltarModos());
     barraTopo.append(titulo, btnVoltar);
+
+    const hud = document.createElement("div");
+    hud.className = "dungeon-hud";
+    this._hudNivel = this.criarIndicadorHud("Nível", "nivel");
+    this._hudVida = this.criarIndicadorHud("Vida", "vida");
+    this._hudMana = this.criarIndicadorHud("Mana", "mana");
+
+    const xp = document.createElement("div");
+    xp.className = "dungeon-xp";
+    const xpTexto = document.createElement("span");
+    xpTexto.className = "dungeon-xp-texto";
+    this._hudXpTexto = xpTexto;
+    const xpTrilho = document.createElement("div");
+    xpTrilho.className = "dungeon-xp-trilho";
+    const xpPreenchimento = document.createElement("div");
+    xpPreenchimento.className = "dungeon-xp-preenchimento";
+    this._hudXpPreenchimento = xpPreenchimento;
+    xpTrilho.append(xpPreenchimento);
+    xp.append(xpTexto, xpTrilho);
+    hud.append(this._hudNivel, this._hudVida, this._hudMana, xp);
 
     const palco = document.createElement("div");
     palco.className = "dungeon-palco";
-
     const canvas = document.createElement("canvas");
     canvas.id = "dungeon-canvas";
     canvas.className = "dungeon-canvas";
-    canvas.width = DungeonView._tamanhoSala;
-    canvas.height = DungeonView._tamanhoSala;
+    canvas.width = DungeonView._larguraViewport;
+    canvas.height = DungeonView._alturaViewport;
+    canvas.tabIndex = 0;
     canvas.setAttribute(
       "aria-label",
-      "Sala da Dungeon: mova o quadrado vermelho com W A S D ou setas direcionais"
+      "Mapa da Dungeon: mova o quadrado com W A S D ou setas. A câmera acompanha o herói."
     );
-
     palco.append(canvas);
+
+    const canvasNevoa = document.createElement("canvas");
+    canvasNevoa.width = DungeonView._larguraViewport;
+    canvasNevoa.height = DungeonView._alturaViewport;
+
+    const status = document.createElement("p");
+    status.className = "dungeon-status";
+    status.setAttribute("role", "status");
+    status.textContent = "Explore os corredores. A sala do chefe fica na extremidade oposta à entrada.";
+    this._status = status;
 
     const legenda = document.createElement("p");
     legenda.className = "dungeon-dica";
     legenda.textContent =
-      "Use W A S D ou as setas direcionais para explorar livremente a sala.";
+      "WASD/setas: mover · aproxime-se de um inimigo para lutar · áreas reveladas permanecem visíveis.";
 
-    tela.append(barraTopo, palco, legenda);
+    const erro = document.createElement("div");
+    erro.className = "alerta-erro dungeon-erro";
+    erro.setAttribute("role", "alert");
+    erro.hidden = true;
+    this._erro = erro;
+
+    tela.append(barraTopo, hud, erro, palco, status, legenda);
     this._container.replaceChildren(tela);
-
+    this._telaExploracao = tela;
     this._canvas = canvas;
     this._contexto = canvas.getContext("2d");
+    this._canvasNevoa = canvasNevoa;
+    this._contextoNevoa = canvasNevoa.getContext("2d");
 
-    window.addEventListener("keydown", this._aoPressionarTecla);
-    window.addEventListener("keyup", this._aoSoltarTecla);
-    window.addEventListener("blur", this._aoPerderFoco);
-
-    this._ultimoTimestamp =
-      typeof performance !== "undefined" ? performance.now() : Date.now();
+    this.atualizarHud();
+    this.adicionarListenersTeclado();
+    this._ultimoTimestamp = performance.now();
     this.desenhar();
-    if (typeof window.requestAnimationFrame === "function") {
-      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    void this.carregarRecursos();
+  }
+
+  private criarIndicadorHud(rotulo: string, tipo: string): HTMLElement {
+    const indicador = document.createElement("div");
+    indicador.className = "dungeon-indicador";
+    indicador.dataset.indicador = tipo;
+    const rotuloEl = document.createElement("span");
+    rotuloEl.textContent = rotulo;
+    const valor = document.createElement("strong");
+    valor.textContent = "—";
+    indicador.append(rotuloEl, valor);
+    return indicador;
+  }
+
+  private async carregarRecursos(): Promise<void> {
+    try {
+      const carregarImagem = (caminho: string): Promise<HTMLImageElement> =>
+        new Promise((resolve, reject) => {
+          const imagem = new Image();
+          imagem.onload = () => resolve(imagem);
+          imagem.onerror = () => reject(new Error(`Não foi possível carregar o recurso: ${caminho}`));
+          imagem.src = caminho;
+        });
+
+      const [mapa, ...sprites] = await Promise.all([
+        carregarImagem(this._exploracao.mapa.caminhoImagem),
+        ...DungeonView._caminhosSprites.map((caminho) => carregarImagem(caminho)),
+      ]);
+      this._imagemMapa = mapa;
+      sprites.forEach((sprite, indice) => {
+        this._imagensInimigos.set(DungeonView._caminhosSprites[indice], sprite);
+      });
+      this._recursosProntos = true;
+      this.desenhar();
+    } catch (erro: unknown) {
+      this.exibirErro(erro);
     }
   }
 
-  /**
-   * Encerra o loop de animação, remove listeners de teclado e restaura o tema anterior.
-   */
-  desmontar(): void {
-    if (this._idFrame !== null && typeof window.cancelAnimationFrame === "function") {
-      window.cancelAnimationFrame(this._idFrame);
-      this._idFrame = null;
-    }
+  private adicionarListenersTeclado(): void {
+    window.addEventListener("keydown", this._aoPressionarTecla);
+    window.addEventListener("keyup", this._aoSoltarTecla);
+    window.addEventListener("blur", this._aoPerderFoco);
+  }
+
+  private removerListenersTeclado(): void {
     window.removeEventListener("keydown", this._aoPressionarTecla);
     window.removeEventListener("keyup", this._aoSoltarTecla);
     window.removeEventListener("blur", this._aoPerderFoco);
     this._teclasPressionadas.clear();
+  }
+
+  private pausarExploracao(): void {
+    if (this._idFrame !== null) {
+      window.cancelAnimationFrame(this._idFrame);
+      this._idFrame = null;
+    }
+    this.removerListenersTeclado();
+  }
+
+  desmontar(): void {
+    this.pausarExploracao();
+    this._batalhaView?.desmontar();
+    this._batalhaView = null;
     this._canvas = null;
     this._contexto = null;
+    this._canvasNevoa = null;
+    this._contextoNevoa = null;
+    this._telaExploracao = null;
+    this._recursosProntos = false;
     document.body.classList.remove("em-dungeon");
   }
 
-  /**
-   * Expõe a posição atual do jogador no domínio.
-   */
   obterPosicaoAtual(): Coordenada {
-    return this._movimento.posicao;
+    return this._exploracao.movimento.posicao;
   }
 
   private readonly atualizarQuadro = (timestamp: number): void => {
-    if (!this._canvas) {
+    if (!this._canvas || this._emBatalha) {
       return;
     }
 
-    const deltaSegundos = (timestamp - this._ultimoTimestamp) / 1000;
+    const deltaSegundos = Math.max(0, (timestamp - this._ultimoTimestamp) / 1000);
     this._ultimoTimestamp = timestamp;
 
-    const { eixoX, eixoY } = this.lerDirecaoTeclado();
-    this._movimento.mover(eixoX, eixoY, deltaSegundos);
-    this.desenhar();
-
-    if (typeof window.requestAnimationFrame === "function") {
+    try {
+      if (this._recursosProntos && !this._exploracao.bossDerrotado) {
+        const { eixoX, eixoY } = this.lerDirecaoTeclado();
+        const resultado = this._exploracao.mover(eixoX, eixoY, deltaSegundos);
+        if (resultado.novoSpawn && this._status) {
+          this._status.textContent = `Um ${resultado.novoSpawn.inimigo.nome} surgiu nos corredores!`;
+        }
+        if (resultado.bossAcionado) {
+          this.iniciarBoss();
+          return;
+        }
+        const inimigoProximo = this._exploracao.encontrarInimigoProximo();
+        if (inimigoProximo) {
+          this.iniciarEncontro(inimigoProximo);
+          return;
+        }
+      }
+      this.desenhar();
+      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    } catch (erro: unknown) {
+      this.exibirErro(erro);
       this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
     }
   };
 
+  private iniciarEncontro(spawn: SpawnInimigo): void {
+    const removido = this._exploracao.removerInimigo(spawn.idSpawn);
+    if (!removido) {
+      return;
+    }
+    this._emBatalha = true;
+    this.pausarExploracao();
+    this._batalhaView = new BatalhaView(this._container, this._aoVoltarModos);
+    this._batalhaView.iniciarCombateDungeon(
+      this._heroi,
+      [removido.inimigo],
+      this._progressao,
+      (vitoria) => this.finalizarEncontro(vitoria, false)
+    );
+  }
+
+  private iniciarBoss(): void {
+    this._emBatalha = true;
+    this.pausarExploracao();
+    const boss = new AnjoBoss(
+      this._progressao.nivel,
+      this._exploracao.mapa.dificuldade
+    );
+    this._batalhaView = new BatalhaView(this._container, this._aoVoltarModos);
+    this._batalhaView.iniciarCombateDungeon(
+      this._heroi,
+      [boss],
+      this._progressao,
+      (vitoria) => this.finalizarEncontro(vitoria, true),
+      true
+    );
+  }
+
+  private finalizarEncontro(vitoria: boolean, boss: boolean): void {
+    this._batalhaView?.desmontar();
+    this._batalhaView = null;
+    if (!vitoria) {
+      this._aoVoltarModos();
+      return;
+    }
+
+    if (boss) {
+      this._exploracao.marcarBossDerrotado();
+    }
+    this._emBatalha = false;
+    document.body.classList.add("em-dungeon");
+    if (this._telaExploracao) {
+      this._container.replaceChildren(this._telaExploracao);
+    }
+    if (this._status) {
+      this._status.textContent = boss
+        ? "Dungeon concluída! O Anjo Boss foi derrotado e você pode continuar explorando."
+        : `Vitória! Nível ${this._progressao.nivel}. Continue buscando a sala final.`;
+    }
+    this.atualizarHud();
+    this.adicionarListenersTeclado();
+    this._ultimoTimestamp = performance.now();
+    this.desenhar();
+    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+  }
+
+  private atualizarHud(): void {
+    const nivel = this._hudNivel?.querySelector("strong");
+    const vida = this._hudVida?.querySelector("strong");
+    const mana = this._hudMana?.querySelector("strong");
+    if (nivel) {
+      nivel.textContent = `${this._progressao.nivel}/99`;
+    }
+    if (vida) {
+      vida.textContent = `${this._heroi.vida}/${this._heroi.vidaMaxima}`;
+    }
+    if (mana) {
+      mana.textContent = `${this._heroi.energia}/${this._heroi.energiaMaxima}`;
+    }
+
+    const necessaria = this._progressao.experienciaParaProximoNivel;
+    if (this._hudXpTexto) {
+      this._hudXpTexto.textContent = this._progressao.nivelMaximoAlcancado
+        ? "XP · nível máximo"
+        : `XP ${this._progressao.experiencia}/${necessaria}`;
+    }
+    if (this._hudXpPreenchimento) {
+      const porcentagem = this._progressao.nivelMaximoAlcancado
+        ? 100
+        : necessaria > 0
+          ? (this._progressao.experiencia / necessaria) * 100
+          : 0;
+      this._hudXpPreenchimento.style.width = `${Math.min(100, porcentagem)}%`;
+    }
+  }
+
   private lerDirecaoTeclado(): { eixoX: number; eixoY: number } {
     let eixoX = 0;
     let eixoY = 0;
-
-    if (
-      this._teclasPressionadas.has("a") ||
-      this._teclasPressionadas.has("arrowleft")
-    ) {
+    if (this._teclasPressionadas.has("a") || this._teclasPressionadas.has("arrowleft")) {
       eixoX -= 1;
     }
-    if (
-      this._teclasPressionadas.has("d") ||
-      this._teclasPressionadas.has("arrowright")
-    ) {
+    if (this._teclasPressionadas.has("d") || this._teclasPressionadas.has("arrowright")) {
       eixoX += 1;
     }
-    if (
-      this._teclasPressionadas.has("w") ||
-      this._teclasPressionadas.has("arrowup")
-    ) {
+    if (this._teclasPressionadas.has("w") || this._teclasPressionadas.has("arrowup")) {
       eixoY -= 1;
     }
-    if (
-      this._teclasPressionadas.has("s") ||
-      this._teclasPressionadas.has("arrowdown")
-    ) {
+    if (this._teclasPressionadas.has("s") || this._teclasPressionadas.has("arrowdown")) {
       eixoY += 1;
     }
-
     return { eixoX, eixoY };
+  }
+
+  private calcularCamera(): { x: number; y: number } {
+    const centro = this._exploracao.obterCentroJogador();
+    return {
+      x: Math.max(
+        0,
+        Math.min(
+          this._exploracao.mapa.largura - DungeonView._larguraViewport,
+          centro.x - DungeonView._larguraViewport / 2
+        )
+      ),
+      y: Math.max(
+        0,
+        Math.min(
+          this._exploracao.mapa.altura - DungeonView._alturaViewport,
+          centro.y - DungeonView._alturaViewport / 2
+        )
+      ),
+    };
+  }
+
+  private desenharNevoa(cameraX: number, cameraY: number): void {
+    if (!this._contexto || !this._contextoNevoa || !this._canvasNevoa) {
+      return;
+    }
+    const fog = this._contextoNevoa;
+    const nevoa = this._exploracao.nevoa;
+    const celula = nevoa.tamanhoCelula;
+    fog.globalCompositeOperation = "source-over";
+    fog.clearRect(0, 0, DungeonView._larguraViewport, DungeonView._alturaViewport);
+
+    const colunaInicial = Math.max(0, Math.floor(cameraX / celula) - 1);
+    const linhaInicial = Math.max(0, Math.floor(cameraY / celula) - 1);
+    const colunaFinal = Math.min(
+      nevoa.colunas - 1,
+      Math.ceil((cameraX + DungeonView._larguraViewport) / celula) + 1
+    );
+    const linhaFinal = Math.min(
+      nevoa.linhas - 1,
+      Math.ceil((cameraY + DungeonView._alturaViewport) / celula) + 1
+    );
+
+    for (let linha = linhaInicial; linha <= linhaFinal; linha += 1) {
+      for (let coluna = colunaInicial; coluna <= colunaFinal; coluna += 1) {
+        fog.fillStyle = nevoa.estaRevelada(coluna, linha)
+          ? "rgba(0, 0, 0, 0.52)"
+          : "rgba(0, 0, 0, 0.97)";
+        fog.fillRect(
+          coluna * celula - cameraX,
+          linha * celula - cameraY,
+          celula + 1,
+          celula + 1
+        );
+      }
+    }
+
+    const centro = this._exploracao.obterCentroJogador();
+    const jogadorX = centro.x - cameraX;
+    const jogadorY = centro.y - cameraY;
+    const luz = fog.createRadialGradient(
+      jogadorX,
+      jogadorY,
+      28,
+      jogadorX,
+      jogadorY,
+      DungeonView._raioLuzAtual
+    );
+    luz.addColorStop(0, "rgba(0, 0, 0, 1)");
+    luz.addColorStop(0.68, "rgba(0, 0, 0, 0.8)");
+    luz.addColorStop(1, "rgba(0, 0, 0, 0)");
+    fog.globalCompositeOperation = "destination-out";
+    fog.fillStyle = luz;
+    fog.fillRect(0, 0, DungeonView._larguraViewport, DungeonView._alturaViewport);
+    fog.globalCompositeOperation = "source-over";
+    this._contexto.drawImage(this._canvasNevoa, 0, 0);
   }
 
   private desenhar(): void {
     if (!this._contexto || !this._canvas) {
       return;
     }
-
     const ctx = this._contexto;
-    const tamanho = DungeonView._tamanhoSala;
-    const pos = this._movimento.posicao;
-
+    ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000000";
-    ctx.fillRect(0, 0, tamanho, tamanho);
+    ctx.fillRect(0, 0, this._canvas.width, this._canvas.height);
 
-    ctx.fillStyle = "#E53935";
-    ctx.fillRect(
-      Math.round(pos.x),
-      Math.round(pos.y),
-      DungeonView._tamanhoJogador,
-      DungeonView._tamanhoJogador
+    if (!this._recursosProntos || !this._imagemMapa) {
+      ctx.fillStyle = "#f4dfaf";
+      ctx.font = "600 22px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Desvendando a Dungeon...", this._canvas.width / 2, this._canvas.height / 2);
+      return;
+    }
+
+    const camera = this.calcularCamera();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      this._imagemMapa,
+      camera.x,
+      camera.y,
+      DungeonView._larguraViewport,
+      DungeonView._alturaViewport,
+      0,
+      0,
+      DungeonView._larguraViewport,
+      DungeonView._alturaViewport
     );
+
+    for (const spawn of this._exploracao.inimigosAtivos) {
+      const caminho = obterSpriteInimigo(spawn.inimigo);
+      const imagem = this._imagensInimigos.get(caminho);
+      if (imagem) {
+        ctx.drawImage(
+          imagem,
+          spawn.posicao.x - camera.x - 10,
+          spawn.posicao.y - camera.y - 12,
+          50,
+          54
+        );
+      }
+    }
+
+    this.desenharNevoa(camera.x, camera.y);
+
+    const posicao = this._exploracao.movimento.posicao;
+    const x = Math.round(posicao.x - camera.x);
+    const y = Math.round(posicao.y - camera.y);
+    ctx.fillStyle = "#e53935";
+    ctx.fillRect(x, y, ExploracaoDungeon.TAMANHO_JOGADOR, ExploracaoDungeon.TAMANHO_JOGADOR);
+    ctx.strokeStyle = "#fff2c6";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, ExploracaoDungeon.TAMANHO_JOGADOR, ExploracaoDungeon.TAMANHO_JOGADOR);
+  }
+
+  private exibirErro(erro: unknown): void {
+    if (!this._erro) {
+      return;
+    }
+    this._erro.textContent =
+      erro instanceof Error ? `${erro.name}: ${erro.message}` : "Erro inesperado na Dungeon.";
+    this._erro.hidden = false;
   }
 }

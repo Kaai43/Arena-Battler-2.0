@@ -1,9 +1,13 @@
 import { EstrategiaDecisao } from "../ai/EstrategiaDecisao.js";
 import { Personagem } from "../base/Personagem.js";
 import { BatalhaInvalidaError, JogadorDerrotadoError } from "../errors/index.js";
+import {
+  CatalogoAtaquesDungeon,
+  TipoAtaqueDungeon,
+} from "../dungeon/AtaquesDungeon.js";
 import { ModoBatalha } from "./ModoBatalha.js";
 
-export type TipoAcaoJogador = "ATAQUE_BASICO" | "HABILIDADE_ESPECIAL";
+export type TipoAcaoJogador = TipoAtaqueDungeon | "HABILIDADE_ESPECIAL";
 
 export type VencedorBatalha = "JOGADOR" | "INIMIGOS" | null;
 
@@ -116,19 +120,23 @@ export class ModoDuelo extends ModoBatalha {
     this.validarModoEmAndamento();
     this.validarAlvoPertenceBatalha(alvo);
 
-    const valor =
-      acao === "ATAQUE_BASICO"
-        ? this._jogador.atacar(alvo)
-        : this._jogador.usarHabilidadeEspecial(alvo);
+    let valor: number;
+    let nomeAcao: string;
+    if (acao === "ATAQUE_BASICO") {
+      valor = this._jogador.atacar(alvo);
+      nomeAcao = "Ataque Básico";
+    } else if (acao === "HABILIDADE_ESPECIAL") {
+      valor = this._jogador.usarHabilidadeEspecial(alvo);
+      nomeAcao = this._jogador.nomeHabilidadeEspecial;
+    } else {
+      const ataque = CatalogoAtaquesDungeon.obter(acao);
+      valor = this._jogador.executarAtaqueTatico(alvo, ataque);
+      nomeAcao = ataque.nome;
+    }
 
     const detalhes = this._jogador.ultimoResultadoAcao;
     this._turnoAtual += 1;
     this.atualizarEstadoFinalizacao();
-
-    const nomeAcao =
-      acao === "ATAQUE_BASICO"
-        ? "Ataque Básico"
-        : this._jogador.nomeHabilidadeEspecial;
 
     return {
       turno: this._turnoAtual,

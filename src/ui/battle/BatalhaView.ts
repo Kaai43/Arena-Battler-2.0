@@ -10,6 +10,11 @@ import {
   ModoDuelo,
   TipoAcaoJogador,
 } from "../../domain/modes/ModoDuelo.js";
+import {
+  CatalogoAtaquesDungeon,
+} from "../../domain/dungeon/AtaquesDungeon.js";
+import { ProgressaoJogador } from "../../domain/dungeon/ProgressaoJogador.js";
+import { obterSpriteInimigo } from "../dungeon/spritesInimigos.js";
 
 type FabricaClasse = () => Personagem;
 
@@ -46,6 +51,11 @@ export class BatalhaView {
   private _arrastandoMira = false;
   private _alvoSobMira: Personagem | null = null;
   private _timerInimigo: number | null = null;
+  private _progressaoDungeon: ProgressaoJogador | null = null;
+  private _aoFinalizarDungeon: ((vitoria: boolean) => void) | null = null;
+  private _encontroBoss = false;
+  private _recompensaAplicada = false;
+  private _botoesAcao = new Map<TipoAcaoJogador, HTMLButtonElement>();
 
   private _palcoEl: HTMLElement | null = null;
   private _svgMira: SVGSVGElement | null = null;
@@ -71,7 +81,30 @@ export class BatalhaView {
     origem: "duelo" | "dungeon" = "duelo"
   ): void {
     this._origem = origem;
+    this._progressaoDungeon = null;
+    this._aoFinalizarDungeon = null;
+    this._encontroBoss = false;
     this.iniciarBatalha(fabricaJogador);
+  }
+
+  /** Inicia um encontro preservando a instância e a progressão do herói explorador. */
+  iniciarCombateDungeon(
+    jogador: Personagem,
+    inimigos: Personagem[],
+    progressao: ProgressaoJogador,
+    aoFinalizar: (vitoria: boolean) => void,
+    encontroBoss: boolean = false
+  ): void {
+    this.limparTimersEListeners();
+    this._origem = "dungeon";
+    this._ultimaFabricaJogador = null;
+    this._progressaoDungeon = progressao;
+    this._aoFinalizarDungeon = aoFinalizar;
+    this._encontroBoss = encontroBoss;
+    this._recompensaAplicada = false;
+    this._acaoSelecionada = "ATAQUE_BASICO";
+    this._modoDuelo = new ModoDuelo(jogador, inimigos);
+    this.renderizarArena();
   }
 
   /**
@@ -159,6 +192,9 @@ export class BatalhaView {
   desmontar(): void {
     this.limparTimersEListeners();
     this._modoDuelo = null;
+    this._progressaoDungeon = null;
+    this._aoFinalizarDungeon = null;
+    this._botoesAcao.clear();
   }
 
   private limparTimersEListeners(): void {
@@ -194,6 +230,8 @@ export class BatalhaView {
     this.limparTimersEListeners();
     this._ultimaFabricaJogador = fabricaJogador;
     this._acaoSelecionada = "ATAQUE_BASICO";
+    this._encontroBoss = false;
+    this._recompensaAplicada = false;
 
     try {
       const jogador = fabricaJogador();
@@ -225,7 +263,11 @@ export class BatalhaView {
 
     const titulo = document.createElement("h2");
     titulo.className = "secao-titulo";
-    titulo.textContent = "Arena de Combate";
+    titulo.textContent = this._encontroBoss
+      ? "Batalha Final — Anjo Boss"
+      : this._origem === "dungeon"
+        ? "Encontro na Dungeon"
+        : "Arena de Combate";
 
     const controlesTopo = document.createElement("div");
     controlesTopo.className = "batalha-controles-topo";
@@ -298,22 +340,14 @@ export class BatalhaView {
     bannerFim.hidden = true;
     this._bannerFimEl = bannerFim;
 
-    // Painel de Ações
+    // Cinco ataques da Dungeon mais o comportamento especial exclusivo da classe.
     const painelAcoes = document.createElement("div");
     painelAcoes.className = "painel-acoes";
 
     const grupoBotoes = document.createElement("div");
-    grupoBotoes.className = "acoes-botoes";
-
-    const btnBasico = document.createElement("button");
-    btnBasico.type = "button";
-    btnBasico.className = "btn-acao ativo";
-    btnBasico.textContent = "Ataque Básico (0 EN)";
-
-    const btnEspecial = document.createElement("button");
-    btnEspecial.type = "button";
-    btnEspecial.className = "btn-acao";
-    btnEspecial.textContent = `Habilidade Especial: ${resumoHab.nome} (${resumoHab.custo} EN)`;
+    grupoBotoes.className =
+      this._origem === "dungeon" ? "acoes-botoes acoes-dungeon" : "acoes-botoes";
+    this._botoesAcao.clear();
 
     const dica = document.createElement("p");
     dica.className = "dica-mira";
@@ -321,18 +355,62 @@ export class BatalhaView {
 
     const atualizarSelecaoAcao = (novaAcao: TipoAcaoJogador): void => {
       this._acaoSelecionada = novaAcao;
-      btnBasico.classList.toggle("ativo", novaAcao === "ATAQUE_BASICO");
-      btnEspecial.classList.toggle("ativo", novaAcao === "HABILIDADE_ESPECIAL");
+      for (const [id, botao] of this._botoesAcao.entries()) {
+        botao.classList.toggle("ativo", id === novaAcao);
+        botao.setAttribute("aria-pressed", String(id === novaAcao));
+      }
       this.atualizarTextoDica();
     };
 
-    btnBasico.addEventListener("click", () => atualizarSelecaoAcao("ATAQUE_BASICO"));
-    btnEspecial.addEventListener("click", () =>
-      atualizarSelecaoAcao("HABILIDADE_ESPECIAL")
-    );
+    const adicionarBotao = (
+      id: TipoAcaoJogador,
+      nome: string,
+      custo: number,
+      descricao: string
+    ): void => {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "btn-acao";
+      botao.dataset.acao = id;
+      botao.title = descricao;
+      botao.setAttribute("aria-pressed", "false");
 
-    this.atualizarTextoDica();
-    grupoBotoes.append(btnBasico, btnEspecial);
+      const nomeEl = document.createElement("strong");
+      nomeEl.className = "acao-nome";
+      nomeEl.textContent = nome;
+      const custoEl = document.createElement("span");
+      custoEl.className = "acao-custo";
+      custoEl.textContent = custo === 0 ? "Sem custo" : `${custo} mana`;
+      const descricaoEl = document.createElement("span");
+      descricaoEl.className = "acao-descricao";
+      descricaoEl.textContent = descricao;
+      botao.append(nomeEl, custoEl, descricaoEl);
+      botao.addEventListener("click", () => atualizarSelecaoAcao(id));
+      this._botoesAcao.set(id, botao);
+      grupoBotoes.append(botao);
+    };
+
+    if (this._origem === "dungeon") {
+      for (const ataque of CatalogoAtaquesDungeon.listar()) {
+        adicionarBotao(ataque.id, ataque.nome, ataque.custo, ataque.descricao);
+      }
+      adicionarBotao(
+        "HABILIDADE_ESPECIAL",
+        resumoHab.nome,
+        resumoHab.custo,
+        resumoHab.descricao
+      );
+    } else {
+      adicionarBotao("ATAQUE_BASICO", "Ataque Básico", 0, "Ataque físico sem custo.");
+      adicionarBotao(
+        "HABILIDADE_ESPECIAL",
+        resumoHab.nome,
+        resumoHab.custo,
+        resumoHab.descricao
+      );
+    }
+
+    atualizarSelecaoAcao(this._acaoSelecionada);
     painelAcoes.append(grupoBotoes, dica);
 
     // Log de Combate
@@ -358,6 +436,7 @@ export class BatalhaView {
         .join(", ")}.`
     );
     this.conectarMiraNoJogador();
+    this.atualizarEstadoBotoes();
   }
 
   private criarCardCombatente(
@@ -373,12 +452,15 @@ export class BatalhaView {
     sprite.className = `sprite-personagem sprite-${this.normalizarClasseCss(
       personagem.classe
     )}`;
-    sprite.setAttribute("aria-hidden", "true");
 
-    const inicial = document.createElement("span");
-    inicial.className = "sprite-sigla";
-    inicial.textContent = personagem.classe.slice(0, 2).toUpperCase();
-    sprite.append(inicial);
+    const imagem = document.createElement("img");
+    imagem.className = "combatente-sprite-img";
+    imagem.src = ehJogador
+      ? `./personagens/${this.normalizarClasseCss(personagem.classe)}.png`
+      : obterSpriteInimigo(personagem);
+    imagem.alt = `Sprite de ${personagem.nome}`;
+    imagem.draggable = false;
+    sprite.append(imagem);
 
     const info = document.createElement("div");
     info.className = "combatente-info";
@@ -389,7 +471,11 @@ export class BatalhaView {
 
     const classeTag = document.createElement("span");
     classeTag.className = "combatente-classe";
-    classeTag.textContent = `${personagem.classe} · ATQ ${personagem.ataque} · DEF ${personagem.defesa}`;
+    const nivelTexto =
+      ehJogador && this._progressaoDungeon
+        ? ` · Nv. ${this._progressaoDungeon.nivel}`
+        : "";
+    classeTag.textContent = `${personagem.classe}${nivelTexto} · ATQ ${personagem.ataque} · DEF ${personagem.defesa}`;
 
     const barraVida = this.criarBarraStatus(
       "Vida",
@@ -398,7 +484,7 @@ export class BatalhaView {
       "vida"
     );
     const barraEnergia = this.criarBarraStatus(
-      "Energia",
+      "Mana",
       personagem.energia,
       personagem.energiaMaxima,
       "energia"
@@ -446,6 +532,16 @@ export class BatalhaView {
 
   private atualizarCardCombatente(card: HTMLElement, personagem: Personagem): void {
     card.classList.toggle("combatente-derrotado", !personagem.estaVivo());
+
+    const classeTag = card.querySelector<HTMLElement>(".combatente-classe");
+    if (classeTag) {
+      const ehJogador = card.classList.contains("combatente-jogador");
+      const nivelTexto =
+        ehJogador && this._progressaoDungeon
+          ? ` · Nv. ${this._progressaoDungeon.nivel}`
+          : "";
+      classeTag.textContent = `${personagem.classe}${nivelTexto} · ATQ ${personagem.ataque} · DEF ${personagem.defesa}`;
+    }
 
     const barraVida = card.querySelector<HTMLElement>('[data-barra-tipo="vida"]');
     if (barraVida) {
@@ -732,6 +828,26 @@ export class BatalhaView {
     for (const [inimigo, card] of this._inimigoCardsMap.entries()) {
       this.atualizarCardCombatente(card, inimigo);
     }
+    this.atualizarEstadoBotoes();
+  }
+
+  private atualizarEstadoBotoes(): void {
+    const jogador = this._modoDuelo?.jogador;
+    if (!jogador) {
+      return;
+    }
+    for (const [id, botao] of this._botoesAcao.entries()) {
+      const custo =
+        id === "HABILIDADE_ESPECIAL"
+          ? jogador.custoHabilidadeEspecial
+          : CatalogoAtaquesDungeon.obter(id).custo;
+      const semMana = jogador.energia < custo;
+      botao.classList.toggle("sem-mana", semMana);
+      botao.setAttribute(
+        "aria-label",
+        `${botao.querySelector(".acao-nome")?.textContent ?? id}, custo ${custo} mana${semMana ? ", mana insuficiente" : ""}`
+      );
+    }
   }
 
   private exibirBannerFinal(vitoria: boolean): void {
@@ -747,27 +863,62 @@ export class BatalhaView {
       : "banner-fim-batalha banner-derrota";
 
     const titulo = document.createElement("h3");
-    titulo.textContent = vitoria ? "Vitória na Arena!" : "Derrota na Arena";
-
     const subtitulo = document.createElement("p");
-    subtitulo.textContent = vitoria
-      ? "Todos os adversários foram derrotados."
-      : "Seu personagem caiu em combate.";
-
     const acoes = document.createElement("div");
     acoes.className = "banner-acoes";
 
-    const btnRevanche = document.createElement("button");
-    btnRevanche.type = "button";
-    btnRevanche.className = "btn-menu";
-    btnRevanche.textContent = "Jogar Novamente";
-    btnRevanche.addEventListener("click", () => {
-      if (this._ultimaFabricaJogador) {
-        this.iniciarBatalha(this._ultimaFabricaJogador);
-      } else {
-        this.montarSelecaoClasse();
+    if (this._origem === "dungeon") {
+      titulo.textContent = vitoria
+        ? this._encontroBoss
+          ? "Anjo Boss derrotado!"
+          : "Inimigo derrotado!"
+        : "O herói caiu na Dungeon";
+
+      let mensagem = "Seu personagem caiu em combate.";
+      if (vitoria && this._progressaoDungeon && !this._recompensaAplicada) {
+        const experiencia = this._encontroBoss ? 500 : 90;
+        const resultado = this._progressaoDungeon.adicionarExperiencia(experiencia);
+        this._recompensaAplicada = true;
+        mensagem = `+${experiencia} XP · Nível ${resultado.nivelAtual}`;
+        if (resultado.niveisGanhos > 0) {
+          mensagem += ` · ${resultado.niveisGanhos} nível(is) conquistado(s)!`;
+        }
+        if (resultado.atingiuNivelMaximo) {
+          mensagem += " · Nível máximo alcançado!";
+        }
+        this.atualizarTodasAsBarras();
+      } else if (vitoria) {
+        mensagem = "Todos os adversários foram derrotados.";
       }
-    });
+      subtitulo.textContent = mensagem;
+
+      const btnContinuar = document.createElement("button");
+      btnContinuar.type = "button";
+      btnContinuar.className = "btn-menu";
+      btnContinuar.textContent = vitoria ? "Continuar Exploração" : "Voltar aos Modos";
+      btnContinuar.addEventListener("click", () => {
+        this._aoFinalizarDungeon?.(vitoria);
+      });
+      acoes.append(btnContinuar);
+    } else {
+      titulo.textContent = vitoria ? "Vitória na Arena!" : "Derrota na Arena";
+      subtitulo.textContent = vitoria
+        ? "Todos os adversários foram derrotados."
+        : "Seu personagem caiu em combate.";
+
+      const btnRevanche = document.createElement("button");
+      btnRevanche.type = "button";
+      btnRevanche.className = "btn-menu";
+      btnRevanche.textContent = "Jogar Novamente";
+      btnRevanche.addEventListener("click", () => {
+        if (this._ultimaFabricaJogador) {
+          this.iniciarBatalha(this._ultimaFabricaJogador);
+        } else {
+          this.montarSelecaoClasse();
+        }
+      });
+      acoes.append(btnRevanche);
+    }
 
     const btnMenu = document.createElement("button");
     btnMenu.type = "button";
@@ -778,7 +929,7 @@ export class BatalhaView {
       this._aoVoltarMenu();
     });
 
-    acoes.append(btnRevanche, btnMenu);
+    acoes.append(btnMenu);
     banner.replaceChildren(titulo, subtitulo, acoes);
   }
 
@@ -790,6 +941,11 @@ export class BatalhaView {
     if (this._acaoSelecionada === "ATAQUE_BASICO") {
       this._dicaMiraEl.textContent =
         "Ataque Básico selecionado — arraste do seu personagem até o inimigo alvo.";
+      return;
+    }
+    if (this._acaoSelecionada !== "HABILIDADE_ESPECIAL") {
+      const ataque = CatalogoAtaquesDungeon.obter(this._acaoSelecionada);
+      this._dicaMiraEl.textContent = `${ataque.nome}: ${ataque.descricao} Custo: ${ataque.custo} mana. Arraste do herói até o inimigo.`;
       return;
     }
 

@@ -28,6 +28,20 @@ export interface ResumoHabilidade {
   tipo: TipoHabilidadeEspecial;
 }
 
+export interface AtaqueTatico {
+  nome: string;
+  custo: number;
+  multiplicador: number;
+  penetracaoDefesa: number;
+}
+
+export interface CrescimentoAtributos {
+  vidaMaxima: number;
+  ataque: number;
+  defesa: number;
+  energiaMaxima: number;
+}
+
 /**
  * Classe abstrata base para todos os combatentes do RPG Arena de Batalha 2.0.
  *
@@ -39,11 +53,11 @@ export abstract class Personagem {
   private readonly _id: string;
   private readonly _nome: string;
   protected _vida: number;
-  protected readonly _vidaMaxima: number;
+  protected _vidaMaxima: number;
   protected _ataque: number;
   protected _defesa: number;
   protected _energia: number;
-  protected readonly _energiaMaxima: number;
+  protected _energiaMaxima: number;
   protected _ultimoResultadoAcao: ResultadoAcao | null = null;
 
   constructor(atributos: AtributosIniciais) {
@@ -200,13 +214,16 @@ export abstract class Personagem {
   /**
    * Consome energia para execução de habilidade ou lança `EnergiaInsuficienteError`.
    */
-  protected consumirEnergia(custo: number): void {
+  protected consumirEnergia(
+    custo: number,
+    nomeAcao: string = this.nomeHabilidadeEspecial
+  ): void {
     if (!Number.isFinite(custo) || custo < 0) {
       throw new BatalhaInvalidaError("O custo de energia da habilidade é inválido.");
     }
     if (this._energia < custo) {
       throw new EnergiaInsuficienteError(
-        `${this._nome} não possui energia suficiente (${this._energia}/${custo}) para usar ${this.nomeHabilidadeEspecial}.`
+        `${this._nome} não possui mana suficiente (${this._energia}/${custo}) para usar ${nomeAcao}.`
       );
     }
     this._energia -= custo;
@@ -225,6 +242,53 @@ export abstract class Personagem {
       descricao: `${this._nome} realizou Ataque Básico em ${alvo.nome}, causando ${danoAplicado} de dano.`,
     };
     return danoAplicado;
+  }
+
+  /**
+   * Executa um golpe tático configurado pelo modo de jogo sem expor escritas diretas nos atributos.
+   */
+  executarAtaqueTatico(alvo: Personagem, ataque: AtaqueTatico): number {
+    this.validarAcao(alvo, false);
+    if (
+      !ataque.nome.trim() ||
+      !Number.isFinite(ataque.multiplicador) ||
+      ataque.multiplicador <= 0 ||
+      !Number.isFinite(ataque.penetracaoDefesa) ||
+      ataque.penetracaoDefesa < 0 ||
+      ataque.penetracaoDefesa > 1
+    ) {
+      throw new BatalhaInvalidaError("A configuração do ataque tático é inválida.");
+    }
+
+    this.consumirEnergia(ataque.custo, ataque.nome);
+    const danoBruto = Math.round(this._ataque * ataque.multiplicador);
+    const mitigacao = Math.floor(
+      alvo.defesa * 0.5 * (1 - ataque.penetracaoDefesa)
+    );
+    const danoAplicado = alvo.receberDano(Math.max(1, danoBruto - mitigacao));
+    this._ultimoResultadoAcao = {
+      valor: danoAplicado,
+      critico: false,
+      descricao: `${this._nome} usou ${ataque.nome} em ${alvo.nome}, causando ${danoAplicado} de dano.`,
+    };
+    return danoAplicado;
+  }
+
+  /** Aplica crescimento de nível e aumenta vida/mana atuais pelo mesmo ganho dos máximos. */
+  aprimorarAtributos(crescimento: CrescimentoAtributos): void {
+    const valores = Object.values(crescimento);
+    if (valores.some((valor) => !Number.isFinite(valor) || valor < 0)) {
+      throw new BatalhaInvalidaError("O crescimento dos atributos não pode ser negativo ou inválido.");
+    }
+
+    const ganhoVida = Math.round(crescimento.vidaMaxima);
+    const ganhoEnergia = Math.round(crescimento.energiaMaxima);
+    this._vidaMaxima += ganhoVida;
+    this._vida = Math.min(this._vidaMaxima, this._vida + ganhoVida);
+    this._ataque += Math.round(crescimento.ataque);
+    this._defesa += Math.round(crescimento.defesa);
+    this._energiaMaxima += ganhoEnergia;
+    this._energia = Math.min(this._energiaMaxima, this._energia + ganhoEnergia);
   }
 
   /**

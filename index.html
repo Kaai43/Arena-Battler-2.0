@@ -133,7 +133,75 @@
         </aside>
       </section>
 
-      <!-- Tela 3: Tela Ativa (Modo Dungeon ou Batalha) -->
+      <!-- Tela 3: Dificuldade da Dungeon, exibida somente após confirmar o herói -->
+      <section
+        id="tela-dificuldade"
+        class="tela-dificuldade"
+        aria-labelledby="titulo-dificuldade"
+        hidden
+      >
+        <div class="dificuldade-cabecalho">
+          <button id="btn-voltar-personagens" type="button" class="btn-cenario-voltar">
+            Voltar
+          </button>
+          <div>
+            <span class="dificuldade-etapa">Preparar exploração</span>
+            <h2 id="titulo-dificuldade" class="titulo-selecao-medieval">
+              Qual vai ser o modo?
+            </h2>
+            <p class="dificuldade-subtitulo">Escolha o tamanho e o desafio da Dungeon.</p>
+          </div>
+          <div class="cabecalho-espacador" aria-hidden="true"></div>
+        </div>
+
+        <div class="dificuldade-opcoes">
+          <article class="dificuldade-card">
+            <div class="dificuldade-mapa-moldura">
+              <img
+                src="./dungeon%20-%20mapa%20menor.jpeg"
+                alt="Mapa menor da Dungeon no modo Normal"
+                class="dificuldade-mapa"
+              />
+            </div>
+            <div class="dificuldade-card-conteudo">
+              <span class="dificuldade-numero">Exploração I</span>
+              <h3>Normal</h3>
+              <p>Percorra a dungeon menor, evolua e encontre o Anjo Boss na sala final.</p>
+              <button
+                type="button"
+                class="btn-modo-medieval"
+                data-dificuldade-dungeon="NORMAL"
+              >
+                Jogar no Normal
+              </button>
+            </div>
+          </article>
+
+          <article class="dificuldade-card dificuldade-card-dificil">
+            <div class="dificuldade-mapa-moldura">
+              <img
+                src="./dungeon%20-%20mapa%20maior.jpeg"
+                alt="Mapa maior da Dungeon no modo Difícil"
+                class="dificuldade-mapa"
+              />
+            </div>
+            <div class="dificuldade-card-conteudo">
+              <span class="dificuldade-numero">Exploração II</span>
+              <h3>Difícil</h3>
+              <p>Enfrente a dungeon maior, inimigos mais fortes e um chefe ainda mais letal.</p>
+              <button
+                type="button"
+                class="btn-modo-medieval"
+                data-dificuldade-dungeon="DIFICIL"
+              >
+                Jogar no Difícil
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Tela 4: Tela Ativa (Modo Dungeon ou Batalha) -->
       <div id="tela-ativa" class="tela-ativa" hidden></div>
     </div>
   </body>
