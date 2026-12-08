@@ -29,6 +29,7 @@ import {
 } from '../src/engine/index.js';
 import {
   BatalhaInvalidaError,
+  BatalhaObrigatoriaError,
   EnergiaInsuficienteError,
   FantasmaInvalidoError,
   InventarioCheioError,
@@ -157,7 +158,7 @@ testar('C06 — Vampiro: Roubo de Vida respeita vidaMaxima e converte excesso em
   );
 });
 
-testar('C07 — Ciclo Dia/Noite (Horas 1-6), Prestígio, Renda Diária e Juros Compostos (skill_08)', () => {
+testar('C07 — Ciclo Dia/Noite (Horas 1-6), Vida Geral (10/10), Renda Diária e Juros Compostos (skill_08)', () => {
   const heroi = new Paladino('p-dia', 'Solaris');
   heroi.ganharOuro(20); // saldo = 25g
   const ciclo = new CicloDeDias(5, 5, 6);
@@ -166,13 +167,19 @@ testar('C07 — Ciclo Dia/Noite (Horas 1-6), Prestígio, Renda Diária e Juros C
   afirmar(ciclo.obterPeriodo(1) === 'DIA' && ciclo.obterPeriodo(4) === 'NOITE', 'Horas 1-3 Dia, 4-6 Noite.');
   afirmar(ciclo.obterTipoDeRound(3) === 'PVE' && ciclo.obterTipoDeRound(6) === 'PVP', 'H3 PvE, H6 PvP.');
 
-  let res = ciclo.avancarHora(heroi, [skillJuros]);
-  for (let i = 0; i < 5; i += 1) res = ciclo.avancarHora(heroi, [skillJuros]);
+  ciclo.avancarHora(heroi, [skillJuros]); // Hora 2
+  ciclo.avancarHora(heroi, [skillJuros]); // Hora 3 (PvE -> trava)
+  ciclo.registrarResultadoCombate({ venceu: true, ehPvP: false });
+  ciclo.avancarHora(heroi, [skillJuros]); // Hora 4
+  ciclo.avancarHora(heroi, [skillJuros]); // Hora 5
+  ciclo.avancarHora(heroi, [skillJuros]); // Hora 6 (PvP -> trava)
+  ciclo.registrarResultadoCombate({ venceu: true, ehPvP: true });
+  const res = ciclo.avancarHora(heroi, [skillJuros]); // Dia 2, Hora 1
 
   afirmar(res.virouDia && res.diaAtual === 2, 'Deve virar para Dia 2.');
   afirmar(heroi.ouro === 32, `Com 25g + 5g renda + 2g juros, esperava 32g (recebeu ${heroi.ouro}g).`);
   const perda = ciclo.descontarPrestigioDerrota();
-  afirmar(perda === 2 && ciclo.prestigio === 18, 'Derrota no Dia 2 deve descontar 2 de Prestígio.');
+  afirmar(perda === 2 && ciclo.vidaGeral === 8, 'Derrota no Dia 2 deve descontar 2 de Vida Geral (10 -> 8).');
 });
 
 testar('C08 — Economia: Upgrade automático, onSell (Consumivel + skill_09 + Comprador) e skill_13', () => {
@@ -368,6 +375,121 @@ testar('C16 — Todas as 9 exceções personalizadas lançadas corretamente', ()
   afirmarErro(() => tabCheio.adquirirItem(criarItemTeste('g_extra', 'Extra', 9, ['Propriedade']), true), InventarioCheioError, 'Inventário cheio');
 
   afirmar(new EnergiaInsuficienteError().name === 'EnergiaInsuficienteError', 'EnergiaInsuficienteError íntegra.');
+});
+
+testar('C17 — ModoDuelo: Draft alternado de 8 cartas (4 cada), bloqueio fora de turno e Melhor de 3', () => {
+  const j1 = new Barbaro('dr-j1', 'Kael');
+  const j2 = new Arqueiro('dr-j2', 'Lyra');
+  const duelo = new ModoDuelo(j1, j2);
+  const oito = Array.from({ length: 8 }, (_, idx) =>
+    criarItemTeste(`dr_${idx}`, `Arma ${idx + 1}`, 4, ['Arma'], 'Causa dano.', 2.0),
+  );
+  duelo.iniciarDraft(oito);
+  afirmar(duelo.faseAtual === 'DRAFT' && duelo.turnoDraft === 1, 'Draft deve iniciar na vez do Jogador 1.');
+
+  // Fora de turno -> BatalhaInvalidaError
+  afirmarErro(() => duelo.escolherCartaDraft(0, 2), BatalhaInvalidaError, 'Escolha fora de turno');
+  duelo.escolherCartaDraft(0, 1);
+  // Carta já escolhida -> BatalhaInvalidaError
+  afirmarErro(() => duelo.escolherCartaDraft(0, 2), BatalhaInvalidaError, 'Carta já escolhida');
+
+  for (let i = 1; i < 8; i += 1) {
+    duelo.escolherCartaDraft(i);
+  }
+  afirmar(
+    duelo.faseAtual === 'INTERVALO_ROUND' &&
+      duelo.cartasJogadorA.length === 4 &&
+      duelo.cartasJogadorB.length === 4,
+    'Após 8 escolhas alternadas, cada jogador deve ter 4 cartas.',
+  );
+
+  const primeiraAntes = duelo.cartasJogadorA[0].id;
+  afirmar(duelo.reordenarCarta(1, 0, 1), 'Deve permitir reordenar cartas no intervalo.');
+  afirmar(duelo.cartasJogadorA[1].id === primeiraAntes, 'Ordem da carta deve ser atualizada.');
+
+  // Joga rounds até definir campeão da Melhor de 3 (2 pontos)
+  let seg = 0;
+  while (duelo.faseAtual !== 'ENCERRADO' && seg < 5) {
+    duelo.iniciarBatalha();
+    while (duelo.emAndamento) duelo.executarTurno();
+    seg += 1;
+  }
+  afirmar(
+    duelo.faseAtual === 'ENCERRADO' && (duelo.placarA === 2 || duelo.placarB === 2),
+    'Melhor de 3 deve encerrar quando um lutador atingir 2 vitórias.',
+  );
+});
+
+testar('C18 — Trava de segurança _combatePendente e BatalhaObrigatoriaError', () => {
+  const heroi = new Paladino('trava-h', 'Guardião');
+  const ciclo = new CicloDeDias(5, 5, 6);
+  ciclo.avancarHora(heroi); // Hora 2
+  ciclo.avancarHora(heroi); // Hora 3 (PvE)
+  afirmar(ciclo.combatePendente, 'Hora 3 (PvE) deve ativar _combatePendente = true.');
+  afirmarErro(
+    () => ciclo.avancarHora(heroi),
+    BatalhaObrigatoriaError,
+    'Avançar hora com combate pendente',
+  );
+  ciclo.registrarResultadoCombate({ venceu: false, ehPvP: false });
+  afirmar(!ciclo.combatePendente, 'Após concluir combate, trava deve ser liberada.');
+  afirmar(ciclo.vidaGeral === 10, 'Derrota em PvE não pode reduzir Vida Geral.');
+});
+
+testar('C19 — Vida Geral (10/10), meta de 10 Vitórias e penalidade escalada por Dia', () => {
+  const ciclo = new CicloDeDias(5, 5, 6);
+  const heroi = new Vampiro('vg-h', 'Draven');
+  afirmar(ciclo.vidaGeral === 10 && ciclo.vitorias === 0, 'Inicia com 10/10 Vida Geral e 0/10 vitórias.');
+
+  // Derrota PvP no Dia 1 -> perde 1 (10 -> 9)
+  const r1 = ciclo.registrarResultadoCombate({ venceu: false, ehPvP: true });
+  afirmar(r1.perdaVidaGeral === 1 && ciclo.vidaGeral === 9, 'Dia 1 derrota PvP deve tirar 1 de Vida Geral.');
+
+  // 10 Vitórias -> VITORIA_SUPREMA
+  for (let i = 0; i < 10; i += 1) {
+    ciclo.registrarResultadoCombate({ venceu: true, ehPvP: true });
+  }
+  afirmar(ciclo.estadoCampanha === 'VITORIA_SUPREMA', '10 vitórias deve encerrar como VITORIA_SUPREMA.');
+
+  // Zerar Vida Geral -> ELIMINADO
+  const cicloDerrota = new CicloDeDias(5, 5, 6);
+  for (let i = 0; i < 10; i += 1) {
+    cicloDerrota.registrarResultadoCombate({ venceu: false, ehPvP: true });
+  }
+  afirmar(cicloDerrota.vidaGeral === 0 && cicloDerrota.estadoCampanha === 'ELIMINADO', '0 Vida Geral deve eliminar.');
+  afirmar(heroi.estaVivo(), 'Herói permanece válido.');
+});
+
+testar('C20 — Escalamento transparente (getDetalheEscalamento), Veneno (ignora escudo) e Queimadura (2x em escudo, -1/tick)', () => {
+  const barb = new Barbaro('esc-b', 'Kael');
+  barb.receberDano(60, true);
+  const arma = criarItemTeste('esc_arma', 'Machado', 4, ['Arma']);
+  const det = arma.getDetalheEscalamento(barb);
+  afirmar(det.estaEscalado && det.bonusTotal > 0, 'Bárbaro ferido deve mostrar dano escalado.');
+  afirmar(det.formulaDetalhada.includes('Base:'), 'Fórmula detalhada deve exibir Base + Bônus.');
+
+  // Veneno ignora Escudo e não decai sozinho
+  const alvoV = new Paladino('alvo-ven', 'Blindado');
+  alvoV.adicionarEscudo(30);
+  alvoV.aplicarVeneno(5);
+  const vidaAntesV = alvoV.vida;
+  const escAntesV = alvoV.escudo;
+  alvoV.receberDanoVeneno(alvoV.veneno);
+  afirmar(
+    alvoV.escudo === escAntesV && alvoV.vida === vidaAntesV - 5 && alvoV.veneno === 5,
+    'Veneno deve ignorar Escudo, atingir direto a Vida e não decair sozinho.',
+  );
+
+  // Queimadura causa 2x em Escudo e reduz -1 acúmulo por tick
+  const alvoQ = new Paladino('alvo-queim', 'Escudado');
+  alvoQ.limparStatusCombate();
+  alvoQ.adicionarEscudo(20);
+  alvoQ.aplicarQueimadura(4);
+  const resQ = alvoQ.receberDanoQueimadura(alvoQ.queimadura);
+  afirmar(
+    resQ.danoEscudo === 8 && alvoQ.escudo === 12 && alvoQ.queimadura === 3,
+    `Queimadura 4 deve causar 8 (2x) no Escudo (restar 12) e decair para 3 (obtido esc=${alvoQ.escudo}, q=${alvoQ.queimadura}).`,
+  );
 });
 
 console.log(`\nResultado final: ${aprovados}/${aprovados + falhas} cenários aprovados.`);
