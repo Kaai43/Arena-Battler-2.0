@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="bege">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arena de Batalha 2.0</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./dist/ui/main.js"></script>
+  </head>
+  <body>
+    <div class="arena-shell">
+      <header class="topo-barra">
+        <span class="marca-subtitulo">RPG Tático em Turnos</span>
+        <button
+          id="btn-tema"
+          class="btn-tema"
+          type="button"
+          aria-pressed="false"
+          aria-label="Alternar tema visual"
+        >
+          <span class="tema-indicador" aria-hidden="true"></span>
+          <span id="tema-rotulo">Modo Claro Bege</span>
+        </button>
+      </header>
+
+      <main class="conteudo-principal">
+        <section class="hero" aria-labelledby="titulo-jogo">
+          <h1 id="titulo-jogo" class="titulo-jogo">Arena de Batalha 2.0</h1>
+          <p class="subtitulo-jogo">
+            Escolha sua jornada e conheça os arquétipos clássicos que aguardam o combate.
+          </p>
+        </section>
+
+        <div id="erro-ui" class="alerta-erro" role="alert" hidden></div>
+
+        <section class="menu-card" aria-labelledby="titulo-menu">
+          <h2 id="titulo-menu" class="secao-titulo">Menu Principal</h2>
+          <div class="menu-acoes">
+            <button
+              type="button"
+              class="btn-menu"
+              data-modo-menu="1 - Modo Duelo 1v1"
+            >
+              1 - Modo Duelo 1v1
+            </button>
+            <button
+              type="button"
+              class="btn-menu"
+              data-modo-menu="2 - Modo Dungeon"
+            >
+              2 - Modo Dungeon
+            </button>
+          </div>
+          <p
+            id="aviso-modo"
+            class="aviso-modo"
+            role="status"
+            aria-live="polite"
+            hidden
+          ></p>
+        </section>
+
+        <section class="classes-secao" aria-labelledby="titulo-classes">
+          <h2 id="titulo-classes" class="secao-titulo">Classes Disponíveis</h2>
+          <div id="lista-classes" class="classes-grid"></div>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,10 +1,15 @@
 {
-  "name": "arena-de-batalha-2.0",
-  "version": "0.0.0",
+  "name": "arena-batalha-2.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Arena de Batalha 2.0 em TypeScript puro (domínio, engine, interface web e testes).",
+  "type": "module",
+  "description": "Arena de Batalha 2.0 - RPG web em TypeScript, HTML e CSS puros.",
   "scripts": {
-    "test": "npx -y -p typescript tsc -p tsconfig.tests.json && node .tmp-tests/tests/bazaar.test.js",
-    "typecheck": "npx -y -p typescript tsc -p tsconfig.json --noEmit && npx -y -p typescript tsc -p tsconfig.tests.json --noEmit"
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc && node dist/tests/arena.test.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }
