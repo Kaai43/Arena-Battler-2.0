@@ -3,10 +3,13 @@ export { Carta } from './Carta.js';
 export type { BonusCarta, OpcoesCarta } from './Carta.js';
 export { SkillPassiva } from './SkillPassiva.js';
 export type { DadosSkillPassiva, GatilhoSkill } from './SkillPassiva.js';
-export { Item } from './Item.js';
+export { Item, TOOLTIP_QUEIMADURA, TOOLTIP_VENENO } from './Item.js';
 export type {
   ClasseItem,
+  ContextoEscalamentoItem,
   DadosItemJson,
+  DetalheEscalamentoItem,
+  DetalheStatusAplicado,
   EncantamentoItem,
   Raridade,
   TamanhoEspacos,

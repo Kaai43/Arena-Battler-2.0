@@ -722,18 +722,16 @@ export class MotorBatalhaTicks {
     if (!vitima.dono.estaVivo() || vitima.dono.queimadura <= 0) return;
     const q = vitima.dono.queimadura;
     const eventosIgnorados: string[] = [];
-    const dano = this.aplicarDanoComFatalCheck(
-      vitima,
-      tagVitima,
-      q,
-      true,
-      eventosIgnorados,
-      flutuantes,
-      skillsVitima,
-    );
-    vitima.dono.decairQueimadura();
-    if (dano > 0) {
-      flutuantes.push({ alvo: tagVitima, texto: `🔥 -${dano}`, tipo: 'queimadura' });
+    const res = vitima.dono.receberDanoQueimadura(q);
+    this.checarUltimoFolego(vitima, tagVitima, eventosIgnorados, flutuantes, skillsVitima);
+
+    if (res.danoTotal > 0) {
+      const sufixoEsc = res.danoEscudo > 0 ? ` (${res.danoEscudo} 2x Escudo)` : '';
+      flutuantes.push({
+        alvo: tagVitima,
+        texto: `🔥 -${res.danoTotal}${sufixoEsc}`,
+        tipo: 'queimadura',
+      });
     }
   }
 

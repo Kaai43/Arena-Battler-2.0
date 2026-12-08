@@ -372,6 +372,45 @@ export abstract class Personagem {
     return antes - this._vida;
   }
 
+  /**
+   * Aplica dano de Queimadura (tick de 0.5s): causa o DOBRO de dano contra Escudo,
+   * repassa o restante para a Vida e reduz `-1` acúmulo automaticamente.
+   */
+  public receberDanoQueimadura(acumulos: number): {
+    danoEscudo: number;
+    danoVida: number;
+    danoTotal: number;
+  } {
+    if (!this.estaVivo() || acumulos <= 0) {
+      return { danoEscudo: 0, danoVida: 0, danoTotal: 0 };
+    }
+
+    const valor = Math.floor(acumulos);
+    let danoEscudo = 0;
+    let danoVida = 0;
+
+    if (this._escudo > 0) {
+      const potencialEscudo = valor * 2;
+      danoEscudo = Math.min(this._escudo, potencialEscudo);
+      this._escudo -= danoEscudo;
+
+      const restanteEscudo = potencialEscudo - danoEscudo;
+      if (restanteEscudo > 0) {
+        const paraVida = Math.ceil(restanteEscudo / 2);
+        const antes = this._vida;
+        this._vida = Math.max(0, this._vida - paraVida);
+        danoVida = antes - this._vida;
+      }
+    } else {
+      const antes = this._vida;
+      this._vida = Math.max(0, this._vida - valor);
+      danoVida = antes - this._vida;
+    }
+
+    this.decairQueimadura();
+    return { danoEscudo, danoVida, danoTotal: danoEscudo + danoVida };
+  }
+
   /** Decai 1 acúmulo de Queimadura após o tick de queimadura. */
   public decairQueimadura(): void {
     if (this._queimadura > 0) {
