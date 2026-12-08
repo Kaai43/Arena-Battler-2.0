@@ -46,6 +46,7 @@ export const TODAS_AS_CLASSES: readonly ClasseDePersonagem[] = Object.freeze([
 export enum ModoDeJogo {
   SOLO = 'SOLO',
   PARTY = 'PARTY',
+  DUELO = 'DUELO',
 }
 
 

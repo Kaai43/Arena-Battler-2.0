@@ -54,6 +54,16 @@ export const CONFIG = {
     ouroInicial: 40,
   },
 
+  // --- Duelo local --------------------------------------------------------
+  duelo: {
+    /** Nível dos dois personagens; (5 - 1) * 5 = 20 pontos para distribuir. */
+    nivelInicial: 5,
+    /** Quantidade exata de habilidades que cada jogador leva. */
+    habilidadesEquipadas: 3,
+    /** Limite de caracteres do nome do personagem. */
+    tamanhoMaximoDoNome: 20,
+  },
+
   // --- Unlocks ------------------------------------------------------------
   /** Todas as seis classes ficam disponíveis desde o início. */
   requisitosDeDesbloqueio: {
