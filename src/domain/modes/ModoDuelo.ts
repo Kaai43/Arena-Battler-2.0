@@ -1,51 +1,216 @@
+import { EstrategiaDecisao } from "../ai/EstrategiaDecisao.js";
 import { Personagem } from "../base/Personagem.js";
 import { BatalhaInvalidaError, JogadorDerrotadoError } from "../errors/index.js";
 import { ModoBatalha } from "./ModoBatalha.js";
 
+export type TipoAcaoJogador = "ATAQUE_BASICO" | "HABILIDADE_ESPECIAL";
+
+export type VencedorBatalha = "JOGADOR" | "INIMIGOS" | null;
+
+export interface ResultadoTurnoBatalha {
+  turno: number;
+  ator: Personagem;
+  alvo: Personagem;
+  acao: string;
+  valor: number;
+  critico: boolean;
+  descricao: string;
+  finalizado: boolean;
+  vencedor: VencedorBatalha;
+}
+
 /**
- * Esqueleto do modo de combate Duelo 1v1 entre dois personagens controlados.
+ * Motor de combate em turnos para confrontos entre jogador e um ou mais inimigos.
  *
- * - **Responsabilidade:** Estruturar a base de confronto direto 1 contra 1 entre dois combatentes.
- * - **Conceito de POO aplicado:** Herança (`extends ModoBatalha`), Reutilização (`super`) e Sobrescrita (`override`).
- * - **Comportamento exclusivo:** Valida combatentes distintos e vivos para confrontos manuais futuros.
+ * - **Responsabilidade:** Controlar turnos, validação de alvos, disparo de exceções e detecção de vitória/derrota sem tocar no DOM.
+ * - **Conceito de POO aplicado:** Herança (`extends ModoBatalha`), Composição (`EstrategiaDecisao`) e Polimorfismo (`Personagem`).
+ * - **Comportamento exclusivo:** Suporta múltiplos inimigos simultâneos e delega as decisões da IA para `EstrategiaDecisao`.
  */
 export class ModoDuelo extends ModoBatalha {
-  private readonly _desafiante: Personagem;
-  private readonly _desafiado: Personagem;
+  private readonly _jogador: Personagem;
+  private readonly _inimigos: Personagem[];
+  private readonly _estrategiaInimigo: EstrategiaDecisao;
+  private _vencedor: VencedorBatalha = null;
 
-  constructor(desafiante: Personagem, desafiado: Personagem) {
+  constructor(
+    jogador: Personagem,
+    inimigos: Personagem | Personagem[],
+    estrategiaInimigo: EstrategiaDecisao = new EstrategiaDecisao()
+  ) {
     super(
-      "Modo Duelo 1v1",
-      "Confronto direto em turnos entre dois combatentes na arena."
+      "Modo Duelo",
+      "Combate tático em turnos suportando confronto 1v1 ou contra múltiplos inimigos."
     );
 
-    if (desafiante === desafiado) {
-      throw new BatalhaInvalidaError("Um personagem não pode duelar contra si mesmo.");
+    const listaInimigos = Array.isArray(inimigos) ? [...inimigos] : [inimigos];
+    if (listaInimigos.length === 0) {
+      throw new BatalhaInvalidaError("A batalha exige pelo menos um inimigo.");
     }
-    if (!desafiante.estaVivo() || !desafiado.estaVivo()) {
+    if (!jogador.estaVivo()) {
       throw new JogadorDerrotadoError(
-        "Ambos os combatentes devem estar vivos para iniciar o Duelo 1v1."
+        `${jogador.nome} já foi derrotado e não pode entrar em batalha.`
       );
     }
 
-    this._desafiante = desafiante;
-    this._desafiado = desafiado;
+    const vistos = new Set<Personagem>([jogador]);
+    for (const inimigo of listaInimigos) {
+      if (vistos.has(inimigo)) {
+        throw new BatalhaInvalidaError(
+          "Todos os combatentes da batalha devem ser instâncias distintas."
+        );
+      }
+      if (!inimigo.estaVivo()) {
+        throw new JogadorDerrotadoError(
+          `${inimigo.nome} já foi derrotado e não pode iniciar o combate.`
+        );
+      }
+      vistos.add(inimigo);
+    }
+
+    this._jogador = jogador;
+    this._inimigos = listaInimigos;
+    this._estrategiaInimigo = estrategiaInimigo;
   }
 
-  get desafiante(): Personagem {
-    return this._desafiante;
+  get jogador(): Personagem {
+    return this._jogador;
   }
 
-  get desafiado(): Personagem {
-    return this._desafiado;
+  get inimigos(): readonly Personagem[] {
+    return [...this._inimigos];
+  }
+
+  get vencedor(): VencedorBatalha {
+    return this._vencedor;
+  }
+
+  private validarAlvoPertenceBatalha(alvo: Personagem): void {
+    const pertence = alvo === this._jogador || this._inimigos.includes(alvo);
+    if (!pertence) {
+      throw new BatalhaInvalidaError(
+        `${alvo.nome} não pertence a esta batalha.`
+      );
+    }
+  }
+
+  private atualizarEstadoFinalizacao(): void {
+    if (!this._jogador.estaVivo()) {
+      this._finalizado = true;
+      this._vencedor = "INIMIGOS";
+      return;
+    }
+
+    if (this._inimigos.every((inimigo) => !inimigo.estaVivo())) {
+      this._finalizado = true;
+      this._vencedor = "JOGADOR";
+    }
   }
 
   /**
-   * Avança o contador de turno no esqueleto do duelo até a implementação completa da UI interativa.
+   * Executa a ação escolhida pelo jogador sobre o alvo indicado, propagando exceções de domínio em caso de erro.
+   */
+  executarAcaoJogador(
+    acao: TipoAcaoJogador,
+    alvo: Personagem
+  ): ResultadoTurnoBatalha {
+    this.validarModoEmAndamento();
+    this.validarAlvoPertenceBatalha(alvo);
+
+    const valor =
+      acao === "ATAQUE_BASICO"
+        ? this._jogador.atacar(alvo)
+        : this._jogador.usarHabilidadeEspecial(alvo);
+
+    const detalhes = this._jogador.ultimoResultadoAcao;
+    this._turnoAtual += 1;
+    this.atualizarEstadoFinalizacao();
+
+    const nomeAcao =
+      acao === "ATAQUE_BASICO"
+        ? "Ataque Básico"
+        : this._jogador.nomeHabilidadeEspecial;
+
+    return {
+      turno: this._turnoAtual,
+      ator: this._jogador,
+      alvo,
+      acao: nomeAcao,
+      valor,
+      critico: detalhes?.critico ?? false,
+      descricao:
+        detalhes?.descricao ??
+        `${this._jogador.nome} usou ${nomeAcao} em ${alvo.nome} (efeito: ${valor}).`,
+      finalizado: this._finalizado,
+      vencedor: this._vencedor,
+    };
+  }
+
+  /**
+   * Executa o turno de todos os inimigos ainda vivos utilizando `EstrategiaDecisao`.
+   */
+  executarTurnoInimigos(): ResultadoTurnoBatalha[] {
+    this.validarModoEmAndamento();
+    if (!this._jogador.estaVivo()) {
+      throw new JogadorDerrotadoError(
+        `${this._jogador.nome} já foi derrotado e não pode receber turnos inimigos.`
+      );
+    }
+
+    const resultados: ResultadoTurnoBatalha[] = [];
+
+    for (const inimigo of this._inimigos) {
+      if (!inimigo.estaVivo() || !this._jogador.estaVivo()) {
+        continue;
+      }
+
+      const decisao = this._estrategiaInimigo.escolherAcao(inimigo, this._jogador);
+      const alvoAcao =
+        decisao.acao === "ACAO_DEFENSIVA_CURA" ? inimigo : this._jogador;
+
+      const valor =
+        decisao.acao === "ATAQUE_BASICO"
+          ? inimigo.atacar(alvoAcao)
+          : inimigo.usarHabilidadeEspecial(alvoAcao);
+
+      const detalhes = inimigo.ultimoResultadoAcao;
+      this._turnoAtual += 1;
+      this.atualizarEstadoFinalizacao();
+
+      const nomeAcao =
+        decisao.acao === "ATAQUE_BASICO"
+          ? "Ataque Básico"
+          : inimigo.nomeHabilidadeEspecial;
+
+      resultados.push({
+        turno: this._turnoAtual,
+        ator: inimigo,
+        alvo: alvoAcao,
+        acao: nomeAcao,
+        valor,
+        critico: detalhes?.critico ?? false,
+        descricao:
+          detalhes?.descricao ??
+          `${inimigo.nome} usou ${nomeAcao} em ${alvoAcao.nome} (efeito: ${valor}).`,
+        finalizado: this._finalizado,
+        vencedor: this._vencedor,
+      });
+    }
+
+    return resultados;
+  }
+
+  /**
+   * Executa um turno automático padrão do primeiro inimigo vivo para compatibilidade com `ModoBatalha`.
    */
   override executarTurno(): string {
-    this.validarModoEmAndamento();
-    this._turnoAtual += 1;
-    return `Turno ${this._turnoAtual} preparado no ${this.nome}: ${this._desafiante.nome} vs ${this._desafiado.nome}.`;
+    const primeiroVivo = this._inimigos.find((inimigo) => inimigo.estaVivo());
+    if (!primeiroVivo) {
+      this._finalizado = true;
+      this._vencedor = "JOGADOR";
+      throw new BatalhaInvalidaError("Não há inimigos vivos para continuar o duelo.");
+    }
+
+    const resultado = this.executarAcaoJogador("ATAQUE_BASICO", primeiroVivo);
+    return resultado.descricao;
   }
 }

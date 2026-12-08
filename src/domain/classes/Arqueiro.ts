@@ -6,7 +6,7 @@ import { BatalhaInvalidaError } from "../errors/index.js";
  *
  * - **Responsabilidade:** Realizar ataques à distância com potencial de dano crítico multiplicado.
  * - **Conceito de POO aplicado:** Encapsulamento (`_chanceCritico`, `_geradorAleatorio`), Herança e Polimorfismo (`override`).
- * - **Comportamento exclusivo:** O *Tiro Certeiro* sorteia crítico (2x de dano) conforme `_chanceCritico` ou 1.25x em acerto comum.
+ * - **Comportamento exclusivo:** O *Tiro Certeiro* sorteia crítico (1.8x de dano) conforme `_chanceCritico` e informa na descrição se foi crítico.
  */
 export class Arqueiro extends Personagem {
   private static readonly _custoTiroCerteiro = 20;
@@ -22,10 +22,10 @@ export class Arqueiro extends Personagem {
     super({
       id,
       nome,
-      vidaMaxima: 110,
-      ataque: 26,
+      vidaMaxima: 115,
+      ataque: 25,
       defesa: 10,
-      energia: 60,
+      energia: 65,
     });
 
     if (!Number.isFinite(chanceCritico) || chanceCritico < 0 || chanceCritico > 1) {
@@ -41,7 +41,7 @@ export class Arqueiro extends Personagem {
   }
 
   override get descricao(): string {
-    return "Atirador ágil e preciso com chance de acertar pontos vitais para dano crítico dobrado.";
+    return "Atirador ágil de vida média, ataque alto e defesa média-baixa com foco em precisão.";
   }
 
   override get nomeHabilidadeEspecial(): string {
@@ -52,12 +52,16 @@ export class Arqueiro extends Personagem {
     return Arqueiro._custoTiroCerteiro;
   }
 
+  override get descricaoHabilidadeEspecial(): string {
+    return "Disparo de precisão com 40% de chance de acerto crítico (1.8x de dano) ou 1.2x normal.";
+  }
+
   get chanceCritico(): number {
     return this._chanceCritico;
   }
 
   /**
-   * Dispara *Tiro Certeiro*, aplicando multiplicador 2x em acerto crítico ou 1.25x no disparo padrão.
+   * Dispara *Tiro Certeiro*, multiplicando o dano em 1.8x no acerto crítico (ou 1.2x no disparo normal) e registrando na descrição.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, false);
@@ -65,9 +69,17 @@ export class Arqueiro extends Personagem {
 
     const danoBase = Math.max(1, this._ataque - Math.floor(alvo.defesa * 0.4));
     const acertouCritico = this._geradorAleatorio() < this._chanceCritico;
-    const multiplicador = acertouCritico ? 2 : 1.25;
+    const multiplicador = acertouCritico ? 1.8 : 1.2;
     const danoFinal = Math.max(1, Math.round(danoBase * multiplicador));
 
-    return alvo.receberDano(danoFinal);
+    const danoAplicado = alvo.receberDano(danoFinal);
+    this._ultimoResultadoAcao = {
+      valor: danoAplicado,
+      critico: acertouCritico,
+      descricao: acertouCritico
+        ? `${this.nome} acertou Tiro Certeiro CRÍTICO (1.8x) em ${alvo.nome}, causando ${danoAplicado} de dano!`
+        : `${this.nome} disparou Tiro Certeiro (sem crítico) em ${alvo.nome}, causando ${danoAplicado} de dano.`,
+    };
+    return danoAplicado;
   }
 }

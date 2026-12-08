@@ -3,9 +3,9 @@ import { Personagem } from "../base/Personagem.js";
 /**
  * Conjurador ofensivo de baixa vitalidade focado em dano mágico e gestão de energia.
  *
- * - **Responsabilidade:** Causar alto dano mágico e sustentar seu próprio fluxo de mana em combate.
+ * - **Responsabilidade:** Causar alto dano mágico ignorando armadura física e sustentar sua mana em combate.
  * - **Conceito de POO aplicado:** Herança (`extends`), Reutilização (`super.atacar`) e Sobrescrita (`override`).
- * - **Comportamento exclusivo:** Regenera +5 de energia no ataque básico e a *Bola de Fogo* ignora 100% da defesa física.
+ * - **Comportamento exclusivo:** Regenera +5 de energia no ataque básico (até `_energiaMaxima`) e a *Bola de Fogo* ignora 100% da defesa física.
  */
 export class Mago extends Personagem {
   private static readonly _custoBolaDeFogo = 25;
@@ -16,9 +16,9 @@ export class Mago extends Personagem {
       id,
       nome,
       vidaMaxima: 90,
-      ataque: 30,
+      ataque: 32,
       defesa: 6,
-      energia: 100,
+      energia: 110,
     });
   }
 
@@ -27,7 +27,7 @@ export class Mago extends Personagem {
   }
 
   override get descricao(): string {
-    return "Conjurador frágil de alto impacto mágico; ataques básicos canalizam energia arcana extra.";
+    return "Conjurador arcano de vida baixa, ataque mágico muito alto e grande reserva de energia.";
   }
 
   override get nomeHabilidadeEspecial(): string {
@@ -38,23 +38,46 @@ export class Mago extends Personagem {
     return Mago._custoBolaDeFogo;
   }
 
+  override get descricaoHabilidadeEspecial(): string {
+    return "Lança esfera flamejante (1.6x) que ignora 100% da defesa física do alvo.";
+  }
+
   /**
-   * Reutiliza o ataque básico via `super` e canaliza +5 de energia arcana ao final do golpe.
+   * Reutiliza o ataque básico via `super` e canaliza +5 de energia arcana respeitando `_energiaMaxima`.
    */
   override atacar(alvo: Personagem): number {
     const danoCausado = super.atacar(alvo);
-    this._energia += Mago._regeneracaoFoco;
+    const energiaAnterior = this._energia;
+    this._energia = Math.min(
+      this._energiaMaxima,
+      this._energia + Mago._regeneracaoFoco
+    );
+    const energiaRecuperada = this._energia - energiaAnterior;
+    this._ultimoResultadoAcao = {
+      valor: danoCausado,
+      critico: false,
+      descricao:
+        energiaRecuperada > 0
+          ? `${this.nome} atacou ${alvo.nome} (${danoCausado} de dano) e regenerou +${energiaRecuperada} de energia.`
+          : `${this.nome} atacou ${alvo.nome}, causando ${danoCausado} de dano.`,
+    };
     return danoCausado;
   }
 
   /**
-   * Lança *Bola de Fogo* causando 1.6x do ataque como dano mágico que ignora defesa física.
+   * Lança *Bola de Fogo* causando 1.6x do ataque como dano mágico que ignora 100% da defesa física.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, false);
     this.consumirEnergia(Mago._custoBolaDeFogo);
 
     const danoMagico = Math.round(this._ataque * 1.6);
-    return alvo.receberDano(danoMagico);
+    const danoAplicado = alvo.receberDano(danoMagico);
+    this._ultimoResultadoAcao = {
+      valor: danoAplicado,
+      critico: false,
+      descricao: `${this.nome} conjurou Bola de Fogo em ${alvo.nome}, ignorando toda a defesa física e causando ${danoAplicado} de dano mágico.`,
+    };
+    return danoAplicado;
   }
 }

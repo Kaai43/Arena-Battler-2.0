@@ -1,25 +1,25 @@
 import { Personagem, TipoHabilidadeEspecial } from "../base/Personagem.js";
 
 /**
- * Tanque sagrado com mitigação passiva de dano e proteção divina temporária.
+ * Tanque sagrado com maior defesa do jogo, mitigação passiva e proteção divina temporária.
  *
  * - **Responsabilidade:** Absorver impactos em combate e sustentar a própria defesa com cura moderada.
  * - **Conceito de POO aplicado:** Herança (`extends`), Sobrescrita (`override receberDano`) e Reutilização (`super`).
- * - **Comportamento exclusivo:** Reduz passivamente 20% de todo dano recebido e 50% quando *Escudo Divino* está ativo.
+ * - **Comportamento exclusivo:** Reduz passivamente 20% de todo dano recebido e 50% quando *Escudo Divino* está ativo, além de curar 25 de vida.
  */
 export class Paladino extends Personagem {
   private static readonly _custoEscudoDivino = 20;
-  private static readonly _curaEscudoDivino = 20;
+  private static readonly _curaEscudoDivino = 25;
   private _escudoDivinoAtivo = false;
 
   constructor(nome: string = "Paladino", id: string = "paladino") {
     super({
       id,
       nome,
-      vidaMaxima: 160,
+      vidaMaxima: 170,
       ataque: 18,
-      defesa: 20,
-      energia: 70,
+      defesa: 22,
+      energia: 75,
     });
   }
 
@@ -28,7 +28,7 @@ export class Paladino extends Personagem {
   }
 
   override get descricao(): string {
-    return "Guardião sagrado que reduz passivamente todo dano recebido e invoca proteção divina.";
+    return "Guardião sagrado de vida muito alta e a maior defesa do jogo, com mitigação passiva.";
   }
 
   override get nomeHabilidadeEspecial(): string {
@@ -37,6 +37,10 @@ export class Paladino extends Personagem {
 
   override get custoHabilidadeEspecial(): number {
     return Paladino._custoEscudoDivino;
+  }
+
+  override get descricaoHabilidadeEspecial(): string {
+    return "Recupera 25 de vida (até o máximo) e reforça a defesa para reduzir em 50% o próximo ataque.";
   }
 
   override get tipoHabilidadeEspecial(): TipoHabilidadeEspecial {
@@ -63,13 +67,19 @@ export class Paladino extends Personagem {
   }
 
   /**
-   * Invoca *Escudo Divino*, ativando redução de 50% no próximo dano e curando 20 de vida do alvo.
+   * Invoca *Escudo Divino*, ativando bônus defensivo para o próximo ataque recebido e curando 25 de vida do alvo.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
     this.validarAcao(alvo, true);
     this.consumirEnergia(Paladino._custoEscudoDivino);
 
     this._escudoDivinoAtivo = true;
-    return alvo.receberCura(Paladino._curaEscudoDivino);
+    const curaAplicada = alvo.receberCura(Paladino._curaEscudoDivino);
+    this._ultimoResultadoAcao = {
+      valor: curaAplicada,
+      critico: false,
+      descricao: `${this.nome} ativou Escudo Divino em ${alvo.nome}, recuperando ${curaAplicada} de vida e reforçando a próxima defesa.`,
+    };
+    return curaAplicada;
   }
 }

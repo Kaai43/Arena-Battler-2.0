@@ -15,6 +15,19 @@ export interface AtributosIniciais {
   energia: number;
 }
 
+export interface ResultadoAcao {
+  valor: number;
+  critico: boolean;
+  descricao: string;
+}
+
+export interface ResumoHabilidade {
+  nome: string;
+  custo: number;
+  descricao: string;
+  tipo: TipoHabilidadeEspecial;
+}
+
 /**
  * Classe abstrata base para todos os combatentes do RPG Arena de Batalha 2.0.
  *
@@ -30,6 +43,8 @@ export abstract class Personagem {
   protected _ataque: number;
   protected _defesa: number;
   protected _energia: number;
+  protected readonly _energiaMaxima: number;
+  protected _ultimoResultadoAcao: ResultadoAcao | null = null;
 
   constructor(atributos: AtributosIniciais) {
     if (!atributos.id.trim()) {
@@ -57,7 +72,8 @@ export abstract class Personagem {
     this._vida = this._vidaMaxima;
     this._ataque = Math.round(atributos.ataque);
     this._defesa = Math.round(atributos.defesa);
-    this._energia = Math.round(atributos.energia);
+    this._energiaMaxima = Math.round(atributos.energia);
+    this._energia = this._energiaMaxima;
   }
 
   get id(): string {
@@ -88,16 +104,37 @@ export abstract class Personagem {
     return this._energia;
   }
 
+  get energiaMaxima(): number {
+    return this._energiaMaxima;
+  }
+
+  get ultimoResultadoAcao(): ResultadoAcao | null {
+    return this._ultimoResultadoAcao ? { ...this._ultimoResultadoAcao } : null;
+  }
+
   abstract get classe(): string;
   abstract get descricao(): string;
   abstract get nomeHabilidadeEspecial(): string;
   abstract get custoHabilidadeEspecial(): number;
+  abstract get descricaoHabilidadeEspecial(): string;
 
   /**
    * Indica polimorficamente a natureza tática da habilidade especial da classe.
    */
   get tipoHabilidadeEspecial(): TipoHabilidadeEspecial {
     return "OFENSIVA";
+  }
+
+  /**
+   * Expõe nome, custo, descrição e tipo da habilidade própria para consumo na interface e batalha.
+   */
+  obterResumoHabilidade(): ResumoHabilidade {
+    return {
+      nome: this.nomeHabilidadeEspecial,
+      custo: this.custoHabilidadeEspecial,
+      descricao: this.descricaoHabilidadeEspecial,
+      tipo: this.tipoHabilidadeEspecial,
+    };
   }
 
   /**
@@ -181,7 +218,13 @@ export abstract class Personagem {
   atacar(alvo: Personagem): number {
     this.validarAcao(alvo, false);
     const danoCalculado = Math.max(1, this._ataque - Math.floor(alvo.defesa * 0.5));
-    return alvo.receberDano(danoCalculado);
+    const danoAplicado = alvo.receberDano(danoCalculado);
+    this._ultimoResultadoAcao = {
+      valor: danoAplicado,
+      critico: false,
+      descricao: `${this._nome} realizou Ataque Básico em ${alvo.nome}, causando ${danoAplicado} de dano.`,
+    };
+    return danoAplicado;
   }
 
   /**
