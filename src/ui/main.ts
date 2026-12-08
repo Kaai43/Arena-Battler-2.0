@@ -43,6 +43,18 @@ import {
   Tabuleiro,
 } from '../engine/index.js';
 
+import {
+  animarDeltaOuro,
+  criarNumeroFlutuante,
+  exibirToast,
+  vincularTooltip,
+} from './toasts.js';
+import {
+  atualizarBarraVidaComEscudo,
+  renderizarItensCombateOponente,
+  renderizarTrilhoSkills,
+} from './renderizadores.js';
+
 type TipoModo = 'DUELO' | 'SOBREVIVENCIA' | 'FANTASMAS';
 
 type ClasseDisponivel =
@@ -168,10 +180,6 @@ let velocidadeCombate: 1 | 2 = 1;
 let elementosItensTabuleiro = new Map<string, HTMLElement>();
 
 // Referências DOM
-const containerToasts = document.getElementById('container-toasts') as HTMLDivElement | null;
-const tooltipFlutuante = document.getElementById('tooltip-flutuante') as HTMLDivElement | null;
-const alertaErro = document.getElementById('alerta-erro') as HTMLDivElement | null;
-
 const telaModos = document.getElementById('tela-modos') as HTMLElement | null;
 const telaPersonalizacao = document.getElementById('tela-personalizacao') as HTMLElement | null;
 const telaCadastroDuelo = document.getElementById('tela-cadastro-duelo') as HTMLElement | null;
@@ -275,85 +283,12 @@ const barraVidaJogador = document.getElementById('barra-vida-jogador') as HTMLDi
 const barraEscudoJogador = document.getElementById('barra-escudo-jogador') as HTMLDivElement | null;
 const textoVidaJogador = document.getElementById('texto-vida-jogador') as HTMLSpanElement | null;
 const siglaHeroiArco = document.getElementById('sigla-heroi-arco') as HTMLSpanElement | null;
-const painelGoldHud = document.getElementById('painel-gold-hud') as HTMLDivElement | null;
 const incomeGoldBox = document.getElementById('income-gold-box') as HTMLSpanElement | null;
 const valorGold = document.getElementById('valor-gold') as HTMLElement | null;
 
 // ===========================================================================
-// Utilitários de UX: Toasts, Tooltips, Tema Dinâmico e Números Flutuantes
+// Tema Dinâmico e Controle de Telas
 // ===========================================================================
-
-/** Exibe notificação toast amigável (usado para exceções e eventos importantes). */
-function exibirToast(mensagem: string, ehErro = false): void {
-  if (containerToasts) {
-    const toast = document.createElement('div');
-    toast.className = ehErro ? 'toast-msg toast-erro' : 'toast-msg';
-    toast.textContent = mensagem;
-    containerToasts.appendChild(toast);
-    window.setTimeout(() => toast.remove(), 3400);
-  }
-  if (ehErro && alertaErro) {
-    alertaErro.textContent = mensagem;
-    alertaErro.hidden = false;
-    window.setTimeout(() => {
-      alertaErro.hidden = true;
-    }, 3600);
-  }
-}
-
-/** Exibe número flutuante animado (`+4g`, `-5g`, `-32`, `CRIT! -64`, `+18 Escudo`). */
-function criarNumeroFlutuante(
-  ancora: HTMLElement | null,
-  texto: string,
-  classeEstilo: string,
-): void {
-  if (!ancora) return;
-  const span = document.createElement('span');
-  span.className = `numero-flutuante ${classeEstilo}`;
-  span.textContent = texto;
-  span.style.right = `${10 + Math.floor(Math.random() * 44)}px`;
-  ancora.appendChild(span);
-  window.setTimeout(() => span.remove(), 960);
-}
-
-/** Exibe feedback flutuante de variação de ouro sobre o HUD de Ouro. */
-function animarDeltaOuro(delta: number): void {
-  if (delta === 0) return;
-  const texto = delta > 0 ? `+${delta}g` : `${delta}g`;
-  criarNumeroFlutuante(painelGoldHud, texto, delta > 0 ? 'flut-ouro-pos' : 'flut-ouro-neg');
-}
-
-/** Vincula tooltip rico instantâneo a qualquer elemento (cartas, medalhões, encontros). */
-function vincularTooltip(el: HTMLElement, titulo: string, corpo: string): void {
-  el.addEventListener('pointerenter', (ev) => {
-    if (!tooltipFlutuante) return;
-    tooltipFlutuante.innerHTML = '';
-    const strong = document.createElement('strong');
-    strong.textContent = titulo;
-    const p = document.createElement('div');
-    p.textContent = corpo;
-    tooltipFlutuante.append(strong, p);
-    tooltipFlutuante.hidden = false;
-    posicionarTooltip(ev.clientX, ev.clientY);
-  });
-  el.addEventListener('pointermove', (ev) => {
-    if (tooltipFlutuante && !tooltipFlutuante.hidden) {
-      posicionarTooltip(ev.clientX, ev.clientY);
-    }
-  });
-  el.addEventListener('pointerleave', () => {
-    if (tooltipFlutuante) tooltipFlutuante.hidden = true;
-  });
-}
-
-function posicionarTooltip(x: number, y: number): void {
-  if (!tooltipFlutuante) return;
-  const margem = 14;
-  const maxX = window.innerWidth - tooltipFlutuante.offsetWidth - margem;
-  const maxY = window.innerHeight - tooltipFlutuante.offsetHeight - margem;
-  tooltipFlutuante.style.left = `${Math.max(margem, Math.min(x + 14, maxX))}px`;
-  tooltipFlutuante.style.top = `${Math.max(margem, Math.min(y + 14, maxY))}px`;
-}
 
 /** Aplica a atmosfera dinâmica Dia/Noite respeitando a preferência manual de tema escuro. */
 function sincronizarAtmosferaDiaNoite(): void {
@@ -551,7 +486,12 @@ function renderizarCadastradosDuelo(): void {
 
 function renderizarEscolhaPersonagens(): void {
   if (recordeSobrevivenciaTopo) {
-    recordeSobrevivenciaTopo.textContent = `🏆 Recorde atual no Ranking local: ${ModoSobrevivencia.obterRecordeLocal()} vitória(s) consecutiva(s).`;
+    const ranking = ModoSobrevivencia.obterRankingLocal();
+    const topTxt =
+      ranking.length > 0
+        ? ` | Top 1: ${ranking[0].nome} (${ranking[0].vitorias} vit.)`
+        : '';
+    recordeSobrevivenciaTopo.textContent = `🏆 Recorde local: ${ModoSobrevivencia.obterRecordeLocal()} vitória(s)${topTxt}`;
   }
   if (!gradePersonagens) return;
   gradePersonagens.innerHTML = '';
@@ -592,72 +532,15 @@ function renderizarEscolhaPersonagens(): void {
 // HUD, Medalhões de Skills Passivas e Barra de Status
 // ===========================================================================
 
-function renderizarBadgesStatus(el: HTMLElement | null, p: Personagem): void {
-  if (!el) return;
-  el.innerHTML = '';
-  if (p.veneno > 0) {
-    const b = document.createElement('span');
-    b.className = 'badge-dot badge-veneno';
-    b.textContent = `☠ ${p.veneno}`;
-    el.appendChild(b);
-  }
-  if (p.queimadura > 0) {
-    const b = document.createElement('span');
-    b.className = 'badge-dot badge-queimadura';
-    b.textContent = `🔥 ${p.queimadura}`;
-    el.appendChild(b);
-  }
-  if (p.furia > 0) {
-    const b = document.createElement('span');
-    b.className = 'badge-dot badge-furia';
-    b.textContent = `💢 +${p.furia}`;
-    el.appendChild(b);
-  }
-}
-
 function atualizarBarraVidaJogador(): void {
   if (!jogadorAtual) return;
-  const pctVida = Math.max(0, Math.min(100, (jogadorAtual.vida / jogadorAtual.vidaMaxima) * 100));
-  const pctEscudo = Math.max(0, Math.min(100, (jogadorAtual.escudo / jogadorAtual.vidaMaxima) * 100));
-  if (barraVidaJogador) barraVidaJogador.style.width = `${pctVida}%`;
-  if (barraEscudoJogador) barraEscudoJogador.style.width = `${pctEscudo}%`;
-  if (textoVidaJogador) {
-    const escTxt = jogadorAtual.escudo > 0 ? ` (+${jogadorAtual.escudo} Escudo)` : '';
-    textoVidaJogador.textContent = `${jogadorAtual.vida} / ${jogadorAtual.vidaMaxima}${escTxt}`;
-  }
-  renderizarBadgesStatus(badgesStatusJogador, jogadorAtual);
-}
-
-function renderizarTrilhoSkills(
-  container: HTMLElement | null,
-  skills: readonly SkillPassiva[],
-  pulsandoIds: readonly string[] = [],
-): void {
-  if (!container) return;
-  container.innerHTML = '';
-  if (skills.length === 0) {
-    const vazio = document.createElement('span');
-    vazio.className = 'texto-suave';
-    vazio.textContent = 'Nenhuma ainda (visite o Grão-Mestre ou vença PvE Ouro)';
-    container.appendChild(vazio);
-    return;
-  }
-
-  const setPulso = new Set(pulsandoIds);
-  for (const skill of skills) {
-    const med = document.createElement('div');
-    med.className = `medalhao-skill raridade-${skill.raridade}`;
-    if (setPulso.has(skill.id)) {
-      med.classList.add('pulsando');
-    }
-    med.textContent = skill.icone;
-    vincularTooltip(
-      med,
-      `${skill.icone} ${skill.nome} (${skill.raridade})`,
-      `Foco: ${skill.foco} • Gatilho: ${skill.gatilho}\n${skill.efeito}`,
-    );
-    container.appendChild(med);
-  }
+  atualizarBarraVidaComEscudo(
+    jogadorAtual,
+    barraVidaJogador,
+    barraEscudoJogador,
+    textoVidaJogador,
+    badgesStatusJogador,
+  );
 }
 
 function renderizarHUD(): void {
@@ -1352,34 +1235,20 @@ function prepararCombateDeEncontro(encontro: EncontroCombate): void {
   if (!jogadorAtual) return;
 
   if (encontro.ehFantasmaPvP) {
-    const locais = ModoArenaFantasmas.listarFantasmasLocais();
-    if (locais.length > 0) {
-      const escolhido = locais[Math.floor(Math.random() * locais.length)];
-      const ghost = reconstruirFantasmaDeSnapshot(escolhido);
-      prepararCombateDireto(
-        ghost.personagem,
-        {
-          titulo: `👻 ${encontro.titulo} — ${ghost.personagem.nome}`,
-          raridadeRecompensa: encontro.raridadeRecompensa,
-          recompensaOuro: encontro.recompensaOuro,
-          concedeSkill: encontro.concedeSkill,
-          ehFantasmaPvP: true,
-          skillsInimigo: ghost.skills,
-        },
-        ghost.itens,
-      );
-      return;
-    }
-
-    const rival = new Vampiro(`fantasma-padrao-${Date.now()}`, 'Fantasma Carmesim');
-    prepararCombateDireto(rival, {
-      titulo: `👻 ${encontro.titulo}`,
-      raridadeRecompensa: encontro.raridadeRecompensa,
-      recompensaOuro: encontro.recompensaOuro,
-      concedeSkill: encontro.concedeSkill,
-      ehFantasmaPvP: true,
-      skillsInimigo: CatalogoSkills.sortearSkills(2),
-    });
+    const escolhido = ModoArenaFantasmas.sortearFantasmaOponente();
+    const ghost = reconstruirFantasmaDeSnapshot(escolhido);
+    prepararCombateDireto(
+      ghost.personagem,
+      {
+        titulo: `👻 ${encontro.titulo} — ${ghost.personagem.nome}`,
+        raridadeRecompensa: encontro.raridadeRecompensa,
+        recompensaOuro: encontro.recompensaOuro,
+        concedeSkill: encontro.concedeSkill,
+        ehFantasmaPvP: true,
+        skillsInimigo: ghost.skills,
+      },
+      ghost.itens,
+    );
     return;
   }
 
@@ -1450,50 +1319,18 @@ function atualizarUICombateTicks(
 ): void {
   if (!motorTicksAtual) return;
   const inimigo = motorTicksAtual.inimigo;
-  const pctVida = Math.max(0, Math.min(100, (inimigo.vida / inimigo.vidaMaxima) * 100));
-  const pctEsc = Math.max(0, Math.min(100, (inimigo.escudo / inimigo.vidaMaxima) * 100));
-  if (barraVidaOponente) barraVidaOponente.style.width = `${pctVida}%`;
-  if (barraEscudoOponente) barraEscudoOponente.style.width = `${pctEsc}%`;
-  if (textoVidaOponente) {
-    const esc = inimigo.escudo > 0 ? ` (+${inimigo.escudo} Escudo)` : '';
-    textoVidaOponente.textContent = `${inimigo.vida} / ${inimigo.vidaMaxima}${esc}`;
-  }
+  atualizarBarraVidaComEscudo(
+    inimigo,
+    barraVidaOponente,
+    barraEscudoOponente,
+    textoVidaOponente,
+    badgesStatusOponente,
+  );
   if (statusOponente) {
     statusOponente.textContent = `Atq ${inimigo.ataque} • Def ${inimigo.defesa} • Haste ${inimigo.aceleracao}`;
   }
-  renderizarBadgesStatus(badgesStatusOponente, inimigo);
   atualizarBarraVidaJogador();
-
-  if (itensOponenteEl) {
-    itensOponenteEl.innerHTML = '';
-    for (const est of itensInimigo) {
-      const card = document.createElement('div');
-      card.className = 'card-item-combate';
-      if (est.disparouNesteTick) card.classList.add('disparando');
-      if (est.congeladoRestante > 0) card.classList.add('congelado');
-
-      const topo = document.createElement('strong');
-      topo.textContent = est.item.nome;
-
-      const tempo = document.createElement('span');
-      tempo.className = 'texto-suave';
-      tempo.textContent =
-        est.congeladoRestante > 0
-          ? `❄ Congelado (${est.congeladoRestante.toFixed(1)}s)`
-          : `${est.tempoRestante.toFixed(1)}s / ${est.tempoRecarga.toFixed(1)}s`;
-
-      const barra = document.createElement('div');
-      barra.className = 'barra-cooldown';
-      const fill = document.createElement('div');
-      fill.className = 'barra-cooldown-fill';
-      const prog = Math.max(0, Math.min(100, (1 - est.tempoRestante / est.tempoRecarga) * 100));
-      fill.style.width = `${prog}%`;
-      barra.appendChild(fill);
-
-      card.append(topo, tempo, barra);
-      itensOponenteEl.appendChild(card);
-    }
-  }
+  renderizarItensCombateOponente(itensOponenteEl, itensInimigo);
 
   for (const est of itensJogador) {
     const el = elementosItensTabuleiro.get(est.instanciaId);
@@ -1605,6 +1442,12 @@ function finalizarPosCombate(vencedor: Personagem | null): void {
     if (modoSelecionado?.tipo === 'SOBREVIVENCIA') {
       vitoriasSobrevivencia += 1;
       ModoSobrevivencia.atualizarRecordeLocal(vitoriasSobrevivencia);
+      ModoSobrevivencia.registrarNoRankingLocal({
+        nome: jogadorAtual.nome,
+        classe: jogadorAtual.classe,
+        vitorias: vitoriasSobrevivencia,
+        dataIso: new Date().toISOString().slice(0, 10),
+      });
     }
   } else {
     if (combateConfigAtual.ehFantasmaPvP) {
