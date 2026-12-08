@@ -323,7 +323,7 @@ export class GeradorDeEncontros {
     return new EncontroLojista({
       id: 'enc_01_mercador_classe',
       titulo: 'Mercador de Classe',
-      nomeLojista: ' Cassian',
+      nomeLojista: 'Cassian',
       subtitulo: 'Itens da sua Classe + Neutros',
       descricao:
         'Vende 3 itens compatíveis com sua classe. Comprar cópia faz upgrade automático!',
@@ -360,7 +360,7 @@ export class GeradorDeEncontros {
     return new EncontroLojista({
       id: 'enc_03_liquidacao',
       titulo: 'Bazar de Liquidação',
-      nomeLojista: 'Zed, oLiquidante',
+      nomeLojista: 'Zed, o Liquidante',
       subtitulo: 'Tudo com 40% de Desconto',
       descricao: 'Todos os itens custam 40% menos Ouro, mas o reroll está desativado.',
       icone: '🏷',
@@ -450,8 +450,7 @@ export class GeradorDeEncontros {
           id: 'montanha_emboscada',
           titulo: 'Enfrentar Guardião da Montanha (PvE Extra)',
           descricao: 'Luta imediata! Vitória concede +6g, +10 Vida Máxima e 1 Skill Passiva!',
-          executar: ({ personagem }) => {
-            personagem.ganharVidaMaximaPermanente(10);
+          executar: () => {
             return {
               mensagem: 'Emboscada iniciada contra o Cavaleiro Sombrio!',
               deltaOuro: 0,
