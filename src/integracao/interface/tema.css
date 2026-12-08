@@ -1,0 +1,60 @@
+/*
+ * Tema do Modo Duelo (placeholder neutro).
+ * Troque apenas este arquivo para mudar cores, fontes, espaçamentos e bordas.
+ */
+:root {
+  --cor-fundo: #f3f4f6;
+  --cor-superficie: #ffffff;
+  --cor-superficie-alt: #e5e7eb;
+  --cor-texto: #111827;
+  --cor-texto-suave: #4b5563;
+  --cor-borda: #d1d5db;
+  --cor-primaria: #1f2937;
+  --cor-primaria-hover: #374151;
+  --cor-texto-sobre-primaria: #ffffff;
+  --cor-secundaria: #e5e7eb;
+  --cor-texto-sobre-secundaria: #111827;
+  --cor-vida: #4b5563;
+  --cor-mana: #9ca3af;
+  --cor-erro: #991b1b;
+  --cor-erro-fundo: #fee2e2;
+  --cor-erro-borda: #fca5a5;
+  --cor-destaque: #e5e7eb;
+  --cor-placeholder-fundo: #e5e7eb;
+  --cor-placeholder-borda: #9ca3af;
+  --cor-placeholder-texto: #6b7280;
+
+  --fonte-base: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, sans-serif;
+  --tamanho-fonte-pequeno: 0.8rem;
+  --tamanho-fonte-base: 1rem;
+  --tamanho-fonte-medio: 1.1rem;
+  --tamanho-fonte-titulo: 1.4rem;
+  --tamanho-fonte-titulo-grande: 2rem;
+  --peso-normal: 400;
+  --peso-medio: 500;
+  --peso-forte: 600;
+
+  --espaco-xxs: 0.25rem;
+  --espaco-xs: 0.5rem;
+  --espaco-sm: 0.75rem;
+  --espaco-md: 1rem;
+  --espaco-lg: 1.5rem;
+  --espaco-xl: 2rem;
+
+  --raio-sm: 4px;
+  --raio-md: 6px;
+  --raio-lg: 10px;
+
+  --borda-fina: 1px solid var(--cor-borda);
+  --borda-erro: 1px solid var(--cor-erro-borda);
+  --borda-placeholder: 1px dashed var(--cor-placeholder-borda);
+
+  --largura-maxima: 1100px;
+  --largura-painel: 360px;
+  --altura-log: 16rem;
+  --largura-placeholder: 128px;
+  --altura-placeholder: 128px;
+  --largura-placeholder-arena: 320px;
+  --altura-placeholder-arena: 180px;
+}

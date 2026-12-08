@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arena de Batalha 2.0 — Modo Duelo</title>
+    <link rel="stylesheet" href="./tema.css" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <header class="cabecalho-app">
+      <h1>Arena de Batalha 2.0</h1>
+      <p>Modo Duelo local — dois jogadores no mesmo computador</p>
+    </header>
+
+    <main id="app">
+      <!-- Tela MENU: o designer pode trocar título, textos e o placeholder da arte. -->
+      <section data-tela="menu" class="tela tela-menu" aria-labelledby="titulo-menu">
+        <h2 id="titulo-menu">Menu</h2>
+        <p class="texto-instrucao">
+          Crie dois personagens e dispute uma batalha por turnos na mesma tela.
+        </p>
+        <div
+          class="placeholder-imagem placeholder-imagem--arena"
+          data-tamanho="320x180"
+        >
+          arena 320×180 — placeholder
+        </div>
+        <button id="btn-iniciar" type="button" class="botao-principal">
+          Novo duelo
+        </button>
+      </section>
+
+      <!-- Tela CRIAÇÃO: o designer pode trocar a lista de etapas e o layout do painel. -->
+      <section
+        data-tela="criacao"
+        class="tela tela-criacao"
+        aria-labelledby="titulo-criacao"
+        hidden
+      >
+        <h2 id="titulo-criacao">Criação de personagem</h2>
+        <p id="indicador-jogador" class="indicador-jogador">Jogador 1 de 2</p>
+
+        <ol id="lista-etapas" class="lista-etapas">
+          <li data-etapa="1">Nome e classe</li>
+          <li data-etapa="2">Distribuição de pontos</li>
+          <li data-etapa="3">Escolha de ataques</li>
+          <li data-etapa="4">Resumo e confirmação</li>
+        </ol>
+
+        <div class="criacao-conteudo">
+          <div id="conteudo-criacao" class="conteudo-criacao"></div>
+          <aside
+            id="painel-criacao"
+            class="painel-personagem"
+            aria-label="Painel do personagem em criação"
+          ></aside>
+        </div>
+      </section>
+
+      <!-- Tela ARENA: o designer pode trocar a ordem dos painéis e o estilo do log. -->
+      <section
+        data-tela="arena"
+        class="tela tela-arena"
+        aria-labelledby="titulo-arena"
+        hidden
+      >
+        <h2 id="titulo-arena">Arena</h2>
+        <p id="indicador-turno" class="indicador-turno" aria-live="polite"></p>
+
+        <div class="arena-paineis">
+          <div
+            id="painel-jogador-1"
+            class="painel-personagem"
+            aria-label="Painel do jogador 1"
+          ></div>
+          <div
+            id="painel-jogador-2"
+            class="painel-personagem"
+            aria-label="Painel do jogador 2"
+          ></div>
+        </div>
+
+        <section class="secao-acoes" aria-labelledby="titulo-acoes">
+          <h3 id="titulo-acoes">Ações do turno</h3>
+          <div id="acoes-turno" class="acao-turno"></div>
+        </section>
+
+        <section class="secao-log" aria-labelledby="titulo-log">
+          <h3 id="titulo-log">Registro de combate</h3>
+          <ol id="log-combate" class="log-combate" aria-live="polite"></ol>
+        </section>
+      </section>
+
+      <!-- Tela RESULTADO: o designer pode trocar o destaque do vencedor. -->
+      <section
+        data-tela="resultado"
+        class="tela tela-resultado"
+        aria-labelledby="titulo-resultado"
+        hidden
+      >
+        <h2 id="titulo-resultado">Resultado</h2>
+        <div
+          class="placeholder-imagem placeholder-imagem--vencedor"
+          data-tamanho="128x128"
+        >
+          vencedor 128×128 — placeholder
+        </div>
+        <p id="texto-resultado" class="texto-resultado" aria-live="polite"></p>
+        <div class="acoes-resultado">
+          <button id="btn-revanche" type="button" class="botao-principal">
+            Revanche
+          </button>
+          <button id="btn-novo-duelo" type="button" class="botao-secundario">
+            Novo duelo
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <div
+      id="mensagens-erro"
+      class="mensagem-erro"
+      role="alert"
+      aria-live="polite"
+      hidden
+    ></div>
+  </body>
+</html>

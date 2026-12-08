@@ -5,9 +5,10 @@
   "type": "module",
   "description": "Arena de Batalha 2.0 - RPG web em TypeScript, HTML e CSS puros.",
   "scripts": {
-    "build": "tsc && node scripts/copy-static.mjs",
+    "build": "tsc && node scripts/copy-static.mjs && node scripts/copy-duelo.mjs",
+    "build:duelo": "tsc && node scripts/copy-duelo.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "tsc && node dist/tests/arena.test.js"
+    "test": "tsc && node dist/tests/arena.test.js && node dist/tests/d3lwin.run.js"
   },
   "devDependencies": {
     "typescript": "^5.9.3"
