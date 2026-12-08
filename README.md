@@ -1,12 +1,12 @@
-# Arena de Batalha 2.0
+# Masmorras IAvantes
 
 *Trabalho de Programação Orientada a Objetos - IFPI - Curso de ADS - Prof. Ely*
 
-![Cenário principal — Arena de Batalha 2.0](./Tela-Limpa.jpeg)
+![Cenário principal — Masmorras IAvantes](./Tela-Limpa.jpeg)
 
 ## 1. Identificação
 
-**Jogo:** Arena de Batalha 2.0 (repositório: <https://github.com/Kaai43/Arena-Battler-2.0>)
+**Jogo:** Masmorras IAvantes (repositório: <https://github.com/Kaai43/Arena-Battler-2.0>)
 
 | Integrante | Usuário GitHub |
 |---|---|

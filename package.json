@@ -1,9 +1,9 @@
 {
-  "name": "arena-batalha-2.0",
+  "name": "masmorras-iavantes",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Arena de Batalha 2.0 - RPG web em TypeScript, HTML e CSS puros.",
+  "description": "Masmorras IAvantes - RPG estratégico de turnos em TypeScript, HTML e CSS puros.",
   "scripts": {
     "build": "tsc && node scripts/copy-static.mjs && node scripts/copy-duelo.mjs",
     "build:duelo": "tsc && node scripts/copy-duelo.mjs",
