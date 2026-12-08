@@ -345,6 +345,11 @@ export class Tabuleiro {
       skillsAtivadas.push(barganha.id);
     }
 
+    // Hook onSell por item: vender Consumivel concede +2 Vida Máxima permanente
+    if (itemRemovido.possuiTag('Consumivel')) {
+      personagem.ganharVidaMaximaPermanente(2);
+    }
+
     // Hook econômico: itens com tag Propriedade guardados na mochila valorizam +1g a cada venda
     for (const guardado of this._inventarioBau) {
       if (guardado.item.possuiTag('Propriedade')) {

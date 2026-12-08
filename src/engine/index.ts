@@ -54,3 +54,4 @@ export { ModoBatalha } from './ModoBatalha.js';
 export { ModoDuelo } from './ModoDuelo.js';
 export { ModoArenaFantasmas } from './ModoArenaFantasmas.js';
 export { ModoSobrevivencia } from './ModoSobrevivencia.js';
+export type { EntradaRankingSobrevivencia } from './ModoSobrevivencia.js';
