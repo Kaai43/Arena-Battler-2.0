@@ -167,27 +167,47 @@ export class MapaDungeon {
   }
 
   /**
-   * Valida cantos, pontos médios das bordas e centro do jogador contra as paredes reais da imagem.
+   * Valida a área interna do jogador contra as paredes reais e áreas pretas bloqueadas da imagem.
    */
   podeOcupar(posicao: Coordenada, tamanhoJogador: number): boolean {
     if (!Number.isFinite(tamanhoJogador) || tamanhoJogador <= 0) {
       return false;
     }
 
-    const metade = tamanhoJogador / 2;
+    const margem = Math.min(5, tamanhoJogador * 0.22);
+    const x0 = posicao.x + margem;
+    const y0 = posicao.y + margem;
+    const x1 = posicao.x + tamanhoJogador - margem;
+    const y1 = posicao.y + tamanhoJogador - margem;
+    const xm = posicao.x + tamanhoJogador / 2;
+    const ym = posicao.y + tamanhoJogador / 2;
+
     const pontos = [
-      posicao,
-      new Coordenada(posicao.x + tamanhoJogador, posicao.y),
-      new Coordenada(posicao.x, posicao.y + tamanhoJogador),
-      new Coordenada(posicao.x + tamanhoJogador, posicao.y + tamanhoJogador),
-      new Coordenada(posicao.x + metade, posicao.y),
-      new Coordenada(posicao.x + metade, posicao.y + tamanhoJogador),
-      new Coordenada(posicao.x, posicao.y + metade),
-      new Coordenada(posicao.x + tamanhoJogador, posicao.y + metade),
-      new Coordenada(posicao.x + metade, posicao.y + metade),
+      new Coordenada(x0, y0),
+      new Coordenada(x1, y0),
+      new Coordenada(x0, y1),
+      new Coordenada(x1, y1),
+      new Coordenada(xm, y0),
+      new Coordenada(xm, y1),
+      new Coordenada(x0, ym),
+      new Coordenada(x1, ym),
+      new Coordenada(xm, ym),
     ];
 
     return pontos.every((ponto) => this.pontoCaminhavel(ponto));
+  }
+
+  /**
+   * Calcula o progresso espacial (0 a 1) do jogador desde o início até a sala final do chefe.
+   */
+  calcularProgressoMapa(posicao: Coordenada): number {
+    const distanciaTotal = Math.max(
+      1,
+      this._inicio.calcularDistancia(this._centroAreaFinal)
+    );
+    const distanciaRestante = posicao.calcularDistancia(this._centroAreaFinal);
+    const progresso = 1 - distanciaRestante / distanciaTotal;
+    return Math.min(1, Math.max(0, progresso));
   }
 
   /**

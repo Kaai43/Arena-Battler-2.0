@@ -10,6 +10,7 @@ import {
   ModoDuelo,
   TipoAcaoJogador,
 } from "../../domain/modes/ModoDuelo.js";
+import { ModoDueloPvP } from "../../domain/modes/ModoDueloPvP.js";
 import {
   CatalogoAtaquesDungeon,
 } from "../../domain/dungeon/AtaquesDungeon.js";
@@ -43,8 +44,15 @@ export class BatalhaView {
   private readonly _aoVoltarMenu: () => void;
 
   private _modoDuelo: ModoDuelo | null = null;
+  private _modoPvP: ModoDueloPvP | null = null;
+  private _ultimoCadastroPvP: {
+    nomeEsq: string;
+    classeEsq: string;
+    nomeDir: string;
+    classeDir: string;
+  } | null = null;
   private _ultimaFabricaJogador: FabricaClasse | null = null;
-  private _origem: "duelo" | "dungeon" = "duelo";
+  private _origem: "duelo" | "dungeon" | "pvp" = "duelo";
   private _acaoSelecionada: TipoAcaoJogador = "ATAQUE_BASICO";
   private _velocidade: 1 | 2 = 1;
   private _bloqueado = false;
@@ -59,6 +67,9 @@ export class BatalhaView {
   private _aoAlternarModoAutomatico: ((ativo: boolean) => void) | null = null;
   private _timerAutomatico: number | null = null;
   private _botoesAcao = new Map<TipoAcaoJogador, HTMLButtonElement>();
+  private _grupoBotoesEl: HTMLElement | null = null;
+  private _bannerTurnoPvPEl: HTMLElement | null = null;
+  private _pvpCardDireitaEl: HTMLElement | null = null;
 
   private _palcoEl: HTMLElement | null = null;
   private _svgMira: SVGSVGElement | null = null;
@@ -120,6 +131,218 @@ export class BatalhaView {
       progressao.aliadosVivos
     );
     this.renderizarArena();
+  }
+
+  /**
+   * Exibe a tela de cadastro de 2 jogadores locais (Esquerda vs Direita) para o Duelo 1v1 sem bot.
+   */
+  montarRegistroPvP(): void {
+    this.limparTimersEListeners();
+    this._modoDuelo = null;
+    this._modoPvP = null;
+    this._origem = "pvp";
+
+    const secao = document.createElement("section");
+    secao.className = "batalha-selecao pvp-registro";
+    secao.setAttribute("aria-label", "Cadastro de Jogadores — Duelo 1v1 Local");
+
+    const topo = document.createElement("div");
+    topo.className = "batalha-topo";
+
+    const titulo = document.createElement("h2");
+    titulo.className = "secao-titulo";
+    titulo.textContent = "Duelo 1v1 Local — Cadastro de Lutadores";
+
+    const btnVoltar = document.createElement("button");
+    btnVoltar.type = "button";
+    btnVoltar.className = "btn-secundario";
+    btnVoltar.textContent = "Voltar aos Modos";
+    btnVoltar.addEventListener("click", () => {
+      this.desmontar();
+      this._aoVoltarMenu();
+    });
+    topo.append(titulo, btnVoltar);
+
+    const subtitulo = document.createElement("p");
+    subtitulo.className = "pvp-subtitulo";
+    subtitulo.textContent =
+      "Dois jogadores no mesmo computador: cadastre o personagem da Esquerda e o da Direita. Os turnos alternam entre os dois sem bot.";
+
+    const erroBox = document.createElement("div");
+    erroBox.className = "alerta-erro";
+    erroBox.setAttribute("role", "alert");
+    erroBox.hidden = true;
+    this._erroBatalhaEl = erroBox;
+
+    const classesDisponiveis = [
+      { id: "guerreiro", rotulo: "Guerreiro" },
+      { id: "mago", rotulo: "Mago" },
+      { id: "arqueiro", rotulo: "Arqueiro" },
+      { id: "paladino", rotulo: "Paladino" },
+      { id: "clerigo", rotulo: "Clérigo" },
+    ];
+
+    const criarColunaJogador = (
+      lado: "ESQUERDA" | "DIREITA",
+      nomePadrao: string,
+      classePadrao: string
+    ): {
+      coluna: HTMLElement;
+      inputNome: HTMLInputElement;
+      selectClasse: HTMLSelectElement;
+    } => {
+      const coluna = document.createElement("div");
+      coluna.className = "pvp-coluna";
+
+      const cabecalho = document.createElement("h3");
+      cabecalho.className = "classe-nome";
+      cabecalho.textContent =
+        lado === "ESQUERDA" ? "Jogador 1 (Esquerda)" : "Jogador 2 (Direita)";
+
+      const campoNome = document.createElement("label");
+      campoNome.className = "pvp-campo";
+      const lblNome = document.createElement("span");
+      lblNome.textContent = "Nome do Personagem";
+      const inputNome = document.createElement("input");
+      inputNome.type = "text";
+      inputNome.maxLength = 24;
+      inputNome.value = nomePadrao;
+      inputNome.placeholder = "Digite o nome";
+      inputNome.id = lado === "ESQUERDA" ? "pvp-nome-esquerda" : "pvp-nome-direita";
+      campoNome.append(lblNome, inputNome);
+
+      const campoClasse = document.createElement("label");
+      campoClasse.className = "pvp-campo";
+      const lblClasse = document.createElement("span");
+      lblClasse.textContent = "Classe";
+      const selectClasse = document.createElement("select");
+      selectClasse.id = lado === "ESQUERDA" ? "pvp-classe-esquerda" : "pvp-classe-direita";
+      for (const cls of classesDisponiveis) {
+        const opt = document.createElement("option");
+        opt.value = cls.id;
+        opt.textContent = cls.rotulo;
+        if (cls.id === classePadrao) {
+          opt.selected = true;
+        }
+        selectClasse.append(opt);
+      }
+      campoClasse.append(lblClasse, selectClasse);
+
+      const preview = document.createElement("div");
+      preview.className = "pvp-preview";
+
+      const atualizarPreview = (): void => {
+        const amostra = this.instanciarPersonagemPvP(
+          inputNome.value.trim() || nomePadrao,
+          selectClasse.value,
+          `preview-${lado}`
+        );
+        const hab = amostra.obterResumoHabilidade();
+        preview.innerHTML = "";
+        const img = document.createElement("img");
+        img.className = "pvp-preview-img";
+        img.src = `./personagens/${selectClasse.value}.png`;
+        img.alt = amostra.classe;
+        const info = document.createElement("div");
+        info.className = "pvp-preview-info";
+        const stats = document.createElement("p");
+        stats.className = "selecao-atributos-linha";
+        stats.textContent = `VID ${amostra.vidaMaxima} · ATQ ${amostra.ataque} · DEF ${amostra.defesa} · MANA ${amostra.energiaMaxima}`;
+        const habEl = document.createElement("p");
+        habEl.className = "classe-descricao";
+        habEl.textContent = `Especial: ${hab.nome} (${hab.custo} mana) — ${hab.descricao}`;
+        info.append(stats, habEl);
+        preview.append(img, info);
+      };
+
+      selectClasse.addEventListener("change", atualizarPreview);
+      atualizarPreview();
+
+      coluna.append(cabecalho, campoNome, campoClasse, preview);
+      return { coluna, inputNome, selectClasse };
+    };
+
+    const esq = criarColunaJogador(
+      "ESQUERDA",
+      this._ultimoCadastroPvP?.nomeEsq ?? "Jogador 1",
+      this._ultimoCadastroPvP?.classeEsq ?? "guerreiro"
+    );
+    const dir = criarColunaJogador(
+      "DIREITA",
+      this._ultimoCadastroPvP?.nomeDir ?? "Jogador 2",
+      this._ultimoCadastroPvP?.classeDir ?? "mago"
+    );
+
+    const grid = document.createElement("div");
+    grid.className = "pvp-registro-grid";
+    grid.append(esq.coluna, dir.coluna);
+
+    const acoes = document.createElement("div");
+    acoes.className = "pvp-registro-acoes";
+    const btnIniciar = document.createElement("button");
+    btnIniciar.type = "button";
+    btnIniciar.id = "btn-iniciar-pvp";
+    btnIniciar.className = "btn-menu";
+    btnIniciar.textContent = "Iniciar Duelo 1v1";
+    btnIniciar.addEventListener("click", () => {
+      try {
+        const nomeEsq = esq.inputNome.value.trim();
+        const nomeDir = dir.inputNome.value.trim();
+        if (!nomeEsq || !nomeDir) {
+          throw new Error("Preencha o nome dos dois personagens antes de iniciar o Duelo 1v1.");
+        }
+        this._ultimoCadastroPvP = {
+          nomeEsq,
+          classeEsq: esq.selectClasse.value,
+          nomeDir,
+          classeDir: dir.selectClasse.value,
+        };
+        const p1 = this.instanciarPersonagemPvP(nomeEsq, esq.selectClasse.value, "pvp-esquerda");
+        const p2 = this.instanciarPersonagemPvP(nomeDir, dir.selectClasse.value, "pvp-direita");
+        this.iniciarDueloPvP(p1, p2);
+      } catch (erro: unknown) {
+        this.exibirErro(erro);
+      }
+    });
+    acoes.append(btnIniciar);
+
+    secao.append(topo, subtitulo, erroBox, grid, acoes);
+    this._container.replaceChildren(secao);
+  }
+
+  private instanciarPersonagemPvP(
+    nome: string,
+    classeId: string,
+    id: string
+  ): Personagem {
+    switch (classeId) {
+      case "mago":
+        return new Mago(nome, id);
+      case "arqueiro":
+        return new Arqueiro(nome, id);
+      case "paladino":
+        return new Paladino(nome, id);
+      case "clerigo":
+        return new Clerigo(nome, id);
+      default:
+        return new Guerreiro(nome, id);
+    }
+  }
+
+  /**
+   * Inicia um Duelo 1v1 local (Jogador Esquerda vs Jogador Direita) alternando turnos humanos.
+   */
+  iniciarDueloPvP(jogadorEsquerda: Personagem, jogadorDireita: Personagem): void {
+    this.limparTimersEListeners();
+    this._origem = "pvp";
+    this._modoDuelo = null;
+    this._progressaoDungeon = null;
+    this._aoFinalizarDungeon = null;
+    this._encontroBoss = false;
+    this._modoAutomaticoAtivo = false;
+    this._acaoSelecionada = "ATAQUE_BASICO";
+    this._modoPvP = new ModoDueloPvP(jogadorEsquerda, jogadorDireita);
+    this.renderizarArenaPvP();
   }
 
   /**
@@ -207,12 +430,16 @@ export class BatalhaView {
   desmontar(): void {
     this.limparTimersEListeners();
     this._modoDuelo = null;
+    this._modoPvP = null;
     this._progressaoDungeon = null;
     this._aoFinalizarDungeon = null;
     this._aoAlternarModoAutomatico = null;
     this._modoAutomaticoAtivo = false;
     this._aliadoCardsMap.clear();
     this._botoesAcao.clear();
+    this._grupoBotoesEl = null;
+    this._bannerTurnoPvPEl = null;
+    this._pvpCardDireitaEl = null;
   }
 
   private limparTimersEListeners(): void {
@@ -264,6 +491,226 @@ export class BatalhaView {
       this.montarSelecaoClasse();
       this.exibirErro(erro);
     }
+  }
+
+  private renderizarArenaPvP(): void {
+    if (!this._modoPvP) {
+      return;
+    }
+
+    const modo = this._modoPvP;
+    const wrapper = document.createElement("section");
+    wrapper.className = "arena-batalha";
+    wrapper.setAttribute("aria-label", "Arena Duelo 1v1 Local");
+
+    const barraTopo = document.createElement("div");
+    barraTopo.className = "batalha-topo";
+
+    const titulo = document.createElement("h2");
+    titulo.className = "secao-titulo";
+    titulo.textContent = "Duelo 1v1 Local (Jogador vs Jogador)";
+
+    const controlesTopo = document.createElement("div");
+    controlesTopo.className = "batalha-controles-topo";
+
+    const btnCadastro = document.createElement("button");
+    btnCadastro.type = "button";
+    btnCadastro.className = "btn-velocidade";
+    btnCadastro.textContent = "Trocar Lutadores";
+    btnCadastro.addEventListener("click", () => this.montarRegistroPvP());
+
+    const btnVoltar = document.createElement("button");
+    btnVoltar.type = "button";
+    btnVoltar.className = "btn-secundario";
+    btnVoltar.textContent = "Voltar aos Modos";
+    btnVoltar.addEventListener("click", () => {
+      this.desmontar();
+      this._aoVoltarMenu();
+    });
+
+    controlesTopo.append(btnCadastro, btnVoltar);
+    barraTopo.append(titulo, controlesTopo);
+
+    const bannerTurno = document.createElement("div");
+    bannerTurno.className = "pvp-turno-banner";
+    bannerTurno.setAttribute("role", "status");
+    this._bannerTurnoPvPEl = bannerTurno;
+
+    const erroBox = document.createElement("div");
+    erroBox.className = "alerta-erro";
+    erroBox.setAttribute("role", "alert");
+    erroBox.hidden = true;
+    this._erroBatalhaEl = erroBox;
+
+    const palco = document.createElement("div");
+    palco.className = "batalha-palco cenario-tela-limpa";
+    palco.dataset.velocidade = String(this._velocidade);
+    this._palcoEl = palco;
+
+    const colunaEsquerda = document.createElement("div");
+    colunaEsquerda.className = "lado-jogador";
+    const cardEsquerda = this.criarCardCombatente(modo.jogadorEsquerda, true);
+    cardEsquerda.classList.add("combatente-pvp-esquerda");
+    this._jogadorCardEl = cardEsquerda;
+    colunaEsquerda.append(cardEsquerda);
+
+    const colunaDireita = document.createElement("div");
+    colunaDireita.className = "lado-inimigos";
+    const cardDireita = this.criarCardCombatente(modo.jogadorDireita, true);
+    cardDireita.classList.add("combatente-inimigo", "combatente-pvp-direita");
+    this._pvpCardDireitaEl = cardDireita;
+    this._inimigoCardsMap.clear();
+    this._inimigoCardsMap.set(modo.jogadorDireita, cardDireita);
+    colunaDireita.append(cardDireita);
+
+    const svgMira = this.criarOverlayMira();
+    this._svgMira = svgMira;
+    palco.append(colunaEsquerda, colunaDireita, svgMira);
+
+    const bannerFim = document.createElement("div");
+    bannerFim.className = "banner-fim-batalha";
+    bannerFim.hidden = true;
+    this._bannerFimEl = bannerFim;
+
+    const painelAcoes = document.createElement("div");
+    painelAcoes.className = "painel-acoes";
+    const grupoBotoes = document.createElement("div");
+    grupoBotoes.className = "acoes-botoes";
+    this._grupoBotoesEl = grupoBotoes;
+    const dica = document.createElement("p");
+    dica.className = "dica-mira";
+    this._dicaMiraEl = dica;
+    painelAcoes.append(grupoBotoes, dica);
+
+    const painelLog = document.createElement("div");
+    painelLog.className = "painel-log";
+    const tituloLog = document.createElement("h3");
+    tituloLog.className = "log-titulo";
+    tituloLog.textContent = "Registro do Duelo 1v1";
+    const listaLog = document.createElement("ul");
+    listaLog.className = "log-lista";
+    this._logListaEl = listaLog;
+    painelLog.append(tituloLog, listaLog);
+
+    wrapper.append(
+      barraTopo,
+      bannerTurno,
+      erroBox,
+      palco,
+      bannerFim,
+      painelAcoes,
+      painelLog
+    );
+    this._container.replaceChildren(wrapper);
+
+    this.conectarMiraPvP(cardEsquerda, "ESQUERDA");
+    this.conectarMiraPvP(cardDireita, "DIREITA");
+    this.atualizarInterfaceTurnoPvP();
+
+    this.registrarLog(
+      `Duelo 1v1 iniciado: ${modo.jogadorEsquerda.nome} (${modo.jogadorEsquerda.classe}) vs ${modo.jogadorDireita.nome} (${modo.jogadorDireita.classe}). Turno da Esquerda!`
+    );
+  }
+
+  private conectarMiraPvP(card: HTMLElement, lado: "ESQUERDA" | "DIREITA"): void {
+    card.addEventListener("pointerdown", (evento: PointerEvent) => {
+      if (
+        this._bloqueado ||
+        !this._modoPvP ||
+        this._modoPvP.finalizado ||
+        this._modoPvP.ladoTurno !== lado
+      ) {
+        return;
+      }
+      evento.preventDefault();
+      this._arrastandoMira = true;
+      this.limparErro();
+      this.atualizarDesenhoMira(evento.clientX, evento.clientY);
+
+      window.addEventListener("pointermove", this._aoMoverPonteiro);
+      window.addEventListener("pointerup", this._aoSoltarPonteiro);
+      window.addEventListener("pointercancel", this._aoSoltarPonteiro);
+    });
+  }
+
+  private atualizarInterfaceTurnoPvP(): void {
+    if (!this._modoPvP || !this._grupoBotoesEl) {
+      return;
+    }
+    const modo = this._modoPvP;
+    const ativo = modo.jogadorAtivo;
+    const resumoHab = ativo.obterResumoHabilidade();
+
+    if (this._bannerTurnoPvPEl) {
+      this._bannerTurnoPvPEl.textContent = modo.finalizado
+        ? `Combate encerrado — Vitória de ${modo.vencedor === "ESQUERDA" ? modo.jogadorEsquerda.nome : modo.jogadorDireita.nome}!`
+        : `Turno ${modo.ladoTurno === "ESQUERDA" ? "da Esquerda" : "da Direita"}: ${ativo.nome} (${ativo.classe}) · Mana ${ativo.energia}/${ativo.energiaMaxima}`;
+    }
+
+    this._jogadorCardEl?.classList.toggle(
+      "turno-ativo",
+      !modo.finalizado && modo.ladoTurno === "ESQUERDA"
+    );
+    this._pvpCardDireitaEl?.classList.toggle(
+      "turno-ativo",
+      !modo.finalizado && modo.ladoTurno === "DIREITA"
+    );
+
+    this._botoesAcao.clear();
+    this._grupoBotoesEl.replaceChildren();
+    this._acaoSelecionada = "ATAQUE_BASICO";
+
+    const selecionar = (novaAcao: TipoAcaoJogador): void => {
+      this._acaoSelecionada = novaAcao;
+      for (const [id, btn] of this._botoesAcao.entries()) {
+        btn.classList.toggle("ativo", id === novaAcao);
+        btn.setAttribute("aria-pressed", String(id === novaAcao));
+      }
+      this.atualizarTextoDica();
+    };
+
+    const criarBotao = (
+      id: TipoAcaoJogador,
+      nome: string,
+      custo: number,
+      descricao: string
+    ): void => {
+      const botao = document.createElement("button");
+      botao.type = "button";
+      botao.className = "btn-acao";
+      botao.dataset.acao = id;
+      botao.title = descricao;
+
+      const nomeEl = document.createElement("strong");
+      nomeEl.className = "acao-nome";
+      nomeEl.textContent = nome;
+      const custoEl = document.createElement("span");
+      custoEl.className = "acao-custo";
+      custoEl.textContent = custo === 0 ? "Sem custo (+6 mana)" : `${custo} mana`;
+      const descEl = document.createElement("span");
+      descEl.className = "acao-descricao";
+      descEl.textContent = descricao;
+      botao.append(nomeEl, custoEl, descEl);
+      botao.addEventListener("click", () => selecionar(id));
+      this._botoesAcao.set(id, botao);
+      this._grupoBotoesEl?.append(botao);
+    };
+
+    criarBotao(
+      "ATAQUE_BASICO",
+      "Ataque Básico",
+      0,
+      "Golpe físico sem custo; regenera +6 de mana ao encerrar o turno."
+    );
+    criarBotao(
+      "HABILIDADE_ESPECIAL",
+      resumoHab.nome,
+      resumoHab.custo,
+      resumoHab.descricao
+    );
+
+    selecionar("ATAQUE_BASICO");
+    this.atualizarEstadoBotoes();
   }
 
   private renderizarArena(): void {
@@ -708,10 +1155,20 @@ export class BatalhaView {
     }
   };
 
+  private obterCardOrigemMira(): HTMLElement | null {
+    if (this._modoPvP) {
+      return this._modoPvP.ladoTurno === "ESQUERDA"
+        ? this._jogadorCardEl
+        : this._pvpCardDireitaEl;
+    }
+    return this._jogadorCardEl;
+  }
+
   private atualizarDesenhoMira(clientX: number, clientY: number): void {
+    const cardOrigem = this.obterCardOrigemMira();
     if (
       !this._palcoEl ||
-      !this._jogadorCardEl ||
+      !cardOrigem ||
       !this._linhaMira ||
       !this._anelMira
     ) {
@@ -719,10 +1176,9 @@ export class BatalhaView {
     }
 
     const rectPalco = this._palcoEl.getBoundingClientRect();
-    const spriteJogador =
-      this._jogadorCardEl.querySelector<HTMLElement>(".sprite-personagem") ??
-      this._jogadorCardEl;
-    const rectOrigem = spriteJogador.getBoundingClientRect();
+    const spriteOrigem =
+      cardOrigem.querySelector<HTMLElement>(".sprite-personagem") ?? cardOrigem;
+    const rectOrigem = spriteOrigem.getBoundingClientRect();
 
     const origemX = rectOrigem.left + rectOrigem.width / 2 - rectPalco.left;
     const origemY = rectOrigem.top + rectOrigem.height / 2 - rectPalco.top;
@@ -743,6 +1199,47 @@ export class BatalhaView {
   }
 
   private atualizarAlvoTravado(clientX: number, clientY: number): void {
+    if (this._modoPvP) {
+      const modo = this._modoPvP;
+      const ator = modo.jogadorAtivo;
+      const oponente = modo.oponenteAtivo;
+      const cardAtor =
+        modo.ladoTurno === "ESQUERDA"
+          ? this._jogadorCardEl
+          : this._pvpCardDireitaEl;
+      const cardOponente =
+        modo.ladoTurno === "ESQUERDA"
+          ? this._pvpCardDireitaEl
+          : this._jogadorCardEl;
+
+      cardAtor?.classList.remove("alvo-travado");
+      cardOponente?.classList.remove("alvo-travado");
+
+      const ehAutocura =
+        this._acaoSelecionada === "HABILIDADE_ESPECIAL" &&
+        ator.tipoHabilidadeEspecial === "DEFENSIVA_CURA";
+
+      let encontrado: Personagem | null = null;
+      if (ehAutocura && cardAtor && this.pontoDentroDoElemento(clientX, clientY, cardAtor)) {
+        encontrado = ator;
+        cardAtor.classList.add("alvo-travado");
+      } else if (
+        !ehAutocura &&
+        oponente.estaVivo() &&
+        cardOponente &&
+        this.pontoDentroDoElemento(clientX, clientY, cardOponente)
+      ) {
+        encontrado = oponente;
+        cardOponente.classList.add("alvo-travado");
+      }
+
+      this._alvoSobMira = encontrado;
+      if (this._anelMira) {
+        this._anelMira.classList.toggle("travado", encontrado !== null);
+      }
+      return;
+    }
+
     if (!this._modoDuelo) {
       return;
     }
@@ -802,6 +1299,7 @@ export class BatalhaView {
       this._anelMira.classList.remove("travado");
     }
     this._jogadorCardEl?.classList.remove("alvo-travado");
+    this._pvpCardDireitaEl?.classList.remove("alvo-travado");
     for (const card of this._inimigoCardsMap.values()) {
       card.classList.remove("alvo-travado");
     }
@@ -860,7 +1358,34 @@ export class BatalhaView {
   }
 
   private executarAcaoComMira(alvo: Personagem): void {
-    if (!this._modoDuelo || this._bloqueado) {
+    if (this._bloqueado) {
+      return;
+    }
+
+    if (this._modoPvP) {
+      try {
+        const resultado = this._modoPvP.executarAcaoTurno(
+          this._acaoSelecionada,
+          alvo
+        );
+        this.aplicarAnimacaoImpacto(alvo);
+        this.atualizarTodasAsBarras();
+        const tagLado = resultado.ladoAtor === "ESQUERDA" ? "Esquerda" : "Direita";
+        this.registrarLog(`[${tagLado}] ${resultado.descricao}`);
+
+        if (this._modoPvP.finalizado) {
+          this.atualizarInterfaceTurnoPvP();
+          this.exibirBannerFinalPvP();
+          return;
+        }
+        this.atualizarInterfaceTurnoPvP();
+      } catch (erro: unknown) {
+        this.exibirErro(erro);
+      }
+      return;
+    }
+
+    if (!this._modoDuelo) {
       return;
     }
 
@@ -926,10 +1451,19 @@ export class BatalhaView {
   }
 
   private aplicarAnimacaoImpacto(alvo: Personagem): void {
-    const card =
-      this._modoDuelo && alvo === this._modoDuelo.jogador
-        ? this._jogadorCardEl
-        : this._aliadoCardsMap.get(alvo) ?? this._inimigoCardsMap.get(alvo) ?? null;
+    let card: HTMLElement | null = null;
+    if (this._modoPvP) {
+      card =
+        alvo === this._modoPvP.jogadorEsquerda
+          ? this._jogadorCardEl
+          : alvo === this._modoPvP.jogadorDireita
+            ? this._pvpCardDireitaEl
+            : null;
+    } else if (this._modoDuelo && alvo === this._modoDuelo.jogador) {
+      card = this._jogadorCardEl;
+    } else {
+      card = this._aliadoCardsMap.get(alvo) ?? this._inimigoCardsMap.get(alvo) ?? null;
+    }
 
     if (!card) {
       return;
@@ -946,6 +1480,23 @@ export class BatalhaView {
   }
 
   private atualizarTodasAsBarras(): void {
+    if (this._modoPvP) {
+      if (this._jogadorCardEl) {
+        this.atualizarCardCombatente(
+          this._jogadorCardEl,
+          this._modoPvP.jogadorEsquerda
+        );
+      }
+      if (this._pvpCardDireitaEl) {
+        this.atualizarCardCombatente(
+          this._pvpCardDireitaEl,
+          this._modoPvP.jogadorDireita
+        );
+      }
+      this.atualizarEstadoBotoes();
+      return;
+    }
+
     if (!this._modoDuelo) {
       return;
     }
@@ -962,7 +1513,7 @@ export class BatalhaView {
   }
 
   private atualizarEstadoBotoes(): void {
-    const jogador = this._modoDuelo?.jogador;
+    const jogador = this._modoPvP?.jogadorAtivo ?? this._modoDuelo?.jogador;
     if (!jogador) {
       return;
     }
@@ -982,6 +1533,69 @@ export class BatalhaView {
     } catch (erro: unknown) {
       this.exibirErro(erro);
     }
+  }
+
+  private exibirBannerFinalPvP(): void {
+    if (!this._bannerFimEl || !this._modoPvP) {
+      return;
+    }
+    this._bloqueado = true;
+    const modo = this._modoPvP;
+    const vencedor =
+      modo.vencedor === "ESQUERDA" ? modo.jogadorEsquerda : modo.jogadorDireita;
+    const ladoTexto = modo.vencedor === "ESQUERDA" ? "Esquerda" : "Direita";
+
+    const banner = this._bannerFimEl;
+    banner.hidden = false;
+    banner.className = "banner-fim-batalha banner-vitoria";
+
+    const titulo = document.createElement("h3");
+    titulo.textContent = `Vitória da ${ladoTexto}: ${vencedor.nome}!`;
+    const subtitulo = document.createElement("p");
+    subtitulo.textContent = `${vencedor.nome} (${vencedor.classe}) venceu o Duelo 1v1 em ${modo.turnoAtual} turno(s).`;
+
+    const acoes = document.createElement("div");
+    acoes.className = "banner-acoes";
+
+    const btnRevanche = document.createElement("button");
+    btnRevanche.type = "button";
+    btnRevanche.className = "btn-menu";
+    btnRevanche.textContent = "Revanche";
+    btnRevanche.addEventListener("click", () => {
+      if (this._ultimoCadastroPvP) {
+        const p1 = this.instanciarPersonagemPvP(
+          this._ultimoCadastroPvP.nomeEsq,
+          this._ultimoCadastroPvP.classeEsq,
+          "pvp-esquerda"
+        );
+        const p2 = this.instanciarPersonagemPvP(
+          this._ultimoCadastroPvP.nomeDir,
+          this._ultimoCadastroPvP.classeDir,
+          "pvp-direita"
+        );
+        this.iniciarDueloPvP(p1, p2);
+      } else {
+        this.montarRegistroPvP();
+      }
+    });
+
+    const btnNovo = document.createElement("button");
+    btnNovo.type = "button";
+    btnNovo.className = "btn-secundario";
+    btnNovo.textContent = "Novo Cadastro 1v1";
+    btnNovo.addEventListener("click", () => this.montarRegistroPvP());
+
+    const btnMenu = document.createElement("button");
+    btnMenu.type = "button";
+    btnMenu.className = "btn-secundario";
+    btnMenu.textContent = "Voltar aos Modos";
+    btnMenu.addEventListener("click", () => {
+      this.desmontar();
+      this._aoVoltarMenu();
+    });
+
+    acoes.append(btnRevanche, btnNovo, btnMenu);
+    banner.replaceChildren(titulo, subtitulo, acoes);
   }
 
   private exibirBannerFinal(vitoria: boolean): void {
@@ -1016,8 +1630,12 @@ export class BatalhaView {
           : 35 + this._progressaoDungeon.nivel * 2;
         this._progressaoDungeon.adicionarOuro(ouroGanho);
         const resultado = this._progressaoDungeon.adicionarExperiencia(experiencia);
+        this._modoDuelo?.jogador.restaurarVidaCompleta();
+        for (const aliado of this._progressaoDungeon.aliadosVivos) {
+          aliado.restaurarVidaCompleta();
+        }
         this._recompensaAplicada = true;
-        mensagem = `+${experiencia} XP · +${ouroGanho} Ouro · Nível ${resultado.nivelAtual}`;
+        mensagem = `Vida restaurada a 100%! +${experiencia} XP · +${ouroGanho} Ouro · Nível ${resultado.nivelAtual}`;
         if (resultado.niveisGanhos > 0) {
           mensagem += ` · +${resultado.niveisGanhos} nível(is)!`;
         }
@@ -1086,16 +1704,17 @@ export class BatalhaView {
   }
 
   private atualizarTextoDica(): void {
-    if (!this._dicaMiraEl || !this._modoDuelo) {
+    const jogador = this._modoPvP?.jogadorAtivo ?? this._modoDuelo?.jogador;
+    if (!this._dicaMiraEl || !jogador) {
       return;
     }
-    const jogador = this._modoDuelo.jogador;
     const extra = this._dicaMiraEl.dataset.proximoDesbloqueio
       ? ` · ${this._dicaMiraEl.dataset.proximoDesbloqueio}`
       : "";
     if (this._acaoSelecionada === "ATAQUE_BASICO") {
-      this._dicaMiraEl.textContent =
-        `Ataque Básico selecionado — arraste do seu personagem até o inimigo alvo.${extra}`;
+      this._dicaMiraEl.textContent = this._modoPvP
+        ? `Vez de ${jogador.nome}: Ataque Básico selecionado — arraste do personagem ativo até o oponente (+6 mana).`
+        : `Ataque Básico selecionado — arraste do seu personagem até o inimigo alvo.${extra}`;
       return;
     }
     if (this._acaoSelecionada !== "HABILIDADE_ESPECIAL") {

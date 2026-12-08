@@ -73,10 +73,10 @@ export class CatalogoAtaquesDungeon {
       id: "GOLPE_LENDARIO",
       nome: "Juízo Final (Nv. 99)",
       custo: 35,
-      multiplicador: 2.8,
+      multiplicador: 9.0,
       penetracaoDefesa: 1,
       nivelMinimo: 99,
-      descricao: "Nível 99: golpe supremo de 280% do ataque ignorando 100% da defesa.",
+      descricao: "Nível 99: golpe supremo de 900% do ataque ignorando 100% da defesa.",
     },
   ];
 

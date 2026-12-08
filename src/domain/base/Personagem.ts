@@ -191,6 +191,19 @@ export abstract class Personagem {
   }
 
   /**
+   * Restaura 100% da vida do personagem vivo (usado ao vencer combates na Dungeon).
+   */
+  restaurarVidaCompleta(): number {
+    if (!this.estaVivo()) {
+      return 0;
+    }
+
+    const vidaAnterior = this._vida;
+    this._vida = this._vidaMaxima;
+    return this._vida - vidaAnterior;
+  }
+
+  /**
    * Valida se atacante e alvo estão vivos e se o autoalvo é permitido para a ação.
    */
   protected validarAcao(alvo: Personagem, permitirAutoAlvo: boolean): void {

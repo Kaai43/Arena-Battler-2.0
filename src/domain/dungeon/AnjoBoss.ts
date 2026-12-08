@@ -20,7 +20,7 @@ export class AnjoBoss extends Personagem {
     super({
       id: "anjo-boss",
       nome: `Anjo Boss (Nv. ${nivelFixo})`,
-      vidaMaxima: (dificil ? 1350 : 850) + nivelFixo * (dificil ? 48 : 32),
+      vidaMaxima: dificil ? 9500 : 2400,
       ataque: (dificil ? 75 : 52) + nivelFixo * (dificil ? 4 : 3),
       defesa: (dificil ? 35 : 22) + nivelFixo,
       energia: dificil ? 260 : 190,

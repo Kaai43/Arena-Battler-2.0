@@ -11,6 +11,13 @@ export interface ResultadoExperiencia {
   desbloqueouAliado: number | null;
 }
 
+export interface EstadoProgressaoSalvo {
+  nivel: number;
+  experiencia: number;
+  experienciaTotal: number;
+  ouro: number;
+}
+
 /**
  * Controla XP, nível (1 a 99), ouro, marcos de loja (a cada 10 níveis) e recrutamento de aliados (25, 50, 99).
  *
@@ -163,6 +170,51 @@ export class ProgressaoJogador {
 
   dispensarRecrutamentoPendente(): void {
     this._marcosAliadosPendentes.shift();
+  }
+
+  /**
+   * Restaura um estado salvo localmente (nível, XP e ouro) aplicando a evolução completa do herói até o nível salvo.
+   */
+  restaurarEstado(estado: EstadoProgressaoSalvo): void {
+    if (
+      !Number.isFinite(estado.nivel) ||
+      estado.nivel < 1 ||
+      estado.nivel > ProgressaoJogador.NIVEL_MAXIMO ||
+      !Number.isFinite(estado.experiencia) ||
+      estado.experiencia < 0 ||
+      !Number.isFinite(estado.experienciaTotal) ||
+      estado.experienciaTotal < 0 ||
+      !Number.isFinite(estado.ouro) ||
+      estado.ouro < 0
+    ) {
+      throw new BatalhaInvalidaError("Os dados de progressão salvos são inválidos.");
+    }
+
+    const nivelAlvo = Math.round(estado.nivel);
+    while (this._nivel < nivelAlvo) {
+      this._nivel += 1;
+      this.aplicarEvolucaoNivel(this._heroi, this._nivel);
+      if (ProgressaoJogador.MARCOS_ALIADOS.includes(this._nivel)) {
+        this._marcosAliadosProcessados.add(this._nivel);
+      }
+    }
+
+    this._experienciaTotal = Math.round(estado.experienciaTotal);
+    this._experiencia = this.nivelMaximoAlcancado
+      ? 0
+      : Math.min(Math.max(0, Math.round(estado.experiencia)), Math.max(0, this.experienciaParaProximoNivel - 1));
+    this._ouro = Math.round(estado.ouro);
+    this._heroi.restaurarVidaCompleta();
+    this._heroi.regenerarEnergia(this._heroi.energiaMaxima);
+  }
+
+  exportarEstado(): EstadoProgressaoSalvo {
+    return {
+      nivel: this._nivel,
+      experiencia: this._experiencia,
+      experienciaTotal: this._experienciaTotal,
+      ouro: this._ouro,
+    };
   }
 
   adicionarExperiencia(quantidade: number): ResultadoExperiencia {

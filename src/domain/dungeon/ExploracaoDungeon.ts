@@ -106,6 +106,18 @@ export class ExploracaoDungeon {
     );
   }
 
+  /**
+   * Calcula o nível dos inimigos da área atual: inicia em Nv. 1 na entrada e escala até Nv. 50 (Normal) ou Nv. 99 (Difícil).
+   */
+  obterNivelAreaAtual(): number {
+    const progresso = this._mapa.calcularProgressoMapa(this.obterCentroJogador());
+    const nivelMaximoMapa = this._mapa.dificuldade === "DIFICIL" ? 99 : 50;
+    return Math.max(
+      1,
+      Math.min(nivelMaximoMapa, 1 + Math.round(progresso * (nivelMaximoMapa - 1)))
+    );
+  }
+
   private sortearNormalizado(): number {
     const valor = this._geradorAleatorio();
     return Number.isFinite(valor) ? Math.min(0.999999999, Math.max(0, valor)) : 0;
@@ -149,7 +161,11 @@ export class ExploracaoDungeon {
         const chance = this._mapa.dificuldade === "DIFICIL" ? 0.56 : 0.44;
         if (this.sortearNormalizado() < chance) {
           this._distanciaDesdeUltimoEncontro = 0;
-          encontroSurpresa = this._spawns.sortearInimigoDoPool();
+          encontroSurpresa = FabricaInimigosDungeon.criarInimigoPorNivel(
+            this.obterNivelAreaAtual(),
+            this._mapa.dificuldade,
+            () => this.sortearNormalizado()
+          );
         }
       }
     }

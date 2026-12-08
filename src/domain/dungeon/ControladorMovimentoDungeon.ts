@@ -139,37 +139,67 @@ export class ControladorMovimentoDungeon {
       dirY *= fatorDiagonal;
     }
 
-    const deslocamento = this._velocidadePxPorSeg * deltaLimitado;
-    const destino = new Coordenada(
+    const deslocamentoTotal = this._velocidadePxPorSeg * deltaLimitado;
+    const destinoDireto = new Coordenada(
       Math.max(
         0,
         Math.min(
           this._tamanhoSala - this._tamanhoJogador,
-          this._posicao.x + dirX * deslocamento
+          this._posicao.x + dirX * deslocamentoTotal
         )
       ),
       Math.max(
         0,
         Math.min(
           this._alturaSala - this._tamanhoJogador,
-          this._posicao.y + dirY * deslocamento
+          this._posicao.y + dirY * deslocamentoTotal
         )
       )
     );
 
-    if (this.posicaoValida(destino)) {
-      this._posicao = destino;
+    if (this.posicaoValida(destinoDireto)) {
+      this._posicao = destinoDireto;
       return this._posicao;
     }
 
-    // Desliza pelas paredes quando somente um dos eixos continua navegável.
-    const destinoHorizontal = new Coordenada(destino.x, this._posicao.y);
-    const destinoVertical = new Coordenada(this._posicao.x, destino.y);
-    if (this.posicaoValida(destinoHorizontal)) {
-      this._posicao = destinoHorizontal;
-    } else if (this.posicaoValida(destinoVertical)) {
-      this._posicao = destinoVertical;
+    const subPassos = Math.max(1, Math.ceil(deslocamentoTotal / 4));
+    const passo = deslocamentoTotal / subPassos;
+
+    for (let i = 0; i < subPassos; i += 1) {
+      const destino = new Coordenada(
+        Math.max(
+          0,
+          Math.min(
+            this._tamanhoSala - this._tamanhoJogador,
+            this._posicao.x + dirX * passo
+          )
+        ),
+        Math.max(
+          0,
+          Math.min(
+            this._alturaSala - this._tamanhoJogador,
+            this._posicao.y + dirY * passo
+          )
+        )
+      );
+
+      if (this.posicaoValida(destino)) {
+        this._posicao = destino;
+        continue;
+      }
+
+      // Desliza pelas paredes quando somente um dos eixos continua navegável.
+      const destinoHorizontal = new Coordenada(destino.x, this._posicao.y);
+      const destinoVertical = new Coordenada(this._posicao.x, destino.y);
+      if (dirX !== 0 && this.posicaoValida(destinoHorizontal)) {
+        this._posicao = destinoHorizontal;
+      } else if (dirY !== 0 && this.posicaoValida(destinoVertical)) {
+        this._posicao = destinoVertical;
+      } else {
+        break;
+      }
     }
+
     return this._posicao;
   }
 }

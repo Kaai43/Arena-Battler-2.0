@@ -23,8 +23,10 @@ import { ProgressaoJogador } from "../domain/dungeon/ProgressaoJogador.js";
 import { CatalogoAtaquesDungeon, TipoAtaqueDungeon } from "../domain/dungeon/AtaquesDungeon.js";
 import { AnjoBoss } from "../domain/dungeon/AnjoBoss.js";
 import { ExploracaoDungeon } from "../domain/dungeon/ExploracaoDungeon.js";
+import { FabricaInimigosDungeon } from "../domain/dungeon/FabricaInimigosDungeon.js";
 import { LojaDungeon } from "../domain/dungeon/LojaDungeon.js";
 import { ModoDuelo } from "../domain/modes/ModoDuelo.js";
+import { ModoDueloPvP } from "../domain/modes/ModoDueloPvP.js";
 
 interface ResultadoTeste {
   nome: string;
@@ -889,6 +891,181 @@ registrarTeste(
       "ouro insuficiente deve lançar BatalhaInvalidaError"
     );
     assertEqual(progPobre.ouro, 60, "ouro preservado em erro de saldo");
+  }
+);
+
+// Teste 42: Restaurar vida completa (100%) ao vencer combate e persistência de estado na ProgressaoJogador
+registrarTeste(
+  "42. Personagem.restaurarVidaCompleta() e ProgressaoJogador.restaurarEstado()/exportarEstado()",
+  () => {
+    const heroi = new Guerreiro("Valente", "g-full-hp");
+    heroi.receberDano(Math.floor(heroi.vidaMaxima * 0.5));
+    assertCondition(heroi.vida < heroi.vidaMaxima, "vida reduzida pela metade");
+
+    const curado = heroi.restaurarVidaCompleta();
+    assertCondition(curado > 0, "restaurarVidaCompleta retornou pontos restaurados");
+    assertEqual(heroi.vida, heroi.vidaMaxima, "vida volta a 100%");
+
+    // Personagem derrotado não ressuscita com restaurarVidaCompleta
+    heroi.receberDano(99999);
+    assertEqual(heroi.estaVivo(), false);
+    assertEqual(heroi.restaurarVidaCompleta(), 0);
+    assertEqual(heroi.vida, 0);
+
+    // Exportação e restauração de estado salvo (nível, XP e ouro)
+    const origem = new Mago("Salvo", "m-save-1");
+    const progOrigem = new ProgressaoJogador(origem);
+    progOrigem.adicionarOuro(340);
+    progOrigem.adicionarExperiencia(4500);
+    const snapshot = progOrigem.exportarEstado();
+
+    const restaurado = new Mago("Restaurado", "m-save-2");
+    const progRestaurada = new ProgressaoJogador(restaurado);
+    progRestaurada.restaurarEstado(snapshot);
+
+    assertEqual(progRestaurada.nivel, progOrigem.nivel, "nível restaurado");
+    assertEqual(progRestaurada.experiencia, progOrigem.experiencia, "XP restaurada");
+    assertEqual(progRestaurada.ouro, progOrigem.ouro, "ouro restaurado");
+    assertEqual(restaurado.vidaMaxima, origem.vidaMaxima, "vida máxima evoluída igualmente");
+    assertEqual(restaurado.ataque, origem.ataque, "ataque evoluído igualmente");
+    assertEqual(restaurado.vida, restaurado.vidaMaxima, "herói restaurado inicia com 100% de vida");
+  }
+);
+
+// Teste 43: Juízo Final (Nv. 99) deleta AnjoBoss no Normal (1 hit) e NÃO deleta em 1 hit no Difícil
+registrarTeste(
+  "43. Juízo Final (Nv. 99): deleta AnjoBoss Normal em 1 golpe, mas não deleta AnjoBoss Difícil em 1 golpe",
+  () => {
+    const classes: Array<() => Personagem> = [
+      () => new Guerreiro("G99", "g99"),
+      () => new Mago("M99", "m99"),
+      () => new Arqueiro("A99", "a99"),
+      () => new Paladino("P99", "p99"),
+      () => new Clerigo("C99", "c99"),
+    ];
+    const juizoFinal = CatalogoAtaquesDungeon.obter("GOLPE_LENDARIO");
+
+    for (const criarHeroi of classes) {
+      const heroi = criarHeroi();
+      const prog = new ProgressaoJogador(heroi);
+      prog.restaurarEstado({ nivel: 99, experiencia: 0, experienciaTotal: 999999, ouro: 100 });
+
+      const bossNormal = new AnjoBoss("NORMAL");
+      const danoNormal = heroi.executarAtaqueTatico(bossNormal, juizoFinal);
+      assertCondition(
+        !bossNormal.estaVivo(),
+        `${heroi.classe} Nv.99 deve deletar AnjoBoss Normal em 1 golpe (dano=${danoNormal}, vidaMax=${bossNormal.vidaMaxima})`
+      );
+
+      heroi.regenerarEnergia(heroi.energiaMaxima);
+      const bossDificil = new AnjoBoss("DIFICIL");
+      const danoDificil = heroi.executarAtaqueTatico(bossDificil, juizoFinal);
+      assertCondition(
+        bossDificil.estaVivo(),
+        `${heroi.classe} Nv.99 NÃO deve deletar AnjoBoss Difícil em 1 golpe (dano=${danoDificil}, vidaMax=${bossDificil.vidaMaxima})`
+      );
+      assertCondition(
+        danoDificil >= 2400,
+        `${heroi.classe} Nv.99 ainda causa dano massivo no AnjoBoss Difícil`
+      );
+    }
+  }
+);
+
+// Teste 44: Progressão de nível dos inimigos na Dungeon (1..50 Normal, 1..99 Difícil)
+registrarTeste(
+  "44. Progressão de inimigos: Nv. 1 no início escalando até Nv. 50 (Normal) e Nv. 99 (Difícil)",
+  () => {
+    const mapaNormal = new MapaDungeon("NORMAL");
+    const mapaDificil = new MapaDungeon("DIFICIL");
+
+    assertClose(mapaNormal.calcularProgressoMapa(mapaNormal.inicio), 0, 0.05, "progresso inicial ~0");
+    assertClose(mapaNormal.calcularProgressoMapa(mapaNormal.centroAreaFinal), 1, 0.05, "progresso final ~1");
+
+    const expNormal = new ExploracaoDungeon(
+      "NORMAL",
+      new ProgressaoJogador(new Guerreiro("ExpN", "en"))
+    );
+    assertEqual(expNormal.obterNivelAreaAtual(), 1, "entrada da Dungeon Normal inicia no Nv. 1");
+
+    const inimigoNv1 = FabricaInimigosDungeon.criarInimigoPorNivel(1, "NORMAL", () => 0.1);
+    const inimigoNv50 = FabricaInimigosDungeon.criarInimigoPorNivel(50, "NORMAL", () => 0.1);
+    const inimigoNv99 = FabricaInimigosDungeon.criarInimigoPorNivel(99, "DIFICIL", () => 0.1);
+
+    assertCondition(inimigoNv1.nome.includes("Nv. 1"), "nome exibe Nv. 1");
+    assertCondition(inimigoNv50.nome.includes("Nv. 50"), "nome exibe Nv. 50");
+    assertCondition(inimigoNv99.nome.includes("Nv. 99"), "nome exibe Nv. 99");
+    assertCondition(inimigoNv50.vidaMaxima > inimigoNv1.vidaMaxima * 3, "Nv. 50 muito mais forte que Nv. 1");
+    assertCondition(inimigoNv99.vidaMaxima > inimigoNv50.vidaMaxima * 1.5, "Nv. 99 Difícil superior ao Nv. 50 Normal");
+    assertCondition(mapaDificil.calcularProgressoMapa(mapaDificil.centroAreaFinal) === 1, "progresso final Difícil = 1");
+  }
+);
+
+// Teste 45: ModoDueloPvP - Duelo 1v1 local alternando Esquerda <-> Direita com regeneração de mana
+registrarTeste(
+  "45. ModoDueloPvP: dois jogadores locais alternam turnos com regeneração de mana e detecção de vencedor",
+  () => {
+    const esq = new Guerreiro("Ana", "pvp-1");
+    const dir = new Mago("Bruno", "pvp-2");
+    const pvp = new ModoDueloPvP(esq, dir);
+
+    assertEqual(pvp.ladoTurno, "ESQUERDA", "inicia no lado da Esquerda");
+    assertEqual(pvp.jogadorAtivo, esq);
+
+    // Turno 1 (Esquerda): habilidade especial do Guerreiro gasta 15 mana -> regenera 25% = 4
+    const t1 = pvp.executarAcaoTurno("HABILIDADE_ESPECIAL", dir);
+    assertEqual(t1.ladoAtor, "ESQUERDA");
+    assertEqual(t1.proximoLado, "DIREITA");
+    assertEqual(t1.manaRegenerada, 4);
+    assertEqual(esq.energia, 34); // 45 - 15 + 4
+    assertEqual(pvp.ladoTurno, "DIREITA");
+
+    // Turno 2 (Direita): ataque básico gasta 0 mana -> regenera +6 (cap em energiaMaxima)
+    dir.usarHabilidadeEspecial(new Guerreiro("Dummy", "d")); // reduz mana do mago para testar regen +6
+    const manaDirAntes = dir.energia;
+    const t2 = pvp.executarAcaoTurno("ATAQUE_BASICO", esq);
+    assertEqual(t2.ladoAtor, "DIREITA");
+    assertEqual(t2.proximoLado, "ESQUERDA");
+    assertCondition(dir.energia > manaDirAntes, "regeneração de mana aplicada no lado da Direita");
+    assertEqual(pvp.ladoTurno, "ESQUERDA");
+
+    // Finalização por derrota
+    dir.receberDano(dir.vida - 1);
+    const tFinal = pvp.executarAcaoTurno("ATAQUE_BASICO", dir);
+    assertEqual(tFinal.finalizado, true);
+    assertEqual(tFinal.vencedor, "ESQUERDA");
+    assertEqual(pvp.vencedor, "ESQUERDA");
+
+    // Não aceita mais turnos após finalizar
+    assertThrows(
+      () => pvp.executarAcaoTurno("ATAQUE_BASICO", dir),
+      (e) => e instanceof BatalhaInvalidaError,
+      "turno pós-fim deve lançar BatalhaInvalidaError"
+    );
+
+    // Mesmo personagem dos dois lados -> erro
+    assertThrows(
+      () => new ModoDueloPvP(esq, esq),
+      (e) => e instanceof BatalhaInvalidaError,
+      "mesma instância nos dois lados deve falhar"
+    );
+  }
+);
+
+// Teste 46: Modo Automático inteligente economiza mana quando Ataque Básico finaliza o inimigo
+registrarTeste(
+  "46. ModoDuelo.executarAcaoAutomaticaJogador(): finaliza inimigo fraco com Ataque Básico para economizar mana",
+  () => {
+    const heroi = new Mago("Tático", "m-auto-smart");
+    const inimigoFraco = new Guerreiro("Quase Derrotado", "g-fraco");
+    inimigoFraco.receberDano(inimigoFraco.vidaMaxima - 5); // apenas 5 de HP
+
+    const duelo = new ModoDuelo(heroi, [inimigoFraco]);
+    const res = duelo.executarAcaoAutomaticaJogador(60);
+
+    assertEqual(res.acao, "Ataque Básico", "deve escolher Ataque Básico quando já é letal");
+    assertEqual(duelo.finalizado, true);
+    assertEqual(duelo.vencedor, "JOGADOR");
   }
 );
 

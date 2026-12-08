@@ -8,7 +8,9 @@ import {
 } from "../domain/classes/index.js";
 import { BatalhaView } from "./battle/BatalhaView.js";
 import { DificuldadeDungeon } from "../domain/dungeon/MapaDungeon.js";
+import { ProgressaoJogador } from "../domain/dungeon/ProgressaoJogador.js";
 import { DungeonView } from "./dungeon/DungeonView.js";
+import { ProgressoStorage } from "./storage/ProgressoStorage.js";
 import { inicializarTema } from "./theme.js";
 
 type TelaId = "menu" | "personagens" | "dificuldade" | "ativa";
@@ -89,9 +91,20 @@ function criarItemAtributo(rotulo: string, valor: number): HTMLLIElement {
 
 function renderizarFichaSubmenu(
   containerDetalhes: HTMLElement,
-  opcao: OpcaoPersonagemMenu
+  opcao: OpcaoPersonagemMenu,
+  aoResetarProgresso: () => void
 ): void {
-  const personagem = opcao.amostra;
+  const personagem = opcao.fabrica();
+  const salvo = ProgressoStorage.carregar(personagem.classe);
+  let nivelExibido = 1;
+  let ouroExibido = 60;
+  if (salvo) {
+    const prog = new ProgressaoJogador(personagem);
+    prog.restaurarEstado(salvo);
+    nivelExibido = prog.nivel;
+    ouroExibido = prog.ouro;
+  }
+
   const resumo = personagem.obterResumoHabilidade();
 
   const cabecalho = document.createElement("div");
@@ -111,7 +124,7 @@ function renderizarFichaSubmenu(
 
   const classe = document.createElement("span");
   classe.className = "submenu-classe";
-  classe.textContent = `Classe: ${personagem.classe}`;
+  classe.textContent = `Classe: ${personagem.classe} · Nível salvo: ${nivelExibido}/99 · Ouro: ${ouroExibido}`;
 
   identificacao.append(nome, classe);
   cabecalho.append(avatar, identificacao);
@@ -130,15 +143,29 @@ function renderizarFichaSubmenu(
     criarItemAtributo("Vida", personagem.vidaMaxima),
     criarItemAtributo("Ataque", personagem.ataque),
     criarItemAtributo("Defesa", personagem.defesa),
-    criarItemAtributo("Energia", personagem.energia)
+    criarItemAtributo("Energia", personagem.energiaMaxima)
   );
 
-  containerDetalhes.replaceChildren(
+  const elementos: HTMLElement[] = [
     cabecalho,
     badgeHabilidade,
     descricao,
-    listaAtributos
-  );
+    listaAtributos,
+  ];
+
+  if (salvo && (salvo.nivel > 1 || salvo.experienciaTotal > 0)) {
+    const btnResetar = document.createElement("button");
+    btnResetar.type = "button";
+    btnResetar.className = "btn-resetar-progresso";
+    btnResetar.textContent = `Resetar progresso de ${personagem.classe}`;
+    btnResetar.addEventListener("click", () => {
+      ProgressoStorage.limparClasse(personagem.classe);
+      aoResetarProgresso();
+    });
+    elementos.push(btnResetar);
+  }
+
+  containerDetalhes.replaceChildren(...elementos);
 }
 
 function inicializarNavegacaoSpa(): void {
@@ -222,7 +249,10 @@ function inicializarNavegacaoSpa(): void {
     });
 
     const opcao = personagensDisponiveis[indice];
-    renderizarFichaSubmenu(detalhePersonagem, opcao);
+    renderizarFichaSubmenu(detalhePersonagem, opcao, () => {
+      montarRetangulosPersonagens();
+      abrirSubmenuPara(indice);
+    });
     submenuPersonagem.classList.add("aberto");
     submenuPersonagem.setAttribute("aria-hidden", "false");
   };
@@ -231,6 +261,9 @@ function inicializarNavegacaoSpa(): void {
     limparErroVisual();
     if (destino !== "ativa") {
       desmontarViewsAtivas();
+    }
+    if (destino === "personagens") {
+      montarRetangulosPersonagens();
     }
     if (destino !== "personagens") {
       fecharSubmenu(destino === "dificuldade");
@@ -260,11 +293,16 @@ function inicializarNavegacaoSpa(): void {
       img.alt = opcao.nomeExibicao;
       molduraImg.append(img);
 
+      const salvo = ProgressoStorage.carregar(opcao.amostra.classe);
+      const badgeNivel = document.createElement("span");
+      badgeNivel.className = "personagem-nivel-badge";
+      badgeNivel.textContent = `Nv. ${salvo?.nivel ?? 1}`;
+
       const rotulo = document.createElement("span");
       rotulo.className = "personagem-retangulo-nome";
       rotulo.textContent = opcao.nomeExibicao;
 
-      retangulo.append(molduraImg, rotulo);
+      retangulo.append(molduraImg, badgeNivel, rotulo);
       retangulo.addEventListener("click", () => {
         abrirSubmenuPara(indice);
       });
@@ -325,12 +363,16 @@ function inicializarNavegacaoSpa(): void {
   botoesModo.forEach((botao) => {
     botao.addEventListener("click", () => {
       const modo = botao.dataset.modoMenu;
-      if (modo === "duelo" || modo === "dungeon") {
-        modoEscolhido = modo;
-        subtituloModo.textContent =
-          modoEscolhido === "dungeon"
-            ? "Modo Dungeon — Selecione seu personagem"
-            : "Duelo v1 — Selecione seu personagem";
+      if (modo === "duelo") {
+        modoEscolhido = "duelo";
+        mostrarTela("ativa");
+        batalhaView = new BatalhaView(telaAtiva, () => {
+          mostrarTela("menu");
+        });
+        batalhaView.montarRegistroPvP();
+      } else if (modo === "dungeon") {
+        modoEscolhido = "dungeon";
+        subtituloModo.textContent = "Modo Dungeon — Selecione seu personagem";
         fecharSubmenu();
         mostrarTela("personagens");
       }

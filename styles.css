@@ -1524,3 +1524,127 @@ body.em-dungeon .btn-tema {
     max-width: 300px;
   }
 }
+
+/* ==================== PROGRESSO SALVO E DUELO 1V1 PVP LOCAL ==================== */
+.personagem-nivel-badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 0.14rem 0.55rem;
+  border-radius: 999px;
+  background-color: rgba(212, 166, 86, 0.22);
+  border: 1px solid rgba(212, 166, 86, 0.65);
+  color: #f4dfaf;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.btn-resetar-progresso {
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(229, 57, 53, 0.55);
+  background-color: rgba(229, 57, 53, 0.12);
+  color: #ffb4ab;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-resetar-progresso:hover {
+  background-color: rgba(229, 57, 53, 0.24);
+}
+
+.pvp-subtitulo {
+  margin: 0;
+  color: var(--texto-secundario);
+  font-size: 0.94rem;
+}
+
+.pvp-registro-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+}
+
+.pvp-coluna {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.25rem;
+  border-radius: 14px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--borda-sutil);
+  box-shadow: var(--sombra-card);
+}
+
+.pvp-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.pvp-campo input,
+.pvp-campo select {
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--borda-sutil);
+  background-color: var(--bg-elevado);
+  color: var(--texto-principal);
+  font-size: 0.95rem;
+}
+
+.pvp-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background-color: var(--bg-elevado);
+  border: 1px solid var(--borda-sutil);
+}
+
+.pvp-preview-img {
+  width: 68px;
+  height: 76px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.pvp-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.pvp-registro-acoes {
+  display: flex;
+  justify-content: center;
+}
+
+.pvp-turno-banner {
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  background-color: var(--bg-card);
+  border: 2px solid var(--acento-primario);
+  color: var(--texto-principal);
+  font-family: "Cinzel", Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  text-align: center;
+  font-size: 1rem;
+}
+
+.combatente-card.turno-ativo {
+  border-color: #f4cf6e !important;
+  box-shadow: 0 0 0 3px rgba(244, 207, 110, 0.42), 0 8px 22px rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  touch-action: none;
+}
+
+.combatente-card.turno-ativo:active {
+  cursor: grabbing;
+}

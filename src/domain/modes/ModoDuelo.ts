@@ -196,21 +196,35 @@ export class ModoDuelo extends ModoBatalha {
   }
 
   /**
-   * Escolhe e executa automaticamente a melhor jogada do herói (usado pelo Modo Automático na Dungeon).
+   * Escolhe e executa automaticamente a melhor jogada tática do herói (usado pelo Modo Automático na Dungeon).
    */
   executarAcaoAutomaticaJogador(nivelHeroi: number = 1): ResultadoTurnoBatalha {
     this.validarModoEmAndamento();
-    const primeiroInimigoVivo = this._inimigos.find((inimigo) =>
-      inimigo.estaVivo()
-    );
-    if (!primeiroInimigoVivo) {
+    const inimigosVivos = this._inimigos.filter((inimigo) => inimigo.estaVivo());
+    if (inimigosVivos.length === 0) {
       this.atualizarEstadoFinalizacao();
       throw new BatalhaInvalidaError("Não há inimigos vivos para o turno automático.");
     }
 
+    // Foca o inimigo vivo com menor vida para abater ameaças mais rápido.
+    const alvo = inimigosVivos.reduce((menor, atual) =>
+      atual.vida < menor.vida ? atual : menor
+    );
+
+    const danoBasicoEstimado = Math.max(
+      1,
+      this._jogador.ataque - Math.floor(alvo.defesa * 0.5)
+    );
+
+    // 1. Se o ataque básico já finaliza o inimigo, economiza mana e recupera +6.
+    if (alvo.vida <= danoBasicoEstimado) {
+      return this.executarAcaoJogador("ATAQUE_BASICO", alvo);
+    }
+
+    // 2. Prioriza cura/escudo quando a vida está abaixo de 50% e há mana.
     if (
       this._jogador.tipoHabilidadeEspecial === "DEFENSIVA_CURA" &&
-      this._jogador.vida / this._jogador.vidaMaxima < 0.45 &&
+      this._jogador.vida / this._jogador.vidaMaxima < 0.5 &&
       this._jogador.energia >= this._jogador.custoHabilidadeEspecial
     ) {
       return this.executarAcaoJogador("HABILIDADE_ESPECIAL", this._jogador);
@@ -220,23 +234,53 @@ export class ModoDuelo extends ModoBatalha {
       nivelHeroi
     ).filter((ataque) => this._jogador.energia >= ataque.custo);
 
-    const melhorAtaque = ataquesDisponiveis.reduce((atual, cand) =>
-      cand.multiplicador > atual.multiplicador ? cand : atual
+    const estimarDano = (multiplicador: number, penetracao: number): number => {
+      const bruto = Math.round(this._jogador.ataque * multiplicador);
+      const mitigacao = Math.floor(alvo.defesa * 0.5 * (1 - penetracao));
+      return Math.max(1, bruto - mitigacao);
+    };
+
+    // 3. Se existe um golpe lendário (Nv. 99) desbloqueado e disponível, usa imediatamente.
+    const golpeLendario = ataquesDisponiveis.find(
+      (ataque) => ataque.id === "GOLPE_LENDARIO"
     );
+    if (golpeLendario) {
+      return this.executarAcaoJogador("GOLPE_LENDARIO", alvo);
+    }
+
+    // 4. Avalia todas as opções ofensivas disponíveis por dano real estimado contra a defesa do alvo.
+    let melhorAcao: TipoAcaoJogador = "ATAQUE_BASICO";
+    let melhorDano = danoBasicoEstimado;
+
+    for (const ataque of ataquesDisponiveis) {
+      const dano = estimarDano(ataque.multiplicador, ataque.penetracaoDefesa);
+      if (dano > melhorDano) {
+        melhorDano = dano;
+        melhorAcao = ataque.id;
+      }
+    }
 
     if (
       this._jogador.tipoHabilidadeEspecial === "OFENSIVA" &&
-      this._jogador.energia >= this._jogador.custoHabilidadeEspecial &&
-      melhorAtaque.multiplicador <= 1.5
+      this._jogador.energia >= this._jogador.custoHabilidadeEspecial
     ) {
-      return this.executarAcaoJogador("HABILIDADE_ESPECIAL", primeiroInimigoVivo);
+      const danoEspecialEstimado = estimarDano(1.55, 0.5);
+      if (danoEspecialEstimado > melhorDano) {
+        melhorDano = danoEspecialEstimado;
+        melhorAcao = "HABILIDADE_ESPECIAL";
+      }
     }
 
-    if (melhorAtaque.id !== "ATAQUE_BASICO") {
-      return this.executarAcaoJogador(melhorAtaque.id, primeiroInimigoVivo);
+    // 5. Se mana estiver baixa (< 25%) e o melhor golpe não for letal, usa básico para regenerar +6 mana.
+    if (
+      melhorAcao !== "ATAQUE_BASICO" &&
+      this._jogador.energia < this._jogador.energiaMaxima * 0.25 &&
+      melhorDano < alvo.vida
+    ) {
+      return this.executarAcaoJogador("ATAQUE_BASICO", alvo);
     }
 
-    return this.executarAcaoJogador("ATAQUE_BASICO", primeiroInimigoVivo);
+    return this.executarAcaoJogador(melhorAcao, alvo);
   }
 
   private executarTurnoComIa(

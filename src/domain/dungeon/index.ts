@@ -24,4 +24,7 @@ export { MapaDungeon } from "./MapaDungeon.js";
 export type { DificuldadeDungeon } from "./MapaDungeon.js";
 export { NevoaDungeon } from "./NevoaDungeon.js";
 export { ProgressaoJogador } from "./ProgressaoJogador.js";
-export type { ResultadoExperiencia } from "./ProgressaoJogador.js";
+export type {
+  EstadoProgressaoSalvo,
+  ResultadoExperiencia,
+} from "./ProgressaoJogador.js";

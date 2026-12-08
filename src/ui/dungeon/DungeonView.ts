@@ -15,6 +15,7 @@ import {
   ProgressaoJogador,
 } from "../../domain/dungeon/index.js";
 import { BatalhaView } from "../battle/BatalhaView.js";
+import { ProgressoStorage } from "../storage/ProgressoStorage.js";
 import { LojaView } from "./LojaView.js";
 
 /** Tela Canvas da exploração, com câmera, névoa e transição para os encontros. */
@@ -51,6 +52,8 @@ export class DungeonView {
   private _emBatalha = false;
   private _emLoja = false;
   private _modoAutomaticoAtivo = false;
+  private _indiceDirecaoAutoFarm = 0;
+  private _tempoDirecaoAutoFarm = 0;
   private _batalhaView: BatalhaView | null = null;
   private _lojaView: LojaView | null = null;
   private _hudNivel: HTMLElement | null = null;
@@ -102,6 +105,10 @@ export class DungeonView {
     this._aoVoltarModos = aoVoltarModos;
     this._heroi = fabricaHeroi();
     this._progressao = new ProgressaoJogador(this._heroi);
+    const progressoSalvo = ProgressoStorage.carregar(this._heroi.classe);
+    if (progressoSalvo) {
+      this._progressao.restaurarEstado(progressoSalvo);
+    }
     this._exploracao = new ExploracaoDungeon(dificuldade, this._progressao);
     this._loja = new LojaDungeon();
   }
@@ -326,8 +333,22 @@ export class DungeonView {
 
     try {
       if (this._recursosProntos && !this._exploracao.bossDerrotado) {
-        const { eixoX, eixoY } = this.lerDirecaoTeclado();
+        let { eixoX, eixoY } = this.lerDirecaoTeclado();
+        const controleManual = eixoX !== 0 || eixoY !== 0;
+
+        if (!controleManual && this._modoAutomaticoAtivo) {
+          const autoDir = this.calcularDirecaoAutoFarm(deltaSegundos);
+          eixoX = autoDir.eixoX;
+          eixoY = autoDir.eixoY;
+        }
+
         const resultado = this._exploracao.mover(eixoX, eixoY, deltaSegundos);
+
+        if (!controleManual && this._modoAutomaticoAtivo && resultado.distanciaPercorrida < 0.5) {
+          this._indiceDirecaoAutoFarm = (this._indiceDirecaoAutoFarm + 1) % 4;
+          this._tempoDirecaoAutoFarm = 0;
+        }
+
         if (resultado.bossAcionado) {
           this.iniciarBoss();
           return;
@@ -439,6 +460,7 @@ export class DungeonView {
   private fecharLoja(): void {
     this._lojaView = null;
     this._emLoja = false;
+    ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
     document.body.classList.add("em-dungeon");
     if (this._telaExploracao) {
       this._container.replaceChildren(this._telaExploracao);
@@ -457,9 +479,17 @@ export class DungeonView {
     this._batalhaView?.desmontar();
     this._batalhaView = null;
     if (!vitoria) {
+      ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
       this._aoVoltarModos();
       return;
     }
+
+    // Ao vencer uma luta na Dungeon, a vida do herói (e dos aliados vivos) volta a 100%.
+    this._heroi.restaurarVidaCompleta();
+    for (const aliado of this._progressao.aliadosVivos) {
+      aliado.restaurarVidaCompleta();
+    }
+    ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
 
     if (boss) {
       this._exploracao.marcarBossDerrotado();
@@ -471,8 +501,8 @@ export class DungeonView {
     }
     if (this._status) {
       this._status.textContent = boss
-        ? "Dungeon concluída! O Anjo Boss foi derrotado e você pode continuar explorando."
-        : `Vitória! Nível ${this._progressao.nivel}. Continue buscando a sala final.`;
+        ? "Dungeon concluída! O Anjo Boss foi derrotado e sua vida foi restaurada a 100%."
+        : `Vitória! Vida restaurada a 100% · Nível ${this._progressao.nivel} · Zona: Inimigos Nv. ${this._exploracao.obterNivelAreaAtual()}.`;
     }
     this.atualizarHud();
     this.adicionarListenersTeclado();
@@ -621,6 +651,43 @@ export class DungeonView {
     this._painelAliado.replaceChildren(texto, botoes);
   }
 
+  private calcularDirecaoAutoFarm(deltaSegundos: number): {
+    eixoX: number;
+    eixoY: number;
+  } {
+    const direcoes: ReadonlyArray<[number, number]> = [
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+      [0, 1],
+    ];
+    this._tempoDirecaoAutoFarm += deltaSegundos;
+    if (this._tempoDirecaoAutoFarm >= 1.1) {
+      this._tempoDirecaoAutoFarm = 0;
+      this._indiceDirecaoAutoFarm = (this._indiceDirecaoAutoFarm + 1) % direcoes.length;
+    }
+
+    const posAtual = this._exploracao.movimento.posicao;
+    for (let tentativa = 0; tentativa < direcoes.length; tentativa += 1) {
+      const idx = (this._indiceDirecaoAutoFarm + tentativa) % direcoes.length;
+      const [dx, dy] = direcoes[idx];
+      const prevista = new Coordenada(posAtual.x + dx * 22, posAtual.y + dy * 22);
+      const centroPrevisto = new Coordenada(
+        prevista.x + ExploracaoDungeon.TAMANHO_JOGADOR / 2,
+        prevista.y + ExploracaoDungeon.TAMANHO_JOGADOR / 2
+      );
+      if (
+        this._exploracao.mapa.podeOcupar(prevista, ExploracaoDungeon.TAMANHO_JOGADOR) &&
+        !this._exploracao.mapa.estaNaAreaFinal(centroPrevisto)
+      ) {
+        this._indiceDirecaoAutoFarm = idx;
+        return { eixoX: dx, eixoY: dy };
+      }
+    }
+
+    return { eixoX: 0, eixoY: 0 };
+  }
+
   private lerDirecaoTeclado(): { eixoX: number; eixoY: number } {
     let eixoX = 0;
     let eixoY = 0;
@@ -733,13 +800,15 @@ export class DungeonView {
     }
 
     const camera = this.calcularCamera();
+    const escalaX = this._imagemMapa.width / this._exploracao.mapa.largura;
+    const escalaY = this._imagemMapa.height / this._exploracao.mapa.altura;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(
       this._imagemMapa,
-      camera.x,
-      camera.y,
-      DungeonView._larguraViewport,
-      DungeonView._alturaViewport,
+      camera.x * escalaX,
+      camera.y * escalaY,
+      DungeonView._larguraViewport * escalaX,
+      DungeonView._alturaViewport * escalaY,
       0,
       0,
       DungeonView._larguraViewport,
