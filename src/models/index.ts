@@ -1,5 +1,7 @@
 export { Carta } from './Carta.js';
 export type { BonusCarta, OpcoesCarta } from './Carta.js';
+export { SkillPassiva } from './SkillPassiva.js';
+export type { DadosSkillPassiva, GatilhoSkill } from './SkillPassiva.js';
 export { Item } from './Item.js';
 export type {
   ClasseItem,

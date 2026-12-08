@@ -1,15 +1,29 @@
 export { SistemaOuro } from './SistemaOuro.js';
+export type { ResultadoViradaDiaEconomia } from './SistemaOuro.js';
 export { RegistroJogadores } from './RegistroJogadores.js';
 export { Tabuleiro } from './Tabuleiro.js';
-export type { ItemNoBau, ItemNoTabuleiro } from './Tabuleiro.js';
+export type {
+  ItemNoBau,
+  ItemNoTabuleiro,
+  OpcoesVendaItem,
+  ResultadoAquisicaoItem,
+  ResultadoVendaItem,
+} from './Tabuleiro.js';
 export { MotorBatalhaTicks } from './MotorBatalhaTicks.js';
-export type { EstadoItemTick, ResultadoTick } from './MotorBatalhaTicks.js';
+export type {
+  EstadoItemTick,
+  EventoFlutuanteTick,
+  OpcoesMotorTicks,
+  PeriodoCombate,
+  ResultadoTick,
+} from './MotorBatalhaTicks.js';
 export { CicloDeDias } from './CicloDeDias.js';
 export type { ResultadoDeRound, TipoDeRound } from './CicloDeDias.js';
 export { CatalogoItens } from './CatalogoItens.js';
 export type { CatalogoItensJson } from './CatalogoItens.js';
 export { CatalogoHabilidades } from './CatalogoHabilidades.js';
 export type { HabilidadeDeClasseResumo } from './CatalogoHabilidades.js';
+export { CatalogoSkills, DADOS_20_SKILLS_PASSIVAS } from './CatalogoSkills.js';
 export {
   Loja,
   LojaArmasNeutras,
