@@ -6,9 +6,9 @@
 ## Estado atual
 - Branch de trabalho: `d3lwin` (integração por PR para `personagens`).
 - Domínio de personagens **implementado** (núcleo + 6 classes + progressão + demo manual).
-- **Em implementação:** modo Duelo (`gameplay/`), interface funcional e README.
+- **Implementado:** modo Duelo local (`gameplay/`), interface funcional e README.
 - Build/testes: `npm test` (compila com `tsc` e roda `tests/run.ts`); `npm run typecheck` só verifica tipos.
-- 11 cenários automatizados em `tests/run.ts` (sem framework, `assert` manual).
+- 19 cenários automatizados em `tests/run.ts` (sem framework, `assert` manual), incluindo 8 do Duelo.
 
 ## Mapa de arquivos (1 linha por arquivo)
 
@@ -38,13 +38,22 @@
 | `personagens/classes/Vampiro.ts` + `VampiroHabilidades.ts` | `Vampiro`, `MordidaVampirica`, `GarrasDilacerantes`, `FormaDeNevoa`, `PactoDeSangue`, `BanqueteCarmesim` | dreno de vida limitado à vida máxima |
 | `personagens/progressao/ProgressoDoJogador.ts` | `ProgressoDoJogador` | XP, níveis e desbloqueios persistentes |
 | `personagens/demo.ts` | `AlvoSimulado`, `ContextoSimulado` + cenários `cenario*()` | script manual de verificação (~570 linhas) — use grep pelo `cenario<Nome>` |
-| `gameplay/excecoes/` | `JogadorDerrotadoError`, `OuroInsuficienteError`, `MunicaoInsuficienteError` | exceções personalizadas usadas pelo domínio |
-| `gameplay/` | `excecoes/` | destino de `Jogo` e modos de batalha |
-| `interface/index.html` | Página HTML base | esqueleto de criação de personagem (nome e classe) |
-| `interface/styles.css` | CSS base | tela branca com formulário centralizado |
-| `interface/main.ts` | Script TS inicial | popula classes no `<select>` (sem lógica funcional) |
-| `.github/workflows/pages.yml` | Workflow GitHub Pages | compila `interface/main.ts` e publica |
-| `interface/` | vazio (só `.gitkeep`) | destino de HTML/CSS/assets |
+| `gameplay/excecoes/` | `JogadorDerrotadoError`, `OuroInsuficienteError`, `MunicaoInsuficienteError`, `BatalhaInvalidaError`, `CriacaoInvalidaError` | exceções personalizadas usadas pelo domínio |
+| `gameplay/JogadorDeDuelo.ts` | `JogadorDeDuelo`, `DadosDeCriacao` | valida nome, pontos e as 3 habilidades equipadas |
+| `gameplay/modos/Duelo.ts` | `Duelo`, `AcaoDeDuelo`, `EventoDeDuelo`, `ResultadoDoDuelo` | turnos, iniciativa, log, vitória e revanche |
+| `gameplay/Jogo.ts` | `Jogo` | fachada única chamada pela interface |
+| `interface/index.html` | Telas `menu`, `criacao`, `arena` e `resultado` | HTML semântico com placeholders de design |
+| `interface/tema.css` | Variáveis de cores, fontes, espaçamentos e bordas | trocar o visual mexe só aqui |
+| `interface/styles.css` | Layout e componentes usando `var(--...)` | sem cores/fontes literais |
+| `interface/main.ts` | Fluxo de criação, arena, log, resultado e revanche | sem regra de batalha |
+| `interface/painelPersonagem.ts` | `renderizarPainel` | lê getters de `Personagem` |
+| `interface/dom.ts` | `exigirElemento`, `mostrarTela`, `criarElemento`, `limpar`, mensagens | utilitários da interface |
+| `interface/rotulos.ts` | `ATRIBUTOS`, `ROTULOS_DE_ATRIBUTO` | rótulos em português |
+| `interface/assets/` | `jogadores/`, `site/`, `itens/` | imagens futuras do design |
+| `tsconfig.interface.json` | Compilação do front (`interface/` + domínio) | saída em `dist-pages/` |
+| `scripts/publicar-interface.mjs` | Compila, adiciona `.js` nos imports e copia HTML/CSS | usado pelo workflow e localmente |
+| `README.md` | Identificação, funcionalidades, IA, execução, publicação e diagrama | documento de entrega |
+| `.github/workflows/pages.yml` | Workflow GitHub Pages | chama `scripts/publicar-interface.mjs` |
 
 ## Onde mexer por tarefa
 
@@ -56,12 +65,17 @@
 | Nova exceção | `gameplay/excecoes/<Nome>Error.ts` |
 | Novo modo de batalha | `gameplay/modos/<Modo>.ts` + `enum ModoDeJogo` |
 | Orquestração da partida | `gameplay/Jogo.ts` |
-| Tela/estilo | `interface/assets/site/` |
+| Criação/validação de jogador | `gameplay/JogadorDeDuelo.ts` |
+| Tela/estilo | `interface/` (`index.html`, `tema.css`, `styles.css`, `main.ts`) |
+| Build do site | `tsconfig.interface.json` + `scripts/publicar-interface.mjs` |
 
 ## Últimas alterações (mais recente no topo)
+- Modo Duelo local completo: `JogadorDeDuelo`, `Duelo`, `Jogo`, exceções `BatalhaInvalidaError`/`CriacaoInvalidaError`, telas e painel.
+- Interface funcional: criação de J1/J2, 20 pontos, 3 habilidades, arena, log, resultado, revanche e novo duelo.
+- Build do front sem bundler: `tsconfig.interface.json` + `scripts/publicar-interface.mjs` (imports `.js` e `dist-pages/`).
+- Testes ampliados para 19 cenários (8 novos do Duelo).
+- README com identificação, funcionalidades, uso de IA, execução, publicação e diagrama Mermaid.
 - Elenco reduzido às 6 classes da especificação (Bárbaro, Paladino, Arqueiro, Alquimista, Invocador, Vampiro), todas liberadas desde o início.
 - Exceções `JogadorDerrotadoError`, `OuroInsuficienteError` e `MunicaoInsuficienteError` em `gameplay/excecoes/`.
-- Recursos novos na base: `id`, `ouro`, `escudo`, `aceleracao`, `municao`, `cartas`; suíte `tests/run.ts` reescrita (10 cenários).
-- Esqueleto de criação de personagem (nome + classe) em `interface/` (`index.html`, `styles.css`, `main.ts`).
-- Base web inicial (`interface/index.html`, `styles.css`, `main.ts`) + workflow `.github/workflows/pages.yml` para GitHub Pages.
+- Recursos novos na base: `id`, `ouro`, `escudo`, `aceleracao`, `municao`, `cartas`; suíte `tests/run.ts` reescrita.
 - `AGENTS.md` + `.ai/PROJECT_MAP.md` criados (regras + mapa de leitura).

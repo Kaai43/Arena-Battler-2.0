@@ -56,7 +56,7 @@ Renomear/mover pastas exige aprovação explícita (a reorganização para esta 
 
 ### Estado do domínio (evita leitura desnecessária)
 - Já implementado: `Personagem`, `Habilidade`/`HabilidadeComAliados`, `EfeitoDeStatus`, `Equipe`, `ProgressoDoJogador`, 6 classes e `FabricaDePersonagens`.
-- Em implementação: modo Duelo (`gameplay/`), interface funcional e README.
+- Implementado: modo Duelo (`gameplay/`), interface funcional e README.
 - Todo balanceamento (números) fica em `nucleo/Config.ts`; toda assinatura pública em `nucleo/Tipos.ts`.
 - Personagem novo = arquivo em `classes/` + registro em `classes/personagens.ts`.
 - Arquivos grandes (`demo.ts`, `Config.ts`, `Personagem.ts`): localizar por `grep` do símbolo/cenário e ler só o intervalo.
