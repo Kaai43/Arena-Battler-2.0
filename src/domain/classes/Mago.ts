@@ -7,11 +7,13 @@ import { Personagem } from "../base/Personagem.js";
  * - **Conceito de POO aplicado:** Herança (`extends`), Reutilização (`super.atacar`) e Sobrescrita (`override`).
  * - **Comportamento exclusivo:** Regenera +5 de energia no ataque básico (até `_energiaMaxima`) e a *Bola de Fogo* ignora 100% da defesa física.
  */
+// HERANÇA (Requisito 2.1): Mago estende Personagem e especializa o comportamento de ataque e magia.
 export class Mago extends Personagem {
   private static readonly _custoBolaDeFogo = 25;
   private static readonly _regeneracaoFoco = 5;
 
   constructor(nome: string = "Mago", id: string = "mago") {
+    // REUTILIZAÇÃO COM SUPER: inicializa os atributos encapsulados na classe base.
     super({
       id,
       nome,
@@ -43,7 +45,8 @@ export class Mago extends Personagem {
   }
 
   /**
-   * Reutiliza o ataque básico via `super` e canaliza +5 de energia arcana respeitando `_energiaMaxima`.
+   * SOBRESCRITA + REUTILIZAÇÃO VIA `super.atacar` (Requisito 2.1):
+   * Executa o ataque básico herdado e adiciona comportamento exclusivo do Mago (+5 de energia até o máximo).
    */
   override atacar(alvo: Personagem): number {
     const danoCausado = super.atacar(alvo);

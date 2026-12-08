@@ -28,6 +28,8 @@ export interface ResultadoTurnoPvP {
  * - **Conceito de POO aplicado:** Herança (`extends ModoBatalha`), Encapsulamento (`_jogadorEsquerda`, `_jogadorDireita`, `_ladoTurno`) e Polimorfismo (`Personagem`).
  * - **Comportamento exclusivo:** Permite que duas pessoas cadastrem seus personagens e controlem diretamente cada turno com regeneração de mana automática.
  */
+// HERANÇA + MODO DUELO 1v1 LOCAL (Requisitos 2.1, 2.2 e 2.5):
+// Permite que dois jogadores humanos cadastrem seus personagens e alternem turnos sem bot, mantendo a lógica 100% desacoplada do DOM.
 export class ModoDueloPvP extends ModoBatalha {
   private readonly _jogadorEsquerda: Personagem;
   private readonly _jogadorDireita: Personagem;

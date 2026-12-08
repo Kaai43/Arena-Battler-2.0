@@ -245,6 +245,13 @@ export class DungeonView {
     this._contextoNevoa = canvasNevoa.getContext("2d");
 
     this.atualizarHud();
+
+    // No Modo Automático, sempre que a loja for liberada (a cada 10 níveis), entra, escolhe 1 item aleatório e volta a jogar.
+    if (this._modoAutomaticoAtivo && this._progressao.lojaDisponivel) {
+      this.abrirLoja();
+      return;
+    }
+
     this.adicionarListenersTeclado();
     this._ultimoTimestamp = performance.now();
     this.desenhar();
@@ -314,6 +321,7 @@ export class DungeonView {
     this.pausarExploracao();
     this._batalhaView?.desmontar();
     this._batalhaView = null;
+    this._lojaView?.desmontar();
     this._lojaView = null;
     this._canvas = null;
     this._contexto = null;
@@ -452,7 +460,8 @@ export class DungeonView {
         this._progressao,
         this._loja,
         nivelLoja,
-        () => this.fecharLoja()
+        () => this.fecharLoja(),
+        this._modoAutomaticoAtivo
       );
       lojaView.montar();
       this._lojaView = lojaView;
@@ -474,6 +483,13 @@ export class DungeonView {
       this._status.textContent = "Compras concluídas na Loja! Continue explorando os corredores.";
     }
     this.atualizarHud();
+
+    // No Modo Automático, sempre que a loja for liberada (a cada 10 níveis), entra, escolhe 1 item aleatório e volta a jogar.
+    if (this._modoAutomaticoAtivo && this._progressao.lojaDisponivel) {
+      this.abrirLoja();
+      return;
+    }
+
     this.adicionarListenersTeclado();
     this._ultimoTimestamp = performance.now();
     this.desenhar();
@@ -514,6 +530,13 @@ export class DungeonView {
         : `Vitória! Vida restaurada a 100% · Nível ${this._progressao.nivel} · Zona: Inimigos Nv. ${this._exploracao.obterNivelAreaAtual()}.`;
     }
     this.atualizarHud();
+
+    // No Modo Automático, sempre que a loja for liberada (a cada 10 níveis), entra, escolhe 1 item aleatório e volta a jogar.
+    if (this._modoAutomaticoAtivo && this._progressao.lojaDisponivel) {
+      this.abrirLoja();
+      return;
+    }
+
     this.adicionarListenersTeclado();
     this._ultimoTimestamp = performance.now();
     this.desenhar();

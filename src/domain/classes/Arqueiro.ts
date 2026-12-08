@@ -8,6 +8,7 @@ import { BatalhaInvalidaError } from "../errors/index.js";
  * - **Conceito de POO aplicado:** Encapsulamento (`_chanceCritico`, `_geradorAleatorio`), Herança e Polimorfismo (`override`).
  * - **Comportamento exclusivo:** O *Tiro Certeiro* sorteia crítico (1.8x de dano) conforme `_chanceCritico` e informa na descrição se foi crítico.
  */
+// HERANÇA E NOVO PERSONAGEM (Requisitos 2.1 e 2.4): Arqueiro introduz mecânica exclusiva de acerto crítico.
 export class Arqueiro extends Personagem {
   private static readonly _custoTiroCerteiro = 20;
   private readonly _chanceCritico: number;
@@ -19,6 +20,7 @@ export class Arqueiro extends Personagem {
     chanceCritico: number = 0.4,
     geradorAleatorio: () => number = Math.random
   ) {
+    // REUTILIZAÇÃO COM SUPER: delega criação e validação dos atributos comuns à superclasse.
     super({
       id,
       nome,

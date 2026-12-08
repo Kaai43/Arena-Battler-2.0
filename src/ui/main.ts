@@ -1,3 +1,8 @@
+/**
+ * CAMADA DE INTERFACE WEB (`src/ui/` — Requisito 2.1 e 2.2):
+ * Este arquivo cuida exclusivamente de navegação SPA, eventos de DOM e exibição visual de erros (`try/catch`).
+ * Toda regra de combate, evolução, loja e exceções permanece isolada na camada de domínio (`src/domain/`).
+ */
 import { Personagem } from "../domain/base/Personagem.js";
 import {
   Arqueiro,

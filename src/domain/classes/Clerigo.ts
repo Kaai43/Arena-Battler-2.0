@@ -7,11 +7,13 @@ import { Personagem, TipoHabilidadeEspecial } from "../base/Personagem.js";
  * - **Conceito de POO aplicado:** Herança (`extends Personagem`) e Polimorfismo (`override`).
  * - **Comportamento exclusivo:** A *Cura Sagrada* permite autoalvo ou aliado vivo, restaurando 40 de vida respeitando `_vidaMaxima`.
  */
+// HERANÇA E NOVO PERSONAGEM (Requisitos 2.1 e 2.4): Clérigo atua como suporte de cura própria ou em aliados vivos.
 export class Clerigo extends Personagem {
   private static readonly _custoCuraSagrada = 20;
   private static readonly _valorCuraSagrada = 40;
 
   constructor(nome: string = "Clérigo", id: string = "clerigo") {
+    // REUTILIZAÇÃO COM SUPER: delega inicialização dos atributos base à classe Personagem.
     super({
       id,
       nome,

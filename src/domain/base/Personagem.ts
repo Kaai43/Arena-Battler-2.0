@@ -50,6 +50,8 @@ export interface CrescimentoAtributos {
  * - **Comportamento exclusivo:** Centraliza proteção de invariantes de vida/energia e delega a especialização tática às subclasses.
  */
 export abstract class Personagem {
+  // ENCAPSULAMENTO (Requisito 2.1): todos os atributos internos são private/protected com prefixo `_`,
+  // impedindo alteração externa direta e garantindo invariantes (ex.: vida nunca negativa nem acima do máximo).
   private readonly _id: string;
   private readonly _nome: string;
   protected _vida: number;
@@ -61,6 +63,7 @@ export abstract class Personagem {
   protected _ultimoResultadoAcao: ResultadoAcao | null = null;
 
   constructor(atributos: AtributosIniciais) {
+    // VALIDAÇÃO COM EXCEÇÕES PERSONALIZADAS (Requisito 2.3): rejeita estados inválidos com `throw`.
     if (!atributos.id.trim()) {
       throw new BatalhaInvalidaError("O identificador do personagem não pode ser vazio.");
     }
@@ -90,6 +93,7 @@ export abstract class Personagem {
     this._energia = this._energiaMaxima;
   }
 
+  // GETTERS DE ACESSO SOMENTE LEITURA (Requisito 2.1): expõem o estado encapsulado sem permitir mutação externa indevida.
   get id(): string {
     return this._id;
   }
@@ -126,6 +130,8 @@ export abstract class Personagem {
     return this._ultimoResultadoAcao ? { ...this._ultimoResultadoAcao } : null;
   }
 
+  // CONTRATO ABSTRATO / POLIMORFISMO (Requisito 2.1 e 2.4): cada subclasse DEVE sobrescrever estes membros
+  // com sua identidade e comportamento exclusivo de combate.
   abstract get classe(): string;
   abstract get descricao(): string;
   abstract get nomeHabilidadeEspecial(): string;

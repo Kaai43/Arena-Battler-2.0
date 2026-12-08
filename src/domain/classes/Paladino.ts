@@ -7,9 +7,11 @@ import { Personagem, TipoHabilidadeEspecial } from "../base/Personagem.js";
  * - **Conceito de POO aplicado:** Herança (`extends`), Sobrescrita (`override receberDano`) e Reutilização (`super`).
  * - **Comportamento exclusivo:** Reduz passivamente 20% de todo dano recebido e 50% quando *Escudo Divino* está ativo, além de curar 25 de vida.
  */
+// HERANÇA E NOVO PERSONAGEM (Requisitos 2.1 e 2.4): Paladino sobrescreve `receberDano` para mitigação passiva e escudo.
 export class Paladino extends Personagem {
   private static readonly _custoEscudoDivino = 20;
   private static readonly _curaEscudoDivino = 25;
+  // ENCAPSULAMENTO: estado interno do escudo controlado exclusivamente pelos métodos da classe.
   private _escudoDivinoAtivo = false;
 
   constructor(nome: string = "Paladino", id: string = "paladino") {
@@ -52,7 +54,8 @@ export class Paladino extends Personagem {
   }
 
   /**
-   * Sobrescreve `receberDano` para mitigar 20% passivamente ou 50% com *Escudo Divino* ativo.
+   * SOBRESCRITA + REUTILIZAÇÃO COM `super.receberDano` (Requisito 2.1):
+   * Mitiga 20% de todo dano recebido passivamente, ou 50% quando *Escudo Divino* foi ativado.
    */
   override receberDano(dano: number): number {
     if (!Number.isFinite(dano) || dano < 0) {

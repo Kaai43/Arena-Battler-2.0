@@ -7,10 +7,13 @@ import { Personagem } from "../base/Personagem.js";
  * - **Conceito de POO aplicado:** Herança (`extends Personagem`), Reutilização (`super`) e Polimorfismo (`override`).
  * - **Comportamento exclusivo:** O *Golpe Pesado* aplica dano multiplicado por 1.45x ignorando 40% da defesa do alvo.
  */
+// HERANÇA (Requisito 2.1): Guerreiro estende a classe abstrata base Personagem.
 export class Guerreiro extends Personagem {
+  // ENCAPSULAMENTO: constante privada com prefixo `_` definindo o custo da habilidade própria.
   private static readonly _custoGolpePesado = 15;
 
   constructor(nome: string = "Guerreiro", id: string = "guerreiro") {
+    // REUTILIZAÇÃO COM SUPER (Requisito 2.1): delega validações e inicialização dos atributos base à superclasse.
     super({
       id,
       nome,
@@ -42,9 +45,11 @@ export class Guerreiro extends Personagem {
   }
 
   /**
-   * Executa o *Golpe Pesado*, causando dano ampliado que ignora 40% da defesa física do alvo.
+   * POLIMORFISMO E SOBRESCRITA (`override` — Requisitos 2.1 e 2.4):
+   * Executa o *Golpe Pesado*, causando 1.45x do ataque e ignorando 40% da defesa física do alvo.
    */
   override usarHabilidadeEspecial(alvo: Personagem): number {
+    // Reutiliza métodos protegidos herdados de Personagem para validar alvo e debitar mana (lança exceções se inválido).
     this.validarAcao(alvo, false);
     this.consumirEnergia(Guerreiro._custoGolpePesado);
 

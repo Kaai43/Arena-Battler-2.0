@@ -1084,6 +1084,40 @@ registrarTeste(
   }
 );
 
+// Teste 47: LojaDungeon - sorteio de 3 ofertas, escolha automática aleatória e aplicação do item
+registrarTeste(
+  "47. LojaDungeon: sortearTresOfertas(), escolherOfertaAleatoria() e resgatarEscolhaLoja()",
+  () => {
+    const loja = new LojaDungeon();
+    const heroi = new Guerreiro("Comprador", "g-loja-auto");
+    const prog = new ProgressaoJogador(heroi);
+    prog.adicionarOuro(300);
+
+    const ofertas = loja.sortearTresOfertas(heroi.classe, 10, () => 0.2);
+    assertEqual(ofertas.length, 3, "loja oferece exatamente 3 itens para escolha");
+    const idsUnicos = new Set(ofertas.map((item) => item.id));
+    assertEqual(idsUnicos.size, 3, "os 3 itens sorteados são distintos");
+
+    const escolhidoAuto = loja.escolherOfertaAleatoria(ofertas, prog.ouro, () => 0.5);
+    assertCondition(escolhidoAuto !== null, "modo automático escolhe 1 item aleatório válido");
+
+    const vidaAntes = heroi.vidaMaxima;
+    const ataqueAntes = heroi.ataque;
+    const defesaAntes = heroi.defesa;
+    const manaAntes = heroi.energiaMaxima;
+
+    const resultado = loja.resgatarEscolhaLoja(escolhidoAuto!.id, heroi, prog, 10);
+    assertEqual(resultado.item.id, escolhidoAuto!.id);
+    assertCondition(
+      heroi.vidaMaxima > vidaAntes ||
+        heroi.ataque > ataqueAntes ||
+        heroi.defesa > defesaAntes ||
+        heroi.energiaMaxima > manaAntes,
+      "item escolhido na loja aplica bônus real no herói"
+    );
+  }
+);
+
 function executarSuiteDeTestes(): void {
   const resultados: ResultadoTeste[] = [];
   for (const teste of testesRegistrados) {

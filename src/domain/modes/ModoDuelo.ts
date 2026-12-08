@@ -31,6 +31,8 @@ export interface ResultadoTurnoBatalha {
  * - **Conceito de POO aplicado:** Herança (`extends ModoBatalha`), Composição (`EstrategiaDecisao`) e Polimorfismo (`Personagem`).
  * - **Comportamento exclusivo:** Regenera mana após cada ação (25% da mana gasta ou +6 se gastou 0) e executa aliados automaticamente.
  */
+// HERANÇA + COMPOSIÇÃO + POLIMORFISMO (Requisitos 2.1 e 2.5):
+// ModoDuelo estende ModoBatalha e opera sobre qualquer subclasse de Personagem (Guerreiro, Mago, Arqueiro, Paladino, Clérigo, AnjoBoss).
 export class ModoDuelo extends ModoBatalha {
   private readonly _jogador: Personagem;
   private readonly _aliados: Personagem[];

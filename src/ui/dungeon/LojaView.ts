@@ -19,11 +19,15 @@ export class LojaView {
   private readonly _loja: LojaDungeon;
   private readonly _nivelLoja: number;
   private readonly _aoFechar: () => void;
+  private readonly _modoAutomaticoAtivo: boolean;
+  private readonly _ofertasAtuais: ItemLoja[];
 
   private _erroEl: HTMLElement | null = null;
   private _statusEl: HTMLElement | null = null;
   private _resumoHeroiEl: HTMLElement | null = null;
   private _gridItensEl: HTMLElement | null = null;
+  private _escolhaConcluida = false;
+  private _timerAuto: number | null = null;
 
   constructor(
     container: HTMLElement,
@@ -31,7 +35,8 @@ export class LojaView {
     progressao: ProgressaoJogador,
     loja: LojaDungeon,
     nivelLoja: number,
-    aoFechar: () => void
+    aoFechar: () => void,
+    modoAutomaticoAtivo: boolean = false
   ) {
     this._container = container;
     this._heroi = heroi;
@@ -39,6 +44,18 @@ export class LojaView {
     this._loja = loja;
     this._nivelLoja = nivelLoja;
     this._aoFechar = aoFechar;
+    this._modoAutomaticoAtivo = modoAutomaticoAtivo;
+    this._ofertasAtuais = this._loja.sortearTresOfertas(
+      this._heroi.classe,
+      this._nivelLoja
+    );
+  }
+
+  desmontar(): void {
+    if (this._timerAuto !== null) {
+      window.clearTimeout(this._timerAuto);
+      this._timerAuto = null;
+    }
   }
 
   montar(): void {
@@ -61,6 +78,7 @@ export class LojaView {
     btnVoltar.className = "btn-cenario-voltar";
     btnVoltar.textContent = "Voltar à Dungeon";
     btnVoltar.addEventListener("click", () => {
+      this.desmontar();
       this._progressao.marcarLojaVisitada();
       this._aoFechar();
     });
@@ -80,7 +98,9 @@ export class LojaView {
     const status = document.createElement("p");
     status.className = "loja-status";
     status.setAttribute("role", "status");
-    status.textContent = `Escolha poções ou uma das 3 armas exclusivas de ${this._heroi.classe}.`;
+    status.textContent = this._modoAutomaticoAtivo
+      ? `[Modo Automático] Avaliando os 3 itens disponíveis para ${this._heroi.classe}...`
+      : `Escolha 1 dos 3 itens abaixo para fortalecer ${this._heroi.classe} e retornar à Dungeon.`;
     this._statusEl = status;
 
     const grid = document.createElement("div");
@@ -91,6 +111,22 @@ export class LojaView {
     this._container.replaceChildren(tela);
 
     this.atualizarResumoEItens();
+
+    if (this._modoAutomaticoAtivo) {
+      this._timerAuto = window.setTimeout(() => {
+        this._timerAuto = null;
+        const sorteado = this._loja.escolherOfertaAleatoria(
+          this._ofertasAtuais,
+          this._progressao.ouro
+        );
+        if (sorteado) {
+          this.processarCompra(sorteado, true);
+        } else {
+          this._progressao.marcarLojaVisitada();
+          this._aoFechar();
+        }
+      }, 850);
+    }
   }
 
   private atualizarResumoEItens(): void {
@@ -102,12 +138,8 @@ export class LojaView {
       return;
     }
 
-    const itens = this._loja.listarItensParaClasse(
-      this._heroi.classe,
-      this._nivelLoja
-    );
     this._gridItensEl.replaceChildren(
-      ...itens.map((item) => this.criarCardItem(item))
+      ...this._ofertasAtuais.map((item) => this.criarCardItem(item))
     );
   }
 
@@ -146,36 +178,51 @@ export class LojaView {
     const btnComprar = document.createElement("button");
     btnComprar.type = "button";
     btnComprar.className = "btn-menu loja-btn-comprar";
-    btnComprar.textContent = `Comprar (${item.preco} Ouro)`;
-    btnComprar.disabled = this._progressao.ouro < item.preco;
-    btnComprar.addEventListener("click", () => this.processarCompra(item));
+    const custoTexto =
+      this._progressao.ouro >= item.preco
+        ? `${item.preco} Ouro`
+        : "Escolha da Loja";
+    btnComprar.textContent = `Escolher Item (${custoTexto})`;
+    btnComprar.disabled = this._escolhaConcluida;
+    btnComprar.addEventListener("click", () => this.processarCompra(item, false));
 
     card.append(tag, nome, desc, bonus, btnComprar);
     return card;
   }
 
-  private processarCompra(item: ItemLoja): void {
+  private processarCompra(item: ItemLoja, automatico: boolean): void {
+    if (this._escolhaConcluida) {
+      return;
+    }
     try {
       if (this._erroEl) {
         this._erroEl.hidden = true;
         this._erroEl.textContent = "";
       }
 
-      const resultado = this._loja.comprarItem(
+      const resultado = this._loja.resgatarEscolhaLoja(
         item.id,
         this._heroi,
         this._progressao,
         this._nivelLoja
       );
+      this._escolhaConcluida = true;
+      this._progressao.marcarLojaVisitada();
 
       if (this._statusEl) {
-        this._statusEl.textContent = `Você adquiriu ${resultado.item.nome}! Ouro restante: ${resultado.ouroRestante}.`;
+        const prefixo = automatico ? "[Modo Automático] " : "";
+        this._statusEl.textContent = `${prefixo}Item escolhido: ${resultado.item.nome}! Retornando à Dungeon...`;
       }
       this.atualizarResumoEItens();
+
+      this._timerAuto = window.setTimeout(() => {
+        this._timerAuto = null;
+        this._aoFechar();
+      }, automatico ? 700 : 550);
     } catch (erro: unknown) {
       if (this._erroEl) {
         this._erroEl.textContent =
-          erro instanceof Error ? `${erro.name}: ${erro.message}` : "Falha ao comprar item.";
+          erro instanceof Error ? `${erro.name}: ${erro.message}` : "Falha ao escolher item.";
         this._erroEl.hidden = false;
       }
     }
