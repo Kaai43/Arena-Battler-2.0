@@ -11,6 +11,6 @@
     "rootDir": ".",
     "outDir": ".tmp-tests"
   },
-  "include": ["tests/**/*.ts", "2 - Jogadores/**/*.ts", "3 - Mecanicas/**/*.ts"],
-  "exclude": ["1 - Design/**"]
+  "include": ["tests/**/*.ts", "personagens/**/*.ts", "gameplay/**/*.ts"],
+  "exclude": ["interface/**"]
 }

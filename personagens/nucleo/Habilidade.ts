@@ -10,7 +10,7 @@
 import type { ContextoDeHabilidade } from './Tipos';
 import type { EfeitoDeStatus } from './EfeitoDeStatus';
 import type { Personagem } from './Personagem';
-import { JogadorDerrotadoError } from '../../3 - Mecanicas/excecoes/JogadorDerrotadoError';
+import { JogadorDerrotadoError } from '../../gameplay/excecoes/JogadorDerrotadoError';
 import type {
   Ataque,
   Combatente,

@@ -20,7 +20,7 @@ import {
   Invocador,
   Paladino,
   Vampiro,
-} from './personagens/personagens';
+} from './classes/personagens';
 import { ProgressoDoJogador } from './progressao/ProgressoDoJogador';
 import { Equipe } from './nucleo/Equipe';
 import type { Personagem } from './nucleo/Personagem';

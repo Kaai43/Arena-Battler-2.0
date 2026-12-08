@@ -5,12 +5,12 @@
  * Execução: `npm test` (compila com tsc e roda o JS gerado).
  */
 
-import { CONFIG } from '../2 - Jogadores/nucleo/Config';
-import { Personagem } from '../2 - Jogadores/nucleo/Personagem';
+import { CONFIG } from '../personagens/nucleo/Config';
+import { Personagem } from '../personagens/nucleo/Personagem';
 import {
   Atordoado,
   Veneno,
-} from '../2 - Jogadores/nucleo/EfeitoDeStatus';
+} from '../personagens/nucleo/EfeitoDeStatus';
 import {
   Ataque,
   Combatente,
@@ -22,20 +22,20 @@ import {
   TipoDeDano,
   TipoDeEfeito,
   TODAS_AS_CLASSES,
-} from '../2 - Jogadores/nucleo/Tipos';
-import { JogadorDerrotadoError } from '../3 - Mecanicas/excecoes/JogadorDerrotadoError';
-import { MunicaoInsuficienteError } from '../3 - Mecanicas/excecoes/MunicaoInsuficienteError';
-import { OuroInsuficienteError } from '../3 - Mecanicas/excecoes/OuroInsuficienteError';
-import { Barbaro } from '../2 - Jogadores/personagens/Barbaro';
-import { Paladino } from '../2 - Jogadores/personagens/Paladino';
-import { Arqueiro } from '../2 - Jogadores/personagens/Arqueiro';
-import { Alquimista } from '../2 - Jogadores/personagens/Alquimista';
-import { Invocador } from '../2 - Jogadores/personagens/Invocador';
-import { Vampiro } from '../2 - Jogadores/personagens/Vampiro';
+} from '../personagens/nucleo/Tipos';
+import { JogadorDerrotadoError } from '../gameplay/excecoes/JogadorDerrotadoError';
+import { MunicaoInsuficienteError } from '../gameplay/excecoes/MunicaoInsuficienteError';
+import { OuroInsuficienteError } from '../gameplay/excecoes/OuroInsuficienteError';
+import { Barbaro } from '../personagens/classes/Barbaro';
+import { Paladino } from '../personagens/classes/Paladino';
+import { Arqueiro } from '../personagens/classes/Arqueiro';
+import { Alquimista } from '../personagens/classes/Alquimista';
+import { Invocador } from '../personagens/classes/Invocador';
+import { Vampiro } from '../personagens/classes/Vampiro';
 import {
   EspiritoElemental,
   GuardiaoRunico,
-} from '../2 - Jogadores/personagens/Criaturas';
+} from '../personagens/classes/Criaturas';
 
 declare const process: { exitCode: number };
 

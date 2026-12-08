@@ -15,9 +15,9 @@ import type { ContextoDeHabilidade } from './Tipos';
 import type { Equipe } from './Equipe';
 import type { EfeitoDeStatus } from './EfeitoDeStatus';
 import type { Habilidade } from './Habilidade';
-import { JogadorDerrotadoError } from '../../3 - Mecanicas/excecoes/JogadorDerrotadoError';
-import { OuroInsuficienteError } from '../../3 - Mecanicas/excecoes/OuroInsuficienteError';
-import { MunicaoInsuficienteError } from '../../3 - Mecanicas/excecoes/MunicaoInsuficienteError';
+import { JogadorDerrotadoError } from '../../gameplay/excecoes/JogadorDerrotadoError';
+import { OuroInsuficienteError } from '../../gameplay/excecoes/OuroInsuficienteError';
+import { MunicaoInsuficienteError } from '../../gameplay/excecoes/MunicaoInsuficienteError';
 import type {
   Ataque,
   Combatente,
