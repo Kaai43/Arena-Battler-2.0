@@ -1,14 +1,21 @@
 import { Personagem } from "../../domain/base/Personagem.js";
 import {
+  Arqueiro,
+  Clerigo,
+  Guerreiro,
+  Mago,
+  Paladino,
+} from "../../domain/classes/index.js";
+import {
   AnjoBoss,
   Coordenada,
   DificuldadeDungeon,
   ExploracaoDungeon,
+  LojaDungeon,
   ProgressaoJogador,
-  SpawnInimigo,
 } from "../../domain/dungeon/index.js";
 import { BatalhaView } from "../battle/BatalhaView.js";
-import { obterSpriteInimigo } from "./spritesInimigos.js";
+import { LojaView } from "./LojaView.js";
 
 /** Tela Canvas da exploração, com câmera, névoa e transição para os encontros. */
 export class DungeonView {
@@ -29,6 +36,7 @@ export class DungeonView {
   private readonly _heroi: Personagem;
   private readonly _progressao: ProgressaoJogador;
   private readonly _exploracao: ExploracaoDungeon;
+  private readonly _loja: LojaDungeon;
   private readonly _imagensInimigos = new Map<string, HTMLImageElement>();
 
   private _telaExploracao: HTMLElement | null = null;
@@ -41,12 +49,20 @@ export class DungeonView {
   private _ultimoTimestamp = 0;
   private _recursosProntos = false;
   private _emBatalha = false;
+  private _emLoja = false;
+  private _modoAutomaticoAtivo = false;
   private _batalhaView: BatalhaView | null = null;
+  private _lojaView: LojaView | null = null;
   private _hudNivel: HTMLElement | null = null;
   private _hudXpTexto: HTMLElement | null = null;
   private _hudXpPreenchimento: HTMLElement | null = null;
   private _hudVida: HTMLElement | null = null;
   private _hudMana: HTMLElement | null = null;
+  private _hudOuro: HTMLElement | null = null;
+  private _hudAliados: HTMLElement | null = null;
+  private _btnIndicadorLoja: HTMLButtonElement | null = null;
+  private _btnModoAutomatico: HTMLButtonElement | null = null;
+  private _painelAliado: HTMLElement | null = null;
   private _status: HTMLElement | null = null;
   private _erro: HTMLElement | null = null;
 
@@ -87,12 +103,14 @@ export class DungeonView {
     this._heroi = fabricaHeroi();
     this._progressao = new ProgressaoJogador(this._heroi);
     this._exploracao = new ExploracaoDungeon(dificuldade, this._progressao);
+    this._loja = new LojaDungeon();
   }
 
   montar(): void {
     this.desmontar();
     document.body.classList.add("em-dungeon");
     this._emBatalha = false;
+    this._emLoja = false;
 
     const tela = document.createElement("section");
     tela.className = "dungeon-tela";
@@ -103,19 +121,47 @@ export class DungeonView {
     const titulo = document.createElement("h2");
     titulo.className = "dungeon-titulo";
     titulo.textContent = `${this._exploracao.mapa.nome} · ${this._exploracao.mapa.dificuldade === "DIFICIL" ? "Difícil" : "Normal"}`;
+
+    const controlesTopo = document.createElement("div");
+    controlesTopo.className = "dungeon-controles-topo";
+
+    const btnModoAuto = document.createElement("button");
+    btnModoAuto.type = "button";
+    btnModoAuto.id = "btn-dungeon-automatico";
+    btnModoAuto.className = "btn-dungeon-acao";
+    btnModoAuto.textContent = "Modo Automático: OFF";
+    btnModoAuto.setAttribute("aria-pressed", "false");
+    btnModoAuto.addEventListener("click", () => {
+      this._modoAutomaticoAtivo = !this._modoAutomaticoAtivo;
+      this.atualizarHud();
+    });
+    this._btnModoAutomatico = btnModoAuto;
+
+    const btnIndicadorLoja = document.createElement("button");
+    btnIndicadorLoja.type = "button";
+    btnIndicadorLoja.id = "btn-dungeon-loja";
+    btnIndicadorLoja.className = "btn-dungeon-loja";
+    btnIndicadorLoja.disabled = true;
+    btnIndicadorLoja.addEventListener("click", () => this.abrirLoja());
+    this._btnIndicadorLoja = btnIndicadorLoja;
+
     const btnVoltar = document.createElement("button");
     btnVoltar.type = "button";
     btnVoltar.id = "btn-dungeon-voltar";
     btnVoltar.className = "btn-dungeon-voltar";
     btnVoltar.textContent = "Voltar aos Modos";
     btnVoltar.addEventListener("click", () => this._aoVoltarModos());
-    barraTopo.append(titulo, btnVoltar);
+
+    controlesTopo.append(btnModoAuto, btnIndicadorLoja, btnVoltar);
+    barraTopo.append(titulo, controlesTopo);
 
     const hud = document.createElement("div");
     hud.className = "dungeon-hud";
     this._hudNivel = this.criarIndicadorHud("Nível", "nivel");
     this._hudVida = this.criarIndicadorHud("Vida", "vida");
     this._hudMana = this.criarIndicadorHud("Mana", "mana");
+    this._hudOuro = this.criarIndicadorHud("Ouro", "ouro");
+    this._hudAliados = this.criarIndicadorHud("Aliados", "aliados");
 
     const xp = document.createElement("div");
     xp.className = "dungeon-xp";
@@ -129,7 +175,19 @@ export class DungeonView {
     this._hudXpPreenchimento = xpPreenchimento;
     xpTrilho.append(xpPreenchimento);
     xp.append(xpTexto, xpTrilho);
-    hud.append(this._hudNivel, this._hudVida, this._hudMana, xp);
+    hud.append(
+      this._hudNivel,
+      this._hudVida,
+      this._hudMana,
+      this._hudOuro,
+      this._hudAliados,
+      xp
+    );
+
+    const painelAliado = document.createElement("div");
+    painelAliado.className = "dungeon-recrutamento";
+    painelAliado.hidden = true;
+    this._painelAliado = painelAliado;
 
     const palco = document.createElement("div");
     palco.className = "dungeon-palco";
@@ -158,7 +216,7 @@ export class DungeonView {
     const legenda = document.createElement("p");
     legenda.className = "dungeon-dica";
     legenda.textContent =
-      "WASD/setas: mover · aproxime-se de um inimigo para lutar · áreas reveladas permanecem visíveis.";
+      "WASD/setas: siga o caminho entre as paredes · encontros surpresa surgem pelo caminho · loja a cada 10 níveis.";
 
     const erro = document.createElement("div");
     erro.className = "alerta-erro dungeon-erro";
@@ -166,7 +224,7 @@ export class DungeonView {
     erro.hidden = true;
     this._erro = erro;
 
-    tela.append(barraTopo, hud, erro, palco, status, legenda);
+    tela.append(barraTopo, hud, painelAliado, erro, palco, status, legenda);
     this._container.replaceChildren(tela);
     this._telaExploracao = tela;
     this._canvas = canvas;
@@ -244,6 +302,7 @@ export class DungeonView {
     this.pausarExploracao();
     this._batalhaView?.desmontar();
     this._batalhaView = null;
+    this._lojaView = null;
     this._canvas = null;
     this._contexto = null;
     this._canvasNevoa = null;
@@ -258,7 +317,7 @@ export class DungeonView {
   }
 
   private readonly atualizarQuadro = (timestamp: number): void => {
-    if (!this._canvas || this._emBatalha) {
+    if (!this._canvas || this._emBatalha || this._emLoja) {
       return;
     }
 
@@ -269,16 +328,12 @@ export class DungeonView {
       if (this._recursosProntos && !this._exploracao.bossDerrotado) {
         const { eixoX, eixoY } = this.lerDirecaoTeclado();
         const resultado = this._exploracao.mover(eixoX, eixoY, deltaSegundos);
-        if (resultado.novoSpawn && this._status) {
-          this._status.textContent = `Um ${resultado.novoSpawn.inimigo.nome} surgiu nos corredores!`;
-        }
         if (resultado.bossAcionado) {
           this.iniciarBoss();
           return;
         }
-        const inimigoProximo = this._exploracao.encontrarInimigoProximo();
-        if (inimigoProximo) {
-          this.iniciarEncontro(inimigoProximo);
+        if (resultado.encontroSurpresa) {
+          this.iniciarEncontroSurpresa(resultado.encontroSurpresa);
           return;
         }
       }
@@ -290,37 +345,112 @@ export class DungeonView {
     }
   };
 
-  private iniciarEncontro(spawn: SpawnInimigo): void {
-    const removido = this._exploracao.removerInimigo(spawn.idSpawn);
-    if (!removido) {
-      return;
+  private retomarExploracaoAposFalha(erro: unknown): void {
+    this._batalhaView?.desmontar();
+    this._batalhaView = null;
+    this._lojaView = null;
+    this._emBatalha = false;
+    this._emLoja = false;
+    document.body.classList.add("em-dungeon");
+    if (this._telaExploracao) {
+      this._container.replaceChildren(this._telaExploracao);
     }
-    this._emBatalha = true;
-    this.pausarExploracao();
-    this._batalhaView = new BatalhaView(this._container, this._aoVoltarModos);
-    this._batalhaView.iniciarCombateDungeon(
-      this._heroi,
-      [removido.inimigo],
-      this._progressao,
-      (vitoria) => this.finalizarEncontro(vitoria, false)
-    );
+    this.exibirErro(erro);
+    this.adicionarListenersTeclado();
+    this._ultimoTimestamp = performance.now();
+    this.desenhar();
+    if (this._idFrame === null) {
+      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    }
+  }
+
+  private iniciarEncontroSurpresa(inimigo: Personagem): void {
+    try {
+      this.pausarExploracao();
+      if (this._status) {
+        this._status.textContent = `Emboscada surpresa! ${inimigo.nome} bloqueou o caminho!`;
+      }
+      const batalha = new BatalhaView(this._container, this._aoVoltarModos);
+      batalha.iniciarCombateDungeon(
+        this._heroi,
+        [inimigo],
+        this._progressao,
+        (vitoria) => this.finalizarEncontro(vitoria, false),
+        false,
+        this._modoAutomaticoAtivo,
+        (ativo) => {
+          this._modoAutomaticoAtivo = ativo;
+        }
+      );
+      this._batalhaView = batalha;
+      this._emBatalha = true;
+    } catch (erro: unknown) {
+      this.retomarExploracaoAposFalha(erro);
+    }
   }
 
   private iniciarBoss(): void {
-    this._emBatalha = true;
-    this.pausarExploracao();
-    const boss = new AnjoBoss(
-      this._progressao.nivel,
-      this._exploracao.mapa.dificuldade
-    );
-    this._batalhaView = new BatalhaView(this._container, this._aoVoltarModos);
-    this._batalhaView.iniciarCombateDungeon(
-      this._heroi,
-      [boss],
-      this._progressao,
-      (vitoria) => this.finalizarEncontro(vitoria, true),
-      true
-    );
+    try {
+      this.pausarExploracao();
+      const boss = new AnjoBoss(this._exploracao.mapa.dificuldade);
+      const batalha = new BatalhaView(this._container, this._aoVoltarModos);
+      batalha.iniciarCombateDungeon(
+        this._heroi,
+        [boss],
+        this._progressao,
+        (vitoria) => this.finalizarEncontro(vitoria, true),
+        true,
+        this._modoAutomaticoAtivo,
+        (ativo) => {
+          this._modoAutomaticoAtivo = ativo;
+        }
+      );
+      this._batalhaView = batalha;
+      this._emBatalha = true;
+    } catch (erro: unknown) {
+      this.retomarExploracaoAposFalha(erro);
+    }
+  }
+
+  private abrirLoja(): void {
+    const nivelLoja = this._progressao.nivelLojaDisponivel;
+    if (nivelLoja === null || this._emBatalha) {
+      return;
+    }
+
+    try {
+      this.pausarExploracao();
+      const lojaView = new LojaView(
+        this._container,
+        this._heroi,
+        this._progressao,
+        this._loja,
+        nivelLoja,
+        () => this.fecharLoja()
+      );
+      lojaView.montar();
+      this._lojaView = lojaView;
+      this._emLoja = true;
+    } catch (erro: unknown) {
+      this.retomarExploracaoAposFalha(erro);
+    }
+  }
+
+  private fecharLoja(): void {
+    this._lojaView = null;
+    this._emLoja = false;
+    document.body.classList.add("em-dungeon");
+    if (this._telaExploracao) {
+      this._container.replaceChildren(this._telaExploracao);
+    }
+    if (this._status) {
+      this._status.textContent = "Compras concluídas na Loja! Continue explorando os corredores.";
+    }
+    this.atualizarHud();
+    this.adicionarListenersTeclado();
+    this._ultimoTimestamp = performance.now();
+    this.desenhar();
+    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
   }
 
   private finalizarEncontro(vitoria: boolean, boss: boolean): void {
@@ -355,6 +485,8 @@ export class DungeonView {
     const nivel = this._hudNivel?.querySelector("strong");
     const vida = this._hudVida?.querySelector("strong");
     const mana = this._hudMana?.querySelector("strong");
+    const ouro = this._hudOuro?.querySelector("strong");
+    const aliados = this._hudAliados?.querySelector("strong");
     if (nivel) {
       nivel.textContent = `${this._progressao.nivel}/99`;
     }
@@ -364,6 +496,39 @@ export class DungeonView {
     if (mana) {
       mana.textContent = `${this._heroi.energia}/${this._heroi.energiaMaxima}`;
     }
+    if (ouro) {
+      ouro.textContent = `${this._progressao.ouro}`;
+    }
+    if (aliados) {
+      aliados.textContent = `${this._progressao.aliados.length}/3`;
+    }
+
+    if (this._btnModoAutomatico) {
+      this._btnModoAutomatico.textContent = `Modo Automático: ${this._modoAutomaticoAtivo ? "ON" : "OFF"}`;
+      this._btnModoAutomatico.setAttribute(
+        "aria-pressed",
+        String(this._modoAutomaticoAtivo)
+      );
+      this._btnModoAutomatico.classList.toggle("ativo", this._modoAutomaticoAtivo);
+    }
+
+    if (this._btnIndicadorLoja) {
+      const nivelLoja = this._progressao.nivelLojaDisponivel;
+      if (nivelLoja !== null) {
+        this._btnIndicadorLoja.disabled = false;
+        this._btnIndicadorLoja.classList.add("disponivel");
+        this._btnIndicadorLoja.textContent = `Abrir Loja (Nv. ${nivelLoja})`;
+      } else {
+        const prox = this._progressao.proximoNivelLoja;
+        this._btnIndicadorLoja.disabled = true;
+        this._btnIndicadorLoja.classList.remove("disponivel");
+        this._btnIndicadorLoja.textContent = prox
+          ? `Loja no Nv. ${prox}`
+          : "Loja concluída";
+      }
+    }
+
+    this.atualizarPainelRecrutamento();
 
     const necessaria = this._progressao.experienciaParaProximoNivel;
     if (this._hudXpTexto) {
@@ -379,6 +544,81 @@ export class DungeonView {
           : 0;
       this._hudXpPreenchimento.style.width = `${Math.min(100, porcentagem)}%`;
     }
+  }
+
+  private atualizarPainelRecrutamento(): void {
+    if (!this._painelAliado) {
+      return;
+    }
+
+    const marco = this._progressao.nivelMarcoAliadoPendente;
+    if (marco === null) {
+      this._painelAliado.hidden = true;
+      this._painelAliado.replaceChildren();
+      return;
+    }
+
+    this._painelAliado.hidden = false;
+    const texto = document.createElement("p");
+    texto.className = "recrutamento-texto";
+    texto.textContent = `Marco de Nível ${marco}! Recrute um aliado no Nível ${this._progressao.nivel} para agir automaticamente ao seu lado:`;
+
+    const botoes = document.createElement("div");
+    botoes.className = "recrutamento-opcoes";
+
+    const opcoesAliados: Array<{ rotulo: string; criar: () => Personagem }> = [
+      {
+        rotulo: "Guerreiro",
+        criar: () => new Guerreiro(`Aliado Guerreiro`, `aliado-${marco}-g`),
+      },
+      {
+        rotulo: "Mago",
+        criar: () => new Mago(`Aliado Mago`, `aliado-${marco}-m`),
+      },
+      {
+        rotulo: "Arqueiro",
+        criar: () => new Arqueiro(`Aliado Arqueiro`, `aliado-${marco}-a`),
+      },
+      {
+        rotulo: "Paladino",
+        criar: () => new Paladino(`Aliado Paladino`, `aliado-${marco}-p`),
+      },
+      {
+        rotulo: "Clérigo",
+        criar: () => new Clerigo(`Aliado Clérigo`, `aliado-${marco}-c`),
+      },
+    ];
+
+    for (const opcao of opcoesAliados) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-dungeon-acao";
+      btn.textContent = `Recrutar ${opcao.rotulo}`;
+      btn.addEventListener("click", () => {
+        try {
+          const aliado = this._progressao.recrutarAliado(opcao.criar());
+          if (this._status) {
+            this._status.textContent = `${aliado.nome} (Nv. ${this._progressao.nivel}) juntou-se ao grupo!`;
+          }
+          this.atualizarHud();
+        } catch (erro: unknown) {
+          this.exibirErro(erro);
+        }
+      });
+      botoes.append(btn);
+    }
+
+    const btnDispensar = document.createElement("button");
+    btnDispensar.type = "button";
+    btnDispensar.className = "btn-dungeon-voltar";
+    btnDispensar.textContent = "Agora não";
+    btnDispensar.addEventListener("click", () => {
+      this._progressao.dispensarRecrutamentoPendente();
+      this.atualizarHud();
+    });
+    botoes.append(btnDispensar);
+
+    this._painelAliado.replaceChildren(texto, botoes);
   }
 
   private lerDirecaoTeclado(): { eixoX: number; eixoY: number } {
@@ -506,20 +746,7 @@ export class DungeonView {
       DungeonView._alturaViewport
     );
 
-    for (const spawn of this._exploracao.inimigosAtivos) {
-      const caminho = obterSpriteInimigo(spawn.inimigo);
-      const imagem = this._imagensInimigos.get(caminho);
-      if (imagem) {
-        ctx.drawImage(
-          imagem,
-          spawn.posicao.x - camera.x - 10,
-          spawn.posicao.y - camera.y - 12,
-          50,
-          54
-        );
-      }
-    }
-
+    // Encontros são surpresa (estilo Chrono Trigger): nenhum inimigo visível no mapa antes da luta.
     this.desenharNevoa(camera.x, camera.y);
 
     const posicao = this._exploracao.movimento.posicao;

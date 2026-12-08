@@ -739,9 +739,17 @@ body.em-dungeon .btn-tema {
   width: 100%;
   max-width: 1100px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem;
+}
+
+.dungeon-controles-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
 }
 
 .dungeon-titulo {
@@ -751,29 +759,77 @@ body.em-dungeon .btn-tema {
   color: #f4dfaf;
 }
 
-.btn-dungeon-voltar {
+.btn-dungeon-voltar,
+.btn-dungeon-acao,
+.btn-dungeon-loja {
   flex-shrink: 0;
-  padding: 0.45rem 0.95rem;
+  padding: 0.45rem 0.9rem;
   border: 1px solid #8f8575;
   border-radius: 8px;
   background-color: #12100e;
   color: #f4dfaf;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.btn-dungeon-voltar:hover {
+.btn-dungeon-voltar:hover,
+.btn-dungeon-acao:hover,
+.btn-dungeon-loja.disponivel:hover {
   border-color: #f4dfaf;
   background-color: #2b241b;
+}
+
+.btn-dungeon-acao.ativo {
+  border-color: #e7b863;
+  background-color: #8c5624;
+  color: #fffaf3;
+}
+
+.btn-dungeon-loja:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.btn-dungeon-loja.disponivel {
+  border-color: #f4cf6e;
+  background-color: #4f3814;
+  color: #fff5d6;
+  box-shadow: 0 0 12px rgba(244, 207, 110, 0.38);
 }
 
 .dungeon-hud {
   width: 100%;
   max-width: 1100px;
   display: grid;
-  grid-template-columns: auto auto auto minmax(190px, 1fr);
+  grid-template-columns: repeat(5, auto) minmax(170px, 1fr);
+  gap: 0.55rem;
+}
+
+.dungeon-recrutamento {
+  width: 100%;
+  max-width: 1100px;
+  padding: 0.85rem 1rem;
+  border: 1px solid #d4a656;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #271e15, #14100b);
+  display: flex;
+  flex-direction: column;
   gap: 0.65rem;
+}
+
+.recrutamento-texto {
+  margin: 0;
+  color: #f7e6c0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.recrutamento-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
 }
 
 .dungeon-indicador,
@@ -868,6 +924,121 @@ body.em-dungeon .btn-tema {
 .dungeon-erro {
   width: 100%;
   margin: 0;
+}
+
+/* ==================== LOJA DA DUNGEON ==================== */
+.loja-tela {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-height: 540px;
+  padding: 1.5rem;
+  border-radius: 16px;
+  border: 2px solid #c99a4b;
+  background-image: linear-gradient(
+      rgba(12, 9, 7, 0.45),
+      rgba(12, 9, 7, 0.72)
+    ),
+    url("./fundo-limpo-loja.jpeg");
+  background-size: cover;
+  background-position: center;
+  box-shadow: var(--sombra-card);
+  color: #f7eedb;
+}
+
+.loja-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.loja-titulo {
+  margin: 0;
+  font-family: "Cinzel", Georgia, "Times New Roman", serif;
+  font-size: clamp(1.3rem, 2.8vw, 1.9rem);
+  color: #f4dfaf;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+
+.loja-resumo-heroi,
+.loja-status {
+  margin: 0;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  background-color: rgba(20, 15, 11, 0.88);
+  border: 1px solid rgba(212, 166, 86, 0.45);
+  color: #f4dfaf;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.loja-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1rem;
+}
+
+.loja-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background-color: rgba(24, 19, 15, 0.92);
+  border: 1px solid #8c6d3f;
+  color: #f7eedb;
+}
+
+.loja-card-arma {
+  border-color: #d4a656;
+}
+
+.loja-item-tag {
+  align-self: flex-start;
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+  background-color: rgba(212, 166, 86, 0.18);
+  color: #f4cf6e;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.loja-item-nome {
+  margin: 0;
+  font-family: "Cinzel", Georgia, "Times New Roman", serif;
+  font-size: 1.05rem;
+  color: #fff2c6;
+}
+
+.loja-item-desc {
+  margin: 0;
+  flex: 1;
+  font-size: 0.86rem;
+  color: #d6cbb8;
+}
+
+.loja-item-bonus {
+  font-size: 0.88rem;
+  color: #8ce0a8;
+}
+
+.loja-btn-comprar {
+  min-width: 0;
+  width: 100%;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.88rem;
+}
+
+.loja-btn-comprar:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.combatente-aliado {
+  border-color: #5ca4d6;
 }
 
 /* ==================== MODO BATALHA ==================== */

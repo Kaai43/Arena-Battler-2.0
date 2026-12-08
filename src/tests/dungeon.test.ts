@@ -3,19 +3,27 @@ import {
   EnergiaInsuficienteError,
   JogadorDerrotadoError,
 } from "../domain/errors/index.js";
-import { Arqueiro, Guerreiro, Mago } from "../domain/classes/index.js";
+import {
+  Arqueiro,
+  Clerigo,
+  Guerreiro,
+  Mago,
+  Paladino,
+} from "../domain/classes/index.js";
+import { Personagem } from "../domain/base/Personagem.js";
+import { EstrategiaDecisao } from "../domain/ai/EstrategiaDecisao.js";
 import { Coordenada } from "../domain/dungeon/Coordenada.js";
 import { GerenciadorSpawnInimigos } from "../domain/dungeon/GerenciadorSpawnInimigos.js";
 import {
   MapaDungeon,
   DificuldadeDungeon,
-  AreaMapa,
 } from "../domain/dungeon/MapaDungeon.js";
 import { NevoaDungeon } from "../domain/dungeon/NevoaDungeon.js";
 import { ProgressaoJogador } from "../domain/dungeon/ProgressaoJogador.js";
 import { CatalogoAtaquesDungeon, TipoAtaqueDungeon } from "../domain/dungeon/AtaquesDungeon.js";
 import { AnjoBoss } from "../domain/dungeon/AnjoBoss.js";
 import { ExploracaoDungeon } from "../domain/dungeon/ExploracaoDungeon.js";
+import { LojaDungeon } from "../domain/dungeon/LojaDungeon.js";
 import { ModoDuelo } from "../domain/modes/ModoDuelo.js";
 
 interface ResultadoTeste {
@@ -280,19 +288,20 @@ registrarTeste(
   }
 );
 
-// Teste 32: AtaquesDungeon - catálogo de cinco ataques e obtenção por id
+// Teste 32: AtaquesDungeon - catálogo de seis ataques progressivos e obtenção por id
 registrarTeste(
-  "32. AtaquesDungeon: cinco ataques disponíveis e obtenção por id",
+  "32. AtaquesDungeon: seis ataques progressivos disponíveis e obtenção por id",
   () => {
     const ataques = CatalogoAtaquesDungeon.listar();
-    assertEqual(ataques.length, 5, "exatamente cinco ataques");
+    assertEqual(ataques.length, 6, "exatamente seis ataques");
 
     const ids: TipoAtaqueDungeon[] = [
       "ATAQUE_BASICO",
       "GOLPE_PODEROSO",
       "ATAQUE_PERFURANTE",
-      "EXPLOSAO_ARCANA",
       "INVESTIDA_HEROICA",
+      "EXPLOSAO_ARCANA",
+      "GOLPE_LENDARIO",
     ];
     for (const id of ids) {
       const ataque = CatalogoAtaquesDungeon.obter(id);
@@ -370,36 +379,35 @@ registrarTeste(
   }
 );
 
-// Teste 34: AnjoBoss - chefe com muita vida e ataque, escalonado por nível e dificuldade
+// Teste 34: AnjoBoss - chefe no nível 50 (Normal) e nível 99 (Difícil)
 registrarTeste(
-  "34. AnjoBoss: atributos elevados, escalona com nível e dificuldade difícil é mais forte",
+  "34. AnjoBoss: nível 50 no Normal, nível 99 no Difícil e atributos elevados",
   () => {
-    const bossNormal = new AnjoBoss(10, "NORMAL");
-    const bossDificil = new AnjoBoss(10, "DIFICIL");
-    const bossNivel99 = new AnjoBoss(99, "NORMAL");
+    const bossNormal = new AnjoBoss("NORMAL");
+    const bossDificil = new AnjoBoss("DIFICIL");
 
     assertEqual(bossNormal.id, "anjo-boss");
+    assertEqual(bossNormal.nivel, 50);
+    assertEqual(bossDificil.nivel, 99);
     assertCondition(bossNormal.vidaMaxima > 700, "vida muito alta");
     assertCondition(bossNormal.ataque > 50, "ataque muito alto");
     assertCondition(bossDificil.vidaMaxima > bossNormal.vidaMaxima, "difícil mais vida");
     assertCondition(bossDificil.ataque > bossNormal.ataque, "difícil mais ataque");
-    assertCondition(bossNivel99.vidaMaxima > bossNormal.vidaMaxima, "nível 99 mais forte");
 
     const alvo = new Guerreiro("Alvo", "alvo");
     const danoBoss = bossNormal.usarHabilidadeEspecial(alvo);
     assertCondition(danoBoss > 20, "julgamento celestial causa dano alto");
-    assertCondition(bossNormal.energia < 180, "mana consumida pelo chefe");
+    assertCondition(bossNormal.energia < 190, "mana consumida pelo chefe");
   }
 );
 
-// Teste 35: ExploracaoDungeon - movimento, névoa e encontros por distância
+// Teste 35: ExploracaoDungeon - encontros surpresa sem inimigos visíveis no mapa e chefe na área final
 registrarTeste(
-  "35. ExploracaoDungeon: movimento revela névoa, spawn por distância e área final aciona chefe",
+  "35. ExploracaoDungeon: movimento revela névoa, gera encontro surpresa oculto e aciona chefe na área final",
   () => {
     const heroi = new Guerreiro("Explorador", "exp");
     const progressao = new ProgressaoJogador(heroi);
-    const gerador = () => 0.5; // determinístico
-    const exploracao = new ExploracaoDungeon("NORMAL", progressao, gerador);
+    const exploracao = new ExploracaoDungeon("NORMAL", progressao, () => 0.1);
 
     const centroInicial = exploracao.obterCentroJogador();
     assertCondition(
@@ -407,34 +415,132 @@ registrarTeste(
       "inicia próximo da entrada"
     );
 
-    // Revelação da névoa no início
     const quantiaInicial = exploracao.nevoa.obterQuantidadeRevelada();
     assertCondition(quantiaInicial > 0, "área inicial revelada");
 
-    // Movimento para a direita revela mais névoa
-    const resultado = exploracao.mover(1, 0, 0.05);
-    assertCondition(resultado.distanciaPercorrida > 0, "moveu para a direita");
-    const aposMover = exploracao.nevoa.obterQuantidadeRevelada();
-    assertCondition(aposMover >= quantiaInicial, "névoa não diminui ao mover");
+    // Caminha por posições válidas acumulando distância até disparar encontroSurpresa (sem spawn visível no mapa)
+    let encontroGerado: Personagem | null = null;
+    const direcoes: Array<[number, number]> = [
+      [0, -1],
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+    ];
+    for (let passo = 0; passo < 60 && !encontroGerado; passo += 1) {
+      for (const [dx, dy] of direcoes) {
+        const res = exploracao.mover(dx, dy, 0.05);
+        assertEqual(res.novoSpawn, null, "não deve criar spawn visível no mapa");
+        assertEqual(
+          exploracao.inimigosAtivos.length,
+          0,
+          "inimigosAtivos deve permanecer vazio no modelo de encontro surpresa"
+        );
+        if (res.encontroSurpresa) {
+          encontroGerado = res.encontroSurpresa;
+          break;
+        }
+      }
+    }
 
-    // Movimento para esquerda continua válido (colisão)
-    const resultadoEsquerda = exploracao.mover(-1, 0, 0.05);
-    assertCondition(resultadoEsquerda.distanciaPercorrida >= 0, "movimento esquerdo válido");
-
-    // Inimigo próximo (distância 42 px) não deve existir sem spawn
+    assertCondition(encontroGerado !== null, "deve disparar encontroSurpresa ao caminhar");
+    assertCondition(encontroGerado instanceof Personagem, "encontroSurpresa é instância de Personagem");
+    assertCondition(encontroGerado!.estaVivo(), "inimigo do encontro surpresa inicia vivo");
     assertCondition(
-      exploracao.encontrarInimigoProximo() === null,
-      "sem inimigo próximo inicialmente"
+      exploracao.nevoa.obterQuantidadeRevelada() >= quantiaInicial,
+      "névoa não diminui ao mover"
     );
+
+    // Verifica que navegar até a área final aciona o chefe
+    const exploracaoChefe = new ExploracaoDungeon(
+      "NORMAL",
+      new ProgressaoJogador(new Guerreiro("Desafiante", "exp-boss")),
+      () => 0.99 // evita encontros aleatórios no trajeto
+    );
+    const mapa = exploracaoChefe.mapa;
+    const passo = 10;
+    const chave = (x: number, y: number) => `${Math.round(x / passo)},${Math.round(y / passo)}`;
+    const inicioSnap = new Coordenada(
+      Math.round(mapa.inicio.x / passo) * passo,
+      Math.round(mapa.inicio.y / passo) * passo
+    );
+    const pontoPartida = mapa.podeOcupar(mapa.inicio, ExploracaoDungeon.TAMANHO_JOGADOR)
+      ? mapa.inicio
+      : inicioSnap;
+    const fila: Array<{ x: number; y: number }> = [{ x: pontoPartida.x, y: pontoPartida.y }];
+    const visitados = new Set<string>([chave(pontoPartida.x, pontoPartida.y)]);
+    const pai = new Map<string, { x: number; y: number; px: number; py: number }>();
+    let destinoFinal: { x: number; y: number } | null = null;
+
+    while (fila.length > 0) {
+      const atual = fila.shift()!;
+      const centro = new Coordenada(
+        atual.x + ExploracaoDungeon.TAMANHO_JOGADOR / 2,
+        atual.y + ExploracaoDungeon.TAMANHO_JOGADOR / 2
+      );
+      if (mapa.estaNaAreaFinal(centro)) {
+        destinoFinal = atual;
+        break;
+      }
+      for (const [dx, dy] of [
+        [passo, 0],
+        [-passo, 0],
+        [0, passo],
+        [0, -passo],
+      ]) {
+        const nx = atual.x + dx;
+        const ny = atual.y + dy;
+        const k = chave(nx, ny);
+        if (visitados.has(k)) continue;
+        if (!mapa.podeOcupar(new Coordenada(nx, ny), ExploracaoDungeon.TAMANHO_JOGADOR)) {
+          continue;
+        }
+        visitados.add(k);
+        pai.set(k, { x: nx, y: ny, px: atual.x, py: atual.y });
+        fila.push({ x: nx, y: ny });
+      }
+    }
+
+    assertCondition(destinoFinal !== null, "caminho até a área final deve existir no mapa NORMAL");
+    const caminho: Array<{ x: number; y: number }> = [];
+    let cursor = destinoFinal!;
+    while (chave(cursor.x, cursor.y) !== chave(pontoPartida.x, pontoPartida.y)) {
+      caminho.push(cursor);
+      const info = pai.get(chave(cursor.x, cursor.y))!;
+      cursor = { x: info.px, y: info.py };
+    }
+    caminho.reverse();
+
+    let bossAcionado = false;
+    for (const alvo of caminho) {
+      for (let sub = 0; sub < 5; sub += 1) {
+        const pos = exploracaoChefe.movimento.posicao;
+        const dx = alvo.x - pos.x;
+        const dy = alvo.y - pos.y;
+        if (Math.hypot(dx, dy) < 2) break;
+        const res = exploracaoChefe.mover(
+          Math.abs(dx) > 1 ? Math.sign(dx) : 0,
+          Math.abs(dy) > 1 ? Math.sign(dy) : 0,
+          0.05
+        );
+        if (res.bossAcionado) {
+          bossAcionado = true;
+          break;
+        }
+      }
+      if (bossAcionado) break;
+    }
+
+    assertCondition(bossAcionado, "chegada à área final deve acionar bossAcionado = true");
   }
 );
 
-// Teste 36: ModoDuelo - ataque tático da dungeon integrado (cinco ataques)
+// Teste 36: ModoDuelo - ataque tático da dungeon integrado (seis ataques)
 registrarTeste(
-  "36. ModoDuelo: executa os cinco ataques da Dungeon contra inimigo",
+  "36. ModoDuelo: executa os seis ataques da Dungeon contra inimigo",
   () => {
-    const jogador = new Mago("Herói Mago", "j"); // 110 de energia, suficiente para os 5 ataques
-    const inimigo = new Guerreiro("Inimigo", "i"); // 150 de vida, resiste aos 5 ataques
+    const jogador = new Mago("Herói Mago", "j");
+    const inimigo = new Paladino("Inimigo", "i");
+    inimigo.aprimorarAtributos({ vidaMaxima: 500, ataque: 0, defesa: 0, energiaMaxima: 0 });
     const batalha = new ModoDuelo(jogador, [inimigo]);
 
     for (const ataque of CatalogoAtaquesDungeon.listar()) {
@@ -447,6 +553,342 @@ registrarTeste(
     }
 
     assertCondition(inimigo.vida < inimigo.vidaMaxima, "inimigo sofreu dano dos ataques");
+  }
+);
+
+// Teste 37: MapaDungeon (NORMAL e DIFICIL) - conectividade inicio->chefe, paredes e fora do mapa bloqueados
+registrarTeste(
+  "37. MapaDungeon NORMAL e DIFICIL: podeOcupar(inicio, 24) conectado à área final, paredes e fora do mapa bloqueados",
+  () => {
+    const dificuldades: DificuldadeDungeon[] = ["NORMAL", "DIFICIL"];
+
+    for (const dif of dificuldades) {
+      const mapa = new MapaDungeon(dif);
+      assertCondition(
+        mapa.podeOcupar(mapa.inicio, ExploracaoDungeon.TAMANHO_JOGADOR),
+        `${dif}: podeOcupar(inicio, 24) deve ser true`
+      );
+
+      // Fora do mapa bloqueado em todos os lados
+      assertCondition(!mapa.podeOcupar(new Coordenada(-10, 100), 24), `${dif}: x negativo bloqueado`);
+      assertCondition(!mapa.podeOcupar(new Coordenada(100, -10), 24), `${dif}: y negativo bloqueado`);
+      assertCondition(
+        !mapa.podeOcupar(new Coordenada(mapa.largura + 5, 100), 24),
+        `${dif}: x além da largura bloqueado`
+      );
+      assertCondition(
+        !mapa.podeOcupar(new Coordenada(100, mapa.altura + 5), 24),
+        `${dif}: y além da altura bloqueado`
+      );
+
+      // Canto (0,0) do mapa é parede sólida
+      assertCondition(!mapa.podeOcupar(new Coordenada(0, 0), 24), `${dif}: parede (0,0) bloqueada`);
+
+      // BFS na grade de 10px garantindo que existe caminho válido de inicio até estaNaAreaFinal
+      const passo = 10;
+      const chave = (x: number, y: number) => `${Math.round(x / passo)},${Math.round(y / passo)}`;
+      const fila: Coordenada[] = [mapa.inicio];
+      const visitados = new Set<string>([chave(mapa.inicio.x, mapa.inicio.y)]);
+      let alcancouAreaFinal = false;
+
+      while (fila.length > 0) {
+        const atual = fila.shift()!;
+        const centro = new Coordenada(
+          atual.x + ExploracaoDungeon.TAMANHO_JOGADOR / 2,
+          atual.y + ExploracaoDungeon.TAMANHO_JOGADOR / 2
+        );
+        if (mapa.estaNaAreaFinal(centro)) {
+          alcancouAreaFinal = true;
+          break;
+        }
+        for (const [dx, dy] of [
+          [passo, 0],
+          [-passo, 0],
+          [0, passo],
+          [0, -passo],
+        ]) {
+          const prox = new Coordenada(atual.x + dx, atual.y + dy);
+          const k = chave(prox.x, prox.y);
+          if (visitados.has(k)) continue;
+          if (!mapa.podeOcupar(prox, ExploracaoDungeon.TAMANHO_JOGADOR)) continue;
+          visitados.add(k);
+          fila.push(prox);
+        }
+      }
+
+      assertCondition(
+        alcancouAreaFinal,
+        `${dif}: início deve estar conectado à área final do chefe por posições caminháveis`
+      );
+    }
+  }
+);
+
+// Teste 38: CatalogoAtaquesDungeon - desbloqueio progressivo por nível e Juízo Final (Nv. 99) como maior dano
+registrarTeste(
+  "38. CatalogoAtaquesDungeon: desbloqueio progressivo (Nv 1 vs Nv 99) e Juízo Final como maior dano possível",
+  () => {
+    const nv1 = CatalogoAtaquesDungeon.listarDesbloqueados(1);
+    assertEqual(nv1.length, 1, "nível 1 libera apenas Ataque Básico");
+    assertEqual(nv1[0].id, "ATAQUE_BASICO");
+
+    assertEqual(CatalogoAtaquesDungeon.listarDesbloqueados(5).length, 2);
+    assertEqual(CatalogoAtaquesDungeon.listarDesbloqueados(15).length, 3);
+    assertEqual(CatalogoAtaquesDungeon.listarDesbloqueados(35).length, 4);
+    assertEqual(CatalogoAtaquesDungeon.listarDesbloqueados(60).length, 5);
+
+    const nv99 = CatalogoAtaquesDungeon.listarDesbloqueados(99);
+    assertEqual(nv99.length, 6, "nível 99 libera todos os 6 golpes");
+    const juizoFinal = nv99[nv99.length - 1];
+    assertEqual(juizoFinal.id, "GOLPE_LENDARIO");
+    assertEqual(juizoFinal.nome, "Juízo Final (Nv. 99)");
+    assertEqual(juizoFinal.nivelMinimo, 99);
+    assertEqual(CatalogoAtaquesDungeon.proximoDesbloqueio(1)?.id, "GOLPE_PODEROSO");
+    assertEqual(CatalogoAtaquesDungeon.proximoDesbloqueio(99), null);
+
+    // Compara dano real de todos os golpes contra alvo blindado usando heróis idênticos
+    const danos: Array<{ id: TipoAtaqueDungeon; dano: number }> = [];
+    for (const ataque of nv99) {
+      const atacante = new Guerreiro("Herói Nv99", `h-${ataque.id}`);
+      atacante.aprimorarAtributos({ vidaMaxima: 300, ataque: 120, defesa: 20, energiaMaxima: 200 });
+      const alvo = new Paladino("Alvo Blindado", `a-${ataque.id}`);
+      alvo.aprimorarAtributos({ vidaMaxima: 5000, ataque: 10, defesa: 100, energiaMaxima: 50 });
+      const dano = atacante.executarAtaqueTatico(alvo, ataque);
+      danos.push({ id: ataque.id, dano });
+    }
+
+    const danoJuizo = danos.find((d) => d.id === "GOLPE_LENDARIO")!.dano;
+    for (const registro of danos) {
+      if (registro.id !== "GOLPE_LENDARIO") {
+        assertCondition(
+          danoJuizo > registro.dano,
+          `Juízo Final (${danoJuizo}) deve superar ${registro.id} (${registro.dano})`
+        );
+      }
+    }
+  }
+);
+
+// Teste 39: Personagem.regenerarManaPorRodada e ModoDuelo (25% / +6, aliados automáticos, turno automático do jogador)
+registrarTeste(
+  "39. Regeneração de mana (25% / +6), executarTurnoAliados() e executarAcaoAutomaticaJogador() no ModoDuelo",
+  () => {
+    // 1) Testes diretos em Personagem.regenerarManaPorRodada
+    const mago = new Mago("Merlin", "m-regen");
+    mago.usarHabilidadeEspecial(new Guerreiro("Boneco", "b-1")); // 110 -> 85 (gastou 25)
+    assertEqual(mago.energia, 85);
+
+    const regenZero = mago.regenerarManaPorRodada(0);
+    assertEqual(regenZero, 6, "gastou 0 -> recupera +6 de mana");
+    assertEqual(mago.energia, 91);
+
+    const regen20 = mago.regenerarManaPorRodada(20);
+    assertEqual(regen20, 5, "gastou 20 -> recupera 25% = 5 de mana");
+    assertEqual(mago.energia, 96);
+
+    const regenCap = mago.regenerarManaPorRodada(100);
+    assertEqual(regenCap, 14, "respeita energiaMaxima (110)");
+    assertEqual(mago.energia, 110);
+
+    assertThrows(
+      () => mago.regenerarManaPorRodada(-1),
+      (e) => e instanceof BatalhaInvalidaError,
+      "manaGasta negativa inválida"
+    );
+
+    // 2) ModoDuelo: regeneração com 0 gasto (+6) e gasto em golpe da Dungeon (25%)
+    const heroi = new Guerreiro("Thorin", "g-duelo-regen");
+    heroi.aprimorarAtributos({ vidaMaxima: 100, ataque: 20, defesa: 10, energiaMaxima: 55 }); // energia 100
+    const saco = new Paladino("Colosso", "p-saco");
+    saco.aprimorarAtributos({ vidaMaxima: 800, ataque: 10, defesa: 10, energiaMaxima: 50 });
+
+    const aliadoArqueiro = new Arqueiro("Lyra", "ali-arq", 0.4, () => 0.1);
+    const aliadoClerigo = new Clerigo("Helena", "ali-clr");
+
+    const duelo = new ModoDuelo(
+      heroi,
+      saco,
+      new EstrategiaDecisao(() => 0.1),
+      [aliadoArqueiro, aliadoClerigo]
+    );
+
+    // Gasta 20 de mana com INVESTIDA_HEROICA -> recupera 25% = 5
+    const rInvestida = duelo.executarAcaoJogador("INVESTIDA_HEROICA", saco);
+    assertEqual(rInvestida.manaRegenerada, 5);
+    assertEqual(heroi.energia, 85); // 100 - 20 + 5
+
+    // Gasta 0 de mana com ATAQUE_BASICO -> recupera +6
+    const rBasico = duelo.executarAcaoJogador("ATAQUE_BASICO", saco);
+    assertEqual(rBasico.manaRegenerada, 6);
+    assertEqual(heroi.energia, 91);
+
+    // 3) executarTurnoAliados() age automaticamente (Clérigo cura herói ferido, Arqueiro ataca inimigo)
+    heroi.receberDano(Math.round(heroi.vidaMaxima * 0.65)); // deixa herói com < 60% vida
+    const vidaHeroiAntes = heroi.vida;
+    const vidaInimigoAntes = saco.vida;
+    const turnosAliados = duelo.executarTurnoAliados();
+    assertEqual(turnosAliados.length, 2, "ambos os aliados vivos devem agir");
+    assertCondition(saco.vida < vidaInimigoAntes, "aliado ofensivo causou dano no inimigo");
+    assertCondition(heroi.vida > vidaHeroiAntes, "aliado Clérigo curou o herói ferido");
+
+    // 4) executarAcaoAutomaticaJogador(99) escolhe Juízo Final quando há mana suficiente
+    heroi.aprimorarAtributos({ vidaMaxima: 50, ataque: 30, defesa: 5, energiaMaxima: 50 });
+    const rAuto99 = duelo.executarAcaoAutomaticaJogador(99);
+    assertEqual(rAuto99.acao, "Juízo Final (Nv. 99)");
+    assertCondition(rAuto99.valor > 0, "ação automática Nv. 99 causou dano");
+    assertEqual(rAuto99.manaRegenerada, 9, "25% de 35 de mana = 9");
+
+    // Clérigo automático com vida < 45% prioriza Cura Sagrada
+    const clerigoAuto = new Clerigo("Clérigo Auto", "clr-auto");
+    clerigoAuto.receberDano(90); // 125 -> 35 (< 45%)
+    const dueloCura = new ModoDuelo(clerigoAuto, new Guerreiro("Alvo", "alvo-clr"));
+    const rAutoCura = dueloCura.executarAcaoAutomaticaJogador(10);
+    assertEqual(rAutoCura.acao, "Cura Sagrada");
+    assertCondition(clerigoAuto.vida > 35, "Clérigo automático se curou");
+  }
+);
+
+// Teste 40: ProgressaoJogador - loja a cada 10 níveis e recrutamento de aliados (25, 50, 99) escalados ao nível do herói
+registrarTeste(
+  "40. ProgressaoJogador: loja a cada 10 níveis (10, 20...) e aliados nos níveis 25, 50 e 99 escalados ao nível do herói",
+  () => {
+    const heroi = new Guerreiro("Comandante", "cmd");
+    const progressao = new ProgressaoJogador(heroi);
+
+    assertEqual(progressao.lojaDisponivel, false);
+    assertEqual(progressao.recrutamentoAliadoDisponivel, false);
+
+    // Sobe até o nível 10
+    while (progressao.nivel < 10) {
+      progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
+    }
+    assertEqual(progressao.nivel, 10);
+    assertEqual(progressao.lojaDisponivel, true, "nível 10 libera loja");
+    assertEqual(progressao.nivelLojaDisponivel, 10);
+    progressao.marcarLojaVisitada();
+    assertEqual(progressao.lojaDisponivel, false);
+
+    // Sobe até o nível 20 -> libera loja novamente
+    while (progressao.nivel < 20) {
+      progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
+    }
+    assertEqual(progressao.nivel, 20);
+    assertEqual(progressao.lojaDisponivel, true, "nível 20 libera loja");
+    assertEqual(progressao.nivelLojaDisponivel, 20);
+
+    // Sobe até o nível 25 -> libera 1º recrutamento de aliado
+    while (progressao.nivel < 25) {
+      progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
+    }
+    assertEqual(progressao.nivel, 25);
+    assertEqual(progressao.recrutamentoAliadoDisponivel, true);
+    assertEqual(progressao.nivelMarcoAliadoPendente, 25);
+
+    const aliadoBase25 = new Arqueiro("Arqueira 25", "ali-25");
+    const ataqueBaseLv1 = aliadoBase25.ataque;
+    const vidaBaseLv1 = aliadoBase25.vidaMaxima;
+    const aliado25 = progressao.recrutarAliado(aliadoBase25);
+    assertCondition(aliado25.ataque > ataqueBaseLv1, "aliado Nv 25 escalou ataque");
+    assertCondition(aliado25.vidaMaxima > vidaBaseLv1, "aliado Nv 25 escalou vida");
+
+    // Compara com herói referência evoluído até o mesmo nível 25
+    const refArqueiro25 = new Arqueiro("Ref 25", "ref-25");
+    const progRef25 = new ProgressaoJogador(refArqueiro25);
+    while (progRef25.nivel < 25) {
+      progRef25.adicionarExperiencia(progRef25.experienciaParaProximoNivel);
+    }
+    assertEqual(aliado25.vidaMaxima, refArqueiro25.vidaMaxima, "vidaMaxima igual ao nível 25");
+    assertEqual(aliado25.ataque, refArqueiro25.ataque, "ataque igual ao nível 25");
+    assertEqual(aliado25.defesa, refArqueiro25.defesa, "defesa igual ao nível 25");
+    assertEqual(aliado25.energiaMaxima, refArqueiro25.energiaMaxima, "energiaMaxima igual ao nível 25");
+
+    // Sem marco pendente -> erro
+    assertThrows(
+      () => progressao.recrutarAliado(new Mago("Extra", "extra")),
+      (e) => e instanceof BatalhaInvalidaError,
+      "recrutamento sem marco disponível deve falhar"
+    );
+
+    // Sobe até nível 50 -> recruta 2º aliado
+    while (progressao.nivel < 50) {
+      progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
+    }
+    assertEqual(progressao.nivelMarcoAliadoPendente, 50);
+    const aliado50 = progressao.recrutarAliado(new Clerigo("Clériga 50", "ali-50"));
+    assertCondition(aliado50.vidaMaxima > 400, "aliado Nv 50 fortemente escalado");
+
+    // Sobe até nível 99 -> recruta 3º aliado (inclui bônus de maestria Nv 99)
+    while (progressao.nivel < 99) {
+      progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
+    }
+    assertEqual(progressao.nivel, 99);
+    assertEqual(progressao.nivelMarcoAliadoPendente, 99);
+    const aliado99 = progressao.recrutarAliado(new Mago("Arquimago 99", "ali-99"));
+    assertEqual(progressao.aliados.length, 3, "total de 3 aliados recrutados (25, 50, 99)");
+    assertCondition(aliado99.ataque > 300, "aliado Nv 99 recebe escalonamento completo até Nv 99");
+  }
+);
+
+// Teste 41: LojaDungeon - 3 poções + 3 armas exclusivas por classe (Ataque, Mana, Vida), compra e erros
+registrarTeste(
+  "41. LojaDungeon: 3 poções + 3 armas por classe, aplica atributos, debita ouro e rejeita ouro insuficiente/classe errada",
+  () => {
+    const loja = new LojaDungeon();
+    const classesEsperadas = ["Guerreiro", "Mago", "Arqueiro", "Paladino", "Clérigo"];
+
+    for (const nomeClasse of classesEsperadas) {
+      const itens = loja.listarItensParaClasse(nomeClasse, 10);
+      const pocoes = itens.filter((i) => i.categoria === "POCAO");
+      const armas = itens.filter((i) => i.categoria === "ARMA");
+
+      assertEqual(pocoes.length, 3, `${nomeClasse}: 3 poções disponíveis`);
+      assertEqual(armas.length, 3, `${nomeClasse}: 3 armas exclusivas disponíveis`);
+      assertCondition(
+        armas.every((a) => a.classePermitida === nomeClasse),
+        `${nomeClasse}: todas as armas exclusivas pertencem à classe`
+      );
+      assertCondition(
+        armas.some((a) => a.bonus.ataque > 0) &&
+          armas.some((a) => a.bonus.energiaMaxima > 0) &&
+          armas.some((a) => a.bonus.vidaMaxima > 0),
+        `${nomeClasse}: armas cobrem Ataque, Mana e Vida`
+      );
+    }
+
+    const guerreiro = new Guerreiro("Thorin Loja", "g-loja");
+    const progressao = new ProgressaoJogador(guerreiro);
+    progressao.adicionarOuro(200); // 60 + 200 = 260 ouro
+    const ataqueAntes = guerreiro.ataque;
+
+    // Compra arma de ataque do Guerreiro
+    const armaAtaque = loja
+      .listarItensParaClasse("Guerreiro", 10)
+      .find((i) => i.id === "arma-guerreiro-ataque")!;
+    const resultadoCompra = loja.comprarItem(armaAtaque.id, guerreiro, progressao, 10);
+
+    assertEqual(resultadoCompra.ouroRestante, 260 - armaAtaque.preco, "debita ouro corretamente");
+    assertEqual(progressao.ouro, 260 - armaAtaque.preco);
+    assertEqual(guerreiro.ataque, ataqueAntes + armaAtaque.bonus.ataque, "aplica bônus no herói");
+    assertEqual(loja.comprasRealizadas.length, 1);
+
+    // Compra arma de outra classe -> BatalhaInvalidaError
+    const ouroAntesErroClasse = progressao.ouro;
+    assertThrows(
+      () => loja.comprarItem("arma-mago-ataque", guerreiro, progressao, 10),
+      (e) => e instanceof BatalhaInvalidaError,
+      "arma de outra classe deve lançar BatalhaInvalidaError"
+    );
+    assertEqual(progressao.ouro, ouroAntesErroClasse, "ouro preservado em erro de classe");
+
+    // Compra com ouro insuficiente -> BatalhaInvalidaError
+    const pobre = new Mago("Sem Ouro", "m-pobre");
+    const progPobre = new ProgressaoJogador(pobre); // inicia com 60 ouro; arma custa 80+
+    assertThrows(
+      () => loja.comprarItem("arma-mago-ataque", pobre, progPobre, 10),
+      (e) => e instanceof BatalhaInvalidaError,
+      "ouro insuficiente deve lançar BatalhaInvalidaError"
+    );
+    assertEqual(progPobre.ouro, 60, "ouro preservado em erro de saldo");
   }
 );
 

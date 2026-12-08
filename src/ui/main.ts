@@ -153,7 +153,6 @@ function inicializarNavegacaoSpa(): void {
   const btnConfirmarPersonagem = document.getElementById(
     "btn-confirmar-personagem"
   );
-  const avisoModo = document.getElementById("aviso-modo");
   const subtituloModo = document.getElementById("subtitulo-modo-selecionado");
   const listaClasses = document.getElementById("lista-classes");
   const submenuPersonagem = document.getElementById("submenu-personagem");
@@ -168,7 +167,6 @@ function inicializarNavegacaoSpa(): void {
     !btnVoltarPersonagens ||
     !btnFecharSubmenu ||
     !btnConfirmarPersonagem ||
-    !avisoModo ||
     !subtituloModo ||
     !listaClasses ||
     !submenuPersonagem ||
@@ -233,9 +231,6 @@ function inicializarNavegacaoSpa(): void {
     limparErroVisual();
     if (destino !== "ativa") {
       desmontarViewsAtivas();
-    }
-    if (destino !== "menu") {
-      avisoModo.hidden = true;
     }
     if (destino !== "personagens") {
       fecharSubmenu(destino === "dificuldade");
@@ -338,12 +333,7 @@ function inicializarNavegacaoSpa(): void {
             : "Duelo v1 — Selecione seu personagem";
         fecharSubmenu();
         mostrarTela("personagens");
-        return;
       }
-
-      avisoModo.textContent =
-        "Modo Automático: Em desenvolvimento — disponível em breve.";
-      avisoModo.hidden = false;
     });
   });
 

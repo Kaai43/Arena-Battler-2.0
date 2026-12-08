@@ -20,13 +20,14 @@ mkdirSync(dirDistInimigos, { recursive: true });
 // Copia a folha de estilos usando caminho relativo na pasta dist/
 copyFileSync(resolve(raiz, "styles.css"), resolve(dirDist, "styles.css"));
 
-// Copia a imagem única de fundo Tela-Limpa.jpeg para dist/
-const imagemFundo = "Tela-Limpa.jpeg";
-const origemFundo = resolve(raiz, imagemFundo);
-if (!existsSync(origemFundo)) {
-  throw new Error(`Imagem obrigatória não encontrada na raiz: ${imagemFundo}`);
+// Copia a imagem única de fundo Tela-Limpa.jpeg e fundo da Loja para dist/
+for (const imagemFundo of ["Tela-Limpa.jpeg", "fundo-limpo-loja.jpeg"]) {
+  const origemFundo = resolve(raiz, imagemFundo);
+  if (!existsSync(origemFundo)) {
+    throw new Error(`Imagem obrigatória não encontrada na raiz: ${imagemFundo}`);
+  }
+  copyFileSync(origemFundo, resolve(dirDist, imagemFundo));
 }
-copyFileSync(origemFundo, resolve(dirDist, imagemFundo));
 
 // Copia os mapas da Dungeon (menor e maior) para dist/
 const mapasDungeon = [

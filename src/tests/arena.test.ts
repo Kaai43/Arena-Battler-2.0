@@ -873,20 +873,22 @@ registrarTeste(
     const inimigoB = new Arqueiro("Inimigo B", "e-b", 0.4, () => 0.9);
     const duelo1v2 = new ModoDuelo(mago, [inimigoA, inimigoB]);
 
-    // Ataque básico no inimigo B (defesa 10): 32 - floor(10 * 0.5) = 27
+    // Ataque básico no inimigo B (defesa 10): 32 - floor(10 * 0.5) = 27 (já estava em mana máxima 110)
     const resBasico = duelo1v2.executarAcaoJogador("ATAQUE_BASICO", inimigoB);
     assertEqual(resBasico.turno, 1);
     assertEqual(resBasico.acao, "Ataque Básico");
     assertEqual(resBasico.valor, 27);
+    assertEqual(resBasico.manaRegenerada, 0);
     assertEqual(inimigoB.vida, 88);
 
-    // Bola de Fogo no inimigo A (defesa 16): 51 ignorando defesa
+    // Bola de Fogo no inimigo A (defesa 16): 51 ignorando defesa (custo 25 -> 85 + 25% = +6 -> 91)
     const resBola = duelo1v2.executarAcaoJogador("HABILIDADE_ESPECIAL", inimigoA);
     assertEqual(resBola.turno, 2);
     assertEqual(resBola.acao, "Bola de Fogo");
     assertEqual(resBola.valor, 51);
+    assertEqual(resBola.manaRegenerada, 6);
     assertEqual(inimigoA.vida, 99);
-    assertEqual(mago.energia, 85);
+    assertEqual(mago.energia, 91);
     assertEqual(duelo1v2.inimigos.length, 2);
   }
 );
