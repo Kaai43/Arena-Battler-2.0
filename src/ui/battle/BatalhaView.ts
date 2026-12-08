@@ -8,7 +8,6 @@ import {
 } from "../../domain/classes/index.js";
 import {
   ModoDuelo,
-  ResultadoTurnoBatalha,
   TipoAcaoJogador,
 } from "../../domain/modes/ModoDuelo.js";
 
@@ -40,6 +39,7 @@ export class BatalhaView {
 
   private _modoDuelo: ModoDuelo | null = null;
   private _ultimaFabricaJogador: FabricaClasse | null = null;
+  private _origem: "duelo" | "dungeon" = "duelo";
   private _acaoSelecionada: TipoAcaoJogador = "ATAQUE_BASICO";
   private _velocidade: 1 | 2 = 1;
   private _bloqueado = false;
@@ -61,6 +61,17 @@ export class BatalhaView {
   constructor(container: HTMLElement, aoVoltarMenu: () => void) {
     this._container = container;
     this._aoVoltarMenu = aoVoltarMenu;
+  }
+
+  /**
+   * Inicia diretamente a arena com a classe já escolhida na tela de personagens.
+   */
+  iniciarComClasse(
+    fabricaJogador: FabricaClasse,
+    origem: "duelo" | "dungeon" = "duelo"
+  ): void {
+    this._origem = origem;
+    this.iniciarBatalha(fabricaJogador);
   }
 
   /**
@@ -88,7 +99,7 @@ export class BatalhaView {
     const btnVoltar = document.createElement("button");
     btnVoltar.type = "button";
     btnVoltar.className = "btn-secundario";
-    btnVoltar.textContent = "Voltar ao Menu";
+    btnVoltar.textContent = "Voltar aos Modos";
     btnVoltar.addEventListener("click", () => {
       this.desmontar();
       this._aoVoltarMenu();
@@ -236,7 +247,7 @@ export class BatalhaView {
     const btnVoltar = document.createElement("button");
     btnVoltar.type = "button";
     btnVoltar.className = "btn-secundario";
-    btnVoltar.textContent = "Voltar ao Menu";
+    btnVoltar.textContent = "Voltar aos Modos";
     btnVoltar.addEventListener("click", () => {
       this.desmontar();
       this._aoVoltarMenu();
@@ -252,9 +263,12 @@ export class BatalhaView {
     erroBox.hidden = true;
     this._erroBatalhaEl = erroBox;
 
-    // Palco com Lado Esquerdo (Jogador), Lado Direito (Inimigos) e SVG da Mira
+    // Palco com Lado Esquerdo (Jogador), Lado Direito (Inimigos), fundo Tela Limpa e SVG da Mira
     const palco = document.createElement("div");
-    palco.className = "batalha-palco";
+    palco.className =
+      this._origem === "dungeon"
+        ? "batalha-palco cenario-tela-limpa origem-dungeon"
+        : "batalha-palco cenario-tela-limpa";
     palco.dataset.velocidade = String(this._velocidade);
     this._palcoEl = palco;
 
@@ -758,7 +772,7 @@ export class BatalhaView {
     const btnMenu = document.createElement("button");
     btnMenu.type = "button";
     btnMenu.className = "btn-secundario";
-    btnMenu.textContent = "Voltar ao Menu";
+    btnMenu.textContent = "Voltar aos Modos";
     btnMenu.addEventListener("click", () => {
       this.desmontar();
       this._aoVoltarMenu();

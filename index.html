@@ -10,7 +10,7 @@
   <body>
     <div class="arena-shell">
       <header class="topo-barra">
-        <span class="marca-subtitulo">RPG Tático em Turnos</span>
+        <span class="marca-subtitulo">Arena de Batalha 2.0 · POO</span>
         <button
           id="btn-tema"
           class="btn-tema"
@@ -26,54 +26,129 @@
       <main class="conteudo-principal">
         <div id="erro-ui" class="alerta-erro" role="alert" hidden></div>
 
-        <div id="menu-inicial" class="menu-inicial">
-          <section class="hero" aria-labelledby="titulo-jogo">
-            <h1 id="titulo-jogo" class="titulo-jogo">Arena de Batalha 2.0</h1>
-            <p class="subtitulo-jogo">
-              Escolha sua jornada e conheça os arquétipos clássicos que aguardam o combate.
+        <!-- Tela 1: Tela-start -->
+        <section
+          id="tela-start"
+          class="tela-cenario tela-start"
+          aria-labelledby="titulo-jogo"
+        >
+          <div class="cenario-overlay cenario-start-conteudo">
+            <h1 id="titulo-jogo" class="titulo-jogo titulo-cenario">
+              Arena de Batalha 2.0
+            </h1>
+            <p class="subtitulo-cenario">
+              Adentre a masmorra, escolha sua classe clássica e domine a arena.
             </p>
-          </section>
+            <button id="btn-iniciar-jogo" type="button" class="btn-iniciar">
+              Iniciar
+            </button>
+          </div>
+        </section>
 
-          <section class="menu-card" aria-labelledby="titulo-menu">
-            <h2 id="titulo-menu" class="secao-titulo">Menu Principal</h2>
-            <div class="menu-acoes">
+        <!-- Tela 2: Tela-Modos -->
+        <section
+          id="tela-modos"
+          class="tela-cenario tela-modos"
+          aria-labelledby="titulo-modos"
+          hidden
+        >
+          <div class="cenario-overlay cenario-modos-conteudo">
+            <div class="cenario-barra-superior">
+              <h2 id="titulo-modos" class="cenario-titulo">Selecionar Modo</h2>
               <button
+                id="btn-voltar-start"
                 type="button"
-                class="btn-menu"
-                data-modo-menu="1 - Modo Duelo 1v1"
+                class="btn-cenario-voltar"
               >
-                1 - Modo Duelo 1v1
-              </button>
-              <button
-                type="button"
-                class="btn-menu"
-                data-modo-menu="2 - Modo Dungeon"
-              >
-                2 - Modo Dungeon
-              </button>
-              <button
-                type="button"
-                class="btn-menu"
-                data-modo-menu="3 - Modo Automático"
-              >
-                3 - Modo Automático
+                Voltar ao Início
               </button>
             </div>
+
+            <div class="modos-acoes">
+              <button
+                type="button"
+                class="btn-modo-cenario"
+                data-modo-menu="duelo"
+              >
+                Modo Duelo 1v1
+              </button>
+              <button
+                type="button"
+                class="btn-modo-cenario"
+                data-modo-menu="automatico"
+              >
+                Modo Automático
+              </button>
+              <button
+                type="button"
+                class="btn-modo-cenario"
+                data-modo-menu="dungeon"
+              >
+                Modo Dungeon
+              </button>
+            </div>
+
             <p
               id="aviso-modo"
-              class="aviso-modo"
+              class="aviso-modo aviso-cenario"
               role="status"
               aria-live="polite"
               hidden
             ></p>
-          </section>
+          </div>
+        </section>
 
-          <section class="classes-secao" aria-labelledby="titulo-classes">
-            <h2 id="titulo-classes" class="secao-titulo">Classes Disponíveis</h2>
-            <div id="lista-classes" class="classes-grid"></div>
-          </section>
-        </div>
+        <!-- Tela 3: Tela-personagens -->
+        <section
+          id="tela-personagens"
+          class="tela-cenario tela-personagens"
+          aria-labelledby="titulo-personagens"
+          hidden
+        >
+          <div class="cenario-overlay cenario-personagens-conteudo">
+            <div class="personagens-painel-principal">
+              <div class="cenario-barra-superior">
+                <h2 id="titulo-personagens" class="cenario-titulo">
+                  Escolha seu Personagem
+                </h2>
+                <button
+                  id="btn-voltar-modos"
+                  type="button"
+                  class="btn-cenario-voltar"
+                >
+                  Voltar aos Modos
+                </button>
+              </div>
 
+              <p id="subtitulo-modo-selecionado" class="modo-badge-info"></p>
+
+              <article
+                id="detalhe-personagem"
+                class="detalhe-personagem-card"
+                aria-live="polite"
+              ></article>
+
+              <div class="personagens-acoes-rodape">
+                <button
+                  id="btn-confirmar-personagem"
+                  type="button"
+                  class="btn-iniciar"
+                >
+                  Confirmar e Entrar
+                </button>
+              </div>
+            </div>
+
+            <div
+              id="lista-classes"
+              class="personagens-slots-laterais"
+              role="listbox"
+              aria-label="Classes Disponíveis"
+            ></div>
+          </div>
+        </section>
+
+        <!-- Tela 4: Tela Ativa (Modo Batalha com Tela-Limpa ou Modo Dungeon) -->
         <div id="tela-ativa" class="tela-ativa" hidden></div>
       </main>
     </div>
