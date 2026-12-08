@@ -1,9 +1,20 @@
 export { Carta } from './Carta.js';
 export type { BonusCarta, OpcoesCarta } from './Carta.js';
 export { Item } from './Item.js';
-export type { ClasseItem, DadosItemJson, TamanhoEspacos, TipoItem } from './Item.js';
+export type {
+  ClasseItem,
+  DadosItemJson,
+  EncantamentoItem,
+  Raridade,
+  TamanhoEspacos,
+  TipoItem,
+} from './Item.js';
 export { Personagem } from './Personagem.js';
-export type { AtributosIniciais, SnapshotPersonagem } from './Personagem.js';
+export type {
+  AtributosIniciais,
+  ItemSerializadoFantasma,
+  SnapshotPersonagem,
+} from './Personagem.js';
 export { Barbaro } from './Barbaro.js';
 export { Paladino } from './Paladino.js';
 export { Arqueiro } from './Arqueiro.js';

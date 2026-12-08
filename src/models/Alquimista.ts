@@ -1,4 +1,4 @@
-import { EnergiaInsuficienteError, JogadorDerrotadoError } from '../errors/index.js';
+import { JogadorDerrotadoError, MunicaoInsuficienteError } from '../errors/index.js';
 import { Personagem } from './Personagem.js';
 
 export type TipoPocao = 'VENENO' | 'QUEIMADURA';
@@ -6,6 +6,7 @@ export type TipoPocao = 'VENENO' | 'QUEIMADURA';
 /** Subclasse Alquimista: utiliza munição limitada para lançar poções de Veneno ou Queimadura. */
 export class Alquimista extends Personagem {
   private _municao: number;
+  private _municaoMaxima: number;
 
   constructor(id: string, nome: string) {
     super(id, nome, {
@@ -16,7 +17,8 @@ export class Alquimista extends Personagem {
       escudo: 4,
       ouro: 5,
     });
-    this._municao = 4;
+    this._municaoMaxima = 4;
+    this._municao = this._municaoMaxima;
   }
 
   public get classe(): string {
@@ -27,20 +29,32 @@ export class Alquimista extends Personagem {
     return this._municao;
   }
 
+  public get municaoMaxima(): number {
+    return this._municaoMaxima;
+  }
+
+  public recarregarMunicao(extra = 0): void {
+    this._municao = this._municaoMaxima + Math.max(0, Math.floor(extra));
+  }
+
   /**
-   * Esqueleto de uso de poção com munição limitada (Veneno ou Queimadura).
+   * Usa uma poção consumindo 1 de munição (lança `MunicaoInsuficienteError` se zerada)
+   * e aplicando Veneno ou Queimadura no alvo.
    */
   public lancarPocao(alvo: Personagem, tipo: TipoPocao): number {
     if (!this.estaVivo()) {
-      throw new JogadorDerrotadoError(`${this.nome} está derrotado e não pode lançar poções.`);
+      throw new JogadorDerrotadoError(this.nome);
     }
     if (this._municao <= 0) {
-      throw new EnergiaInsuficienteError(`${this.nome} não possui mais munição de poções.`);
+      throw new MunicaoInsuficienteError(1, this._municao);
     }
 
     this._municao -= 1;
-    const ignorarDefesa = tipo === 'VENENO';
-    const dano = tipo === 'VENENO' ? 10 : 14;
-    return alvo.receberDano(dano, ignorarDefesa);
+    if (tipo === 'VENENO') {
+      alvo.aplicarVeneno(4);
+      return alvo.receberDanoVeneno(8);
+    }
+    alvo.aplicarQueimadura(4);
+    return alvo.receberDano(12, false);
   }
 }

@@ -1,4 +1,5 @@
 export { SistemaOuro } from './SistemaOuro.js';
+export { RegistroJogadores } from './RegistroJogadores.js';
 export { Tabuleiro } from './Tabuleiro.js';
 export type { ItemNoBau, ItemNoTabuleiro } from './Tabuleiro.js';
 export { MotorBatalhaTicks } from './MotorBatalhaTicks.js';

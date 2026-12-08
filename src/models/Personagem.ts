@@ -1,5 +1,6 @@
 import { JogadorDerrotadoError, OuroInsuficienteError } from '../errors/index.js';
 import { Carta } from './Carta.js';
+import { EncantamentoItem, Raridade } from './Item.js';
 
 export interface AtributosIniciais {
   readonly vidaMaxima: number;
@@ -8,6 +9,14 @@ export interface AtributosIniciais {
   readonly aceleracao: number;
   readonly escudo?: number;
   readonly ouro?: number;
+  readonly rendaDiaria?: number;
+}
+
+export interface ItemSerializadoFantasma {
+  readonly id: string;
+  readonly raridade: Raridade;
+  readonly encantamento?: EncantamentoItem | null;
+  readonly bonusPoder?: number;
 }
 
 export interface SnapshotPersonagem {
@@ -21,12 +30,15 @@ export interface SnapshotPersonagem {
   readonly escudo: number;
   readonly ouro: number;
   readonly cartasIds: string[];
+  readonly itens?: readonly ItemSerializadoFantasma[];
+  readonly skillsIds?: readonly string[];
 }
 
 /**
- * Classe base abstrata de todos os personagens jogáveis e Fantasmas.
+ * Classe base abstrata de todos os personagens jogáveis, inimigos PvE e Fantasmas.
  * Centraliza atributos encapsulados (`_vida`, `_ataque`, `_defesa`, `_aceleracao`,
- * `_escudo`, `_ouro`, `_cartas`) e o ciclo básico de combate (polimorfismo).
+ * `_escudo`, `_ouro`, `_rendaDiaria`, `_veneno`, `_queimadura`, `_furia`, `_skillsIds`)
+ * e o ciclo básico de combate polimórfico.
  */
 export abstract class Personagem {
   private readonly _id: string;
@@ -38,7 +50,17 @@ export abstract class Personagem {
   private _aceleracao: number;
   private _escudo: number;
   private _ouro: number;
+  private _rendaDiaria: number;
   private _cartas: Carta[];
+  private _skillsIds: string[];
+
+  // Status dinâmicos de combate e buffs de dia
+  private _veneno: number;
+  private _queimadura: number;
+  private _furia: number;
+  private _buffAtaqueDiaPct: number;
+  private _buffEscudoDiaPct: number;
+  private _buffAceleracaoDia: number;
 
   protected constructor(id: string, nome: string, atributos: AtributosIniciais) {
     const idLimpo = id.trim();
@@ -60,7 +82,16 @@ export abstract class Personagem {
     this._aceleracao = Math.max(0, Math.floor(atributos.aceleracao));
     this._escudo = Math.max(0, Math.floor(atributos.escudo ?? 0));
     this._ouro = Math.max(0, Math.floor(atributos.ouro ?? 5));
+    this._rendaDiaria = Math.max(0, Math.floor(atributos.rendaDiaria ?? 5));
     this._cartas = [];
+    this._skillsIds = [];
+
+    this._veneno = 0;
+    this._queimadura = 0;
+    this._furia = 0;
+    this._buffAtaqueDiaPct = 0;
+    this._buffEscudoDiaPct = 0;
+    this._buffAceleracaoDia = 0;
   }
 
   public abstract get classe(): string;
@@ -90,6 +121,10 @@ export abstract class Personagem {
   }
 
   public get ataque(): number {
+    return Math.max(0, Math.floor(this._ataque * (1 + this._buffAtaqueDiaPct) + this._furia));
+  }
+
+  public get ataqueBase(): number {
     return this._ataque;
   }
 
@@ -98,7 +133,7 @@ export abstract class Personagem {
   }
 
   public get aceleracao(): number {
-    return this._aceleracao;
+    return Math.max(0, this._aceleracao + this._buffAceleracaoDia);
   }
 
   public get escudo(): number {
@@ -109,8 +144,28 @@ export abstract class Personagem {
     return this._ouro;
   }
 
+  public get rendaDiaria(): number {
+    return this._rendaDiaria;
+  }
+
   public get cartas(): readonly Carta[] {
     return [...this._cartas];
+  }
+
+  public get skillsIds(): readonly string[] {
+    return [...this._skillsIds];
+  }
+
+  public get veneno(): number {
+    return this._veneno;
+  }
+
+  public get queimadura(): number {
+    return this._queimadura;
+  }
+
+  public get furia(): number {
+    return this._furia;
   }
 
   /** Retorna `true` enquanto o personagem possuir vida maior que zero. */
@@ -119,7 +174,7 @@ export abstract class Personagem {
   }
 
   // -------------------------------------------------------------------------
-  // Economia (Ouro)
+  // Economia (Ouro e Renda Diária)
   // -------------------------------------------------------------------------
 
   /** Adiciona ouro ao saldo do personagem (ignora valores negativos ou inválidos). */
@@ -137,30 +192,55 @@ export abstract class Personagem {
     }
     const custo = Math.floor(valor);
     if (this._ouro < custo) {
-      throw new OuroInsuficienteError(
-        `${this._nome} possui ${this._ouro} de ouro, mas precisa de ${custo}.`,
-      );
+      throw new OuroInsuficienteError(custo, this._ouro);
     }
     this._ouro -= custo;
   }
 
+  /** Aumenta permanentemente a renda diária recebida na virada de cada Dia. */
+  public aumentarRendaDiaria(valor: number): void {
+    if (Number.isFinite(valor) && valor > 0) {
+      this._rendaDiaria += Math.floor(valor);
+    }
+  }
+
+  /** Recebe a renda diária atual e retorna o valor creditado. */
+  public receberRendaDiaria(): number {
+    this.ganharOuro(this._rendaDiaria);
+    return this._rendaDiaria;
+  }
+
   // -------------------------------------------------------------------------
-  // Cartas e modificadores de atributos
+  // Skills Passivas (IDs vinculados ao personagem)
   // -------------------------------------------------------------------------
 
-  /** Vincula uma carta ao personagem e aplica imediatamente seus bônus de atributos. */
+  public adicionarSkillId(skillId: string): boolean {
+    const limpo = skillId.trim();
+    if (!limpo || this._skillsIds.includes(limpo)) {
+      return false;
+    }
+    this._skillsIds.push(limpo);
+    return true;
+  }
+
+  public possuiSkill(skillId: string): boolean {
+    return this._skillsIds.includes(skillId);
+  }
+
+  // -------------------------------------------------------------------------
+  // Cartas, Atributos Permanentes e Buffs Temporários do Dia
+  // -------------------------------------------------------------------------
+
   public adicionarCarta(carta: Carta): void {
     this._cartas.push(carta);
     this.aplicarBonusDeCarta(carta);
   }
 
-  /** Aplica os bônus numéricos de uma carta (vida, ataque, defesa, aceleração, escudo e ouro). */
   protected aplicarBonusDeCarta(carta: Carta): void {
     const { vida, ataque, defesa, aceleracao, escudo, ouro } = carta.bonus;
 
     if (vida && vida > 0) {
-      this._vidaMaxima += vida;
-      this._vida = Math.min(this._vidaMaxima, this._vida + vida);
+      this.ganharVidaMaximaPermanente(vida);
     }
     if (ataque && ataque > 0) {
       this._ataque += ataque;
@@ -179,15 +259,56 @@ export abstract class Personagem {
     }
   }
 
-  /** Soma escudo temporário que absorve dano antes da vida. */
-  public adicionarEscudo(valor: number): void {
-    if (!Number.isFinite(valor) || valor <= 0) {
-      return;
-    }
-    this._escudo += Math.floor(valor);
+  public ganharVidaMaximaPermanente(valor: number): void {
+    this.aumentarVidaMaxima(valor);
   }
 
-  /** Expande a vida máxima e soma o mesmo valor à vida atual. */
+  public ganharAtaquePermanente(valor: number): void {
+    if (Number.isFinite(valor) && valor > 0) {
+      this._ataque += Math.floor(valor);
+    }
+  }
+
+  public ganharDefesaPermanente(valor: number): void {
+    if (Number.isFinite(valor) && valor !== 0) {
+      this._defesa = Math.max(0, this._defesa + Math.floor(valor));
+    }
+  }
+
+  public ganharAceleracaoPermanente(valor: number): void {
+    if (Number.isFinite(valor) && valor > 0) {
+      this._aceleracao += Math.floor(valor);
+    }
+  }
+
+  /** Aplica buff temporário de Taverna/Banquete válido até a virada do Dia. */
+  public aplicarBuffDoDia(opcoes: {
+    ataquePct?: number;
+    escudoPct?: number;
+    aceleracao?: number;
+  }): void {
+    if (opcoes.ataquePct) this._buffAtaqueDiaPct += opcoes.ataquePct;
+    if (opcoes.escudoPct) this._buffEscudoDiaPct += opcoes.escudoPct;
+    if (opcoes.aceleracao) this._buffAceleracaoDia += Math.floor(opcoes.aceleracao);
+  }
+
+  /** Limpa os buffs temporários ao virar um novo Dia. */
+  public limparBuffsDoDia(): void {
+    this._buffAtaqueDiaPct = 0;
+    this._buffEscudoDiaPct = 0;
+    this._buffAceleracaoDia = 0;
+  }
+
+  /** Soma escudo temporário que absorve dano antes da vida. */
+  public adicionarEscudo(valor: number): number {
+    if (!Number.isFinite(valor) || valor <= 0) {
+      return 0;
+    }
+    const ajustado = Math.max(1, Math.floor(valor * (1 + this._buffEscudoDiaPct)));
+    this._escudo += ajustado;
+    return ajustado;
+  }
+
   protected aumentarVidaMaxima(valor: number): void {
     if (!Number.isFinite(valor) || valor <= 0) {
       return;
@@ -197,45 +318,99 @@ export abstract class Personagem {
     this._vida = Math.min(this._vidaMaxima, this._vida + incremento);
   }
 
-  /** Restaura a vida atual para o valor máximo (usado ao final do Modo Duelo). */
+  /** Restaura 100% da vida e limpa efeitos temporários de combate. */
   public restaurarVidaTotal(): void {
     this._vida = this._vidaMaxima;
+    this.limparStatusCombate();
+  }
+
+  /** Restaura apenas uma fração da vida máxima (usado entre lutas na Sobrevivência). */
+  public recuperarVidaParcial(percentual = 0.25): number {
+    this.limparStatusCombate();
+    if (!this.estaVivo()) {
+      this._vida = 1;
+    }
+    return this.curar(Math.max(1, Math.floor(this._vidaMaxima * percentual)));
+  }
+
+  /** Reseta Veneno, Queimadura, Fúria e Escudo temporário ao fim/início da luta. */
+  public limparStatusCombate(): void {
+    this._veneno = 0;
+    this._queimadura = 0;
+    this._furia = 0;
+    this._escudo = 0;
   }
 
   // -------------------------------------------------------------------------
-  // Combate (esqueleto base passível de sobrescrita)
+  // Efeitos de Status em Combate (Veneno, Queimadura e Fúria)
   // -------------------------------------------------------------------------
 
-  /** Calcula o dano base do ataque; subclasses podem sobrescrever (ex.: Fúria do Bárbaro). */
+  public aplicarVeneno(acumulos: number): void {
+    if (Number.isFinite(acumulos) && acumulos > 0) {
+      this._veneno += Math.floor(acumulos);
+    }
+  }
+
+  public aplicarQueimadura(acumulos: number): void {
+    if (Number.isFinite(acumulos) && acumulos > 0) {
+      this._queimadura += Math.floor(acumulos);
+    }
+  }
+
+  public adicionarFuria(valor: number): void {
+    if (Number.isFinite(valor) && valor > 0) {
+      this._furia += Math.floor(valor);
+    }
+  }
+
+  /** Aplica dano direto na vida ignorando defesa e escudo (ex.: Veneno). */
+  public receberDanoVeneno(valor: number): number {
+    if (!this.estaVivo() || valor <= 0) return 0;
+    const dano = Math.floor(valor);
+    const antes = this._vida;
+    this._vida = Math.max(0, this._vida - dano);
+    return antes - this._vida;
+  }
+
+  /** Decai 1 acúmulo de Queimadura após o tick de queimadura. */
+  public decairQueimadura(): void {
+    if (this._queimadura > 0) {
+      this._queimadura -= 1;
+    }
+  }
+
+  /** Força a vida para um valor específico entre 1 e `_vidaMaxima` (ex.: Último Fôlego). */
+  public sobreviverFatalComUmDeVida(): void {
+    this._vida = 1;
+  }
+
+  // -------------------------------------------------------------------------
+  // Combate (esqueleto base passível de sobrescrita pelas 6 classes)
+  // -------------------------------------------------------------------------
+
   public calcularDano(): number {
-    return Math.max(1, this._ataque);
+    return Math.max(1, this.ataque);
   }
 
-  /** Executa um ataque contra `alvo`; lança `JogadorDerrotadoError` se algum combatente estiver sem vida. */
   public atacar(alvo: Personagem): number {
     if (!this.estaVivo()) {
-      throw new JogadorDerrotadoError(
-        `${this._nome} está derrotado e não pode atacar.`,
-      );
+      throw new JogadorDerrotadoError(this._nome);
     }
     if (!alvo.estaVivo()) {
-      throw new JogadorDerrotadoError(
-        `${alvo.nome} já foi derrotado e não pode receber ataques.`,
-      );
+      throw new JogadorDerrotadoError(alvo.nome);
     }
 
     const danoBruto = this.calcularDano();
     return alvo.receberDano(danoBruto, false);
   }
 
-  /** Aplica dano respeitando defesa (exceto se `ignorarDefesa = true`) e escudo antes da vida. */
   public receberDano(valor: number, ignorarDefesa = false): number {
     if (!this.estaVivo() || valor <= 0) {
       return 0;
     }
 
     const danoAposDefesa = ignorarDefesa
-      ? Math.max(0, Math.floor(valor))
+      ? Math.max(1, Math.floor(valor))
       : Math.max(1, Math.floor(valor) - this._defesa);
 
     let danoRestante = danoAposDefesa;
@@ -251,7 +426,7 @@ export abstract class Personagem {
     return vidaAntes - this._vida;
   }
 
-  /** Recupera vida sem ultrapassar `_vidaMaxima` e retorna o total efetivamente curado. */
+  /** Recupera vida sem ultrapassar `_vidaMaxima` e reduz 1 acúmulo de Veneno/Queimadura. */
   public curar(valor: number): number {
     if (!this.estaVivo() || !Number.isFinite(valor) || valor <= 0) {
       return 0;
@@ -259,11 +434,13 @@ export abstract class Personagem {
 
     const vidaAntes = this._vida;
     this._vida = Math.min(this._vidaMaxima, this._vida + Math.floor(valor));
+    if (this._veneno > 0) this._veneno -= 1;
+    if (this._queimadura > 0) this._queimadura -= 1;
     return this._vida - vidaAntes;
   }
 
   /** Serializa o estado atual do personagem em snapshot JSON (usado na Arena de Fantasmas). */
-  public toSnapshot(): SnapshotPersonagem {
+  public toSnapshot(itensSerializados: readonly ItemSerializadoFantasma[] = []): SnapshotPersonagem {
     return {
       id: this._id,
       nome: this._nome,
@@ -275,6 +452,8 @@ export abstract class Personagem {
       escudo: this._escudo,
       ouro: this._ouro,
       cartasIds: this._cartas.map((carta) => carta.id),
+      itens: [...itensSerializados],
+      skillsIds: [...this._skillsIds],
     };
   }
 }
