@@ -124,8 +124,8 @@
           </div>
         </header>
 
-        <!-- Área acima do retângulo: círculos dos lojistas OU itens da loja aberta -->
-        <section class="area-superior-batalha" aria-label="Lojistas e loja">
+        <!-- Área acima do retângulo: Lojistas | Loja Aberta | Batalha por Ticks (Round 3) -->
+        <section class="area-superior-batalha" aria-label="Lojistas, loja e combate">
           <div id="painel-lojistas" class="painel-lojistas">
             <p class="texto-suave">Escolha um lojista para entrar na loja:</p>
             <div id="grade-lojistas" class="grade-lojistas"></div>
@@ -143,12 +143,52 @@
             </div>
             <div id="grade-itens" class="grade-itens"></div>
           </div>
+
+          <div id="painel-combate-ticks" class="painel-combate-ticks" hidden>
+            <div class="topo-combate">
+              <div>
+                <h3 id="titulo-combate">Batalha da Rodada 3 — Combate por Ticks</h3>
+                <p id="subtitulo-combate" class="texto-suave"></p>
+              </div>
+              <div class="acoes-topo">
+                <button id="btn-iniciar-combate" type="button" class="btn-primario">
+                  Iniciar Batalha
+                </button>
+                <button id="btn-concluir-combate" type="button" class="btn-secundario" hidden>
+                  Continuar (Próxima Rodada)
+                </button>
+              </div>
+            </div>
+
+            <div class="card-oponente">
+              <div class="cabecalho-oponente">
+                <strong id="nome-oponente">Oponente</strong>
+                <span id="status-oponente" class="texto-suave"></span>
+              </div>
+              <div class="barra-vida-wrap">
+                <div id="barra-vida-oponente" class="barra-vida-preenchimento"></div>
+                <span id="texto-vida-oponente" class="barra-vida-texto">100 / 100</span>
+              </div>
+              <div id="itens-oponente" class="itens-oponente"></div>
+            </div>
+
+            <ul id="log-combate-ticks" class="log-combate-ticks"></ul>
+          </div>
+
+          <!-- Gaveta do Baú (abre ao clicar no Baú) -->
+          <div id="painel-bau" class="painel-bau" hidden>
+            <div class="topo-loja-aberta">
+              <h3>Baú (Inventário)</h3>
+              <button id="btn-fechar-bau" type="button" class="btn-secundario">Fechar Baú</button>
+            </div>
+            <div id="lista-itens-bau" class="lista-itens-bau"></div>
+          </div>
         </section>
 
-        <!-- Retângulo (Tabuleiro com arrastar e soltar fluido) + base inferior (Baú | Meio Círculo | Gold) -->
+        <!-- Retângulo (Tabuleiro limpo, maior) + barra de vida + base (Baú | Meio Círculo | Gold) -->
         <div class="zona-inferior">
           <p id="info-tabuleiro" class="texto-suave info-tabuleiro">
-            Tabuleiro vazio (0/10 espaços) — compre itens na loja e arraste para reorganizar.
+            Tabuleiro (0/10 espaços) • Arraste para reorganizar ou solte no Baú • Passe o mouse e aperte [E] para vender.
           </p>
           <div
             id="retangulo-arena"
@@ -157,14 +197,21 @@
           ></div>
 
           <div class="faixa-base">
-            <div class="caixa-bau" aria-label="Baú">
+            <button id="caixa-bau" type="button" class="caixa-bau" aria-label="Baú">
               <span>Baú</span>
-              <small id="contador-bau">0</small>
+              <small id="contador-bau">0 itens</small>
+            </button>
+
+            <div class="bloco-heroi-base">
+              <div class="barra-vida-wrap barra-vida-heroi">
+                <div id="barra-vida-jogador" class="barra-vida-preenchimento"></div>
+                <span id="texto-vida-jogador" class="barra-vida-texto">100 / 100</span>
+              </div>
+              <div class="meio-circulo" aria-label="Espaço do personagem"></div>
             </div>
 
-            <div class="meio-circulo" aria-label="Espaço do personagem"></div>
-
             <div class="painel-gold" aria-label="Quantidade de ouro">
+              <span id="income-gold-box" class="income-gold-box">+3</span>
               <span class="rotulo-gold">Gold</span>
               <strong id="valor-gold">0</strong>
             </div>

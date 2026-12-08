@@ -1,6 +1,8 @@
 export { SistemaOuro } from './SistemaOuro.js';
 export { Tabuleiro } from './Tabuleiro.js';
-export type { ItemNoTabuleiro } from './Tabuleiro.js';
+export type { ItemNoBau, ItemNoTabuleiro } from './Tabuleiro.js';
+export { MotorBatalhaTicks } from './MotorBatalhaTicks.js';
+export type { EstadoItemTick, ResultadoTick } from './MotorBatalhaTicks.js';
 export { CicloDeDias } from './CicloDeDias.js';
 export type { ResultadoDeRound, TipoDeRound } from './CicloDeDias.js';
 export { CatalogoItens } from './CatalogoItens.js';

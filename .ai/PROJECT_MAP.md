@@ -35,7 +35,8 @@
 | `src/models/{Barbaro,Paladino,Arqueiro,Alquimista,Invocador,Vampiro}.ts` | 6 subclasses de `Personagem` (esqueleto Plano 1) | usadas pela engine/UI |
 | `src/models/index.ts` | Barrel export dos modelos | import único |
 | `src/engine/SistemaOuro.ts` | `SistemaOuro` | compra de cartas e recompensas de ouro |
-| `src/engine/Tabuleiro.ts` | `Tabuleiro`, `ItemNoTabuleiro` | gerencia 10 espaços do tabuleiro, Baú vazio inicial e reordenação sem sobreposição |
+| `src/engine/Tabuleiro.ts` | `Tabuleiro`, `ItemNoTabuleiro`, `ItemNoBau` | gerencia 10 espaços do tabuleiro, arraste para o Baú, equipar e venda (`[E]`) |
+| `src/engine/MotorBatalhaTicks.ts` | `MotorBatalhaTicks`, `EstadoItemTick`, `ResultadoTick` | motor de combate automático por ticks (recarga de itens com Haste) |
 | `src/engine/CicloDeDias.ts` | `CicloDeDias`, `TipoDeRound`, `ResultadoDeRound` | dias com 6 rounds (R3=PvE, R6=PvP), ouro inicial 5 e income configurável (padrão +3) |
 | `src/engine/CatalogoItens.ts` | `CatalogoItens`, `CatalogoItensJson` | carrega `itens_catalogo.json` e sorteia 3 itens aleatórios (Neutro + classe) |
 | `src/engine/CatalogoHabilidades.ts` | `CatalogoHabilidades`, `HabilidadeDeClasseResumo` | conecta habilidades das 6 classes da PR #9 ao tabuleiro da tela de batalha |
@@ -66,6 +67,7 @@
 | Testes automatizados | `tests/run.ts` |
 
 ## Últimas alterações (mais recente no topo)
+- Tabuleiro ampliado e limpo (sem quadradinhos internos), Baú e Gold ampliados, barra de vida acima do meio círculo, atalho de venda pela tecla `[E]`, arraste fluido de itens do tabuleiro para o Baú (com gaveta para equipar/vender) e batalha automática por ticks na Rodada 3 (`MotorBatalhaTicks.ts`).
 - Início de partida padronizado (Dia 1, Round 1, tabuleiro vazio, Baú vazio, 5 Gold), círculos clicáveis de lojistas nomeados (`Borin`, `Mira`, `Talia`, `Krag`, `Elara`, `Zed`) acima do tabuleiro, itens com tamanho proporcional (1 = fino em pé, 2 = médio, 3 = grande) e arrastar-e-soltar fluido no tabuleiro (`Tabuleiro.ts` + Pointer Events).
 - Adicionado botão de alternância de tema (Claro/Escuro) na tela inicial, criados 6 esqueletos de lojas (`src/engine/Lojas.ts`) e 4 esqueletos de inimigos PvE ordenados do mais fácil ao mais difícil (`src/models/InimigoPvE.ts`).
 - Integradas as habilidades das 6 classes da PR #9 (`CatalogoHabilidades.ts`) dentro do retângulo/tabuleiro da tela de batalha, adicionados comentários JSDoc em classes/funções de `src/` para orientar a equipe e sincronizadas as branches `Design` e `personagens` com `main`.

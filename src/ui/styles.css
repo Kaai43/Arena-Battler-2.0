@@ -455,7 +455,151 @@ body.modo-batalha-ativo .container {
   cursor: pointer;
 }
 
-/* Retângulo (Tabuleiro com 10 slots e drag-and-drop fluido) + faixa inferior */
+/* Painel de Batalha por Ticks (Round 3) e Gaveta do Baú */
+.painel-combate-ticks,
+.painel-bau {
+  width: 100%;
+  max-width: 900px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 1rem;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.topo-combate {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.card-oponente {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.8rem;
+  background-color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.cabecalho-oponente {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.barra-vida-wrap {
+  position: relative;
+  width: 100%;
+  height: 24px;
+  border: 2px solid #111111;
+  border-radius: 6px;
+  background-color: #e2e8f0;
+  overflow: hidden;
+}
+
+.barra-vida-preenchimento {
+  height: 100%;
+  width: 100%;
+  background-color: #16a34a;
+  transition: width 140ms linear;
+}
+
+.barra-vida-texto {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.itens-oponente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.card-item-combate {
+  min-width: 135px;
+  flex: 1 1 140px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.card-item-combate.disparando {
+  transform: scale(1.05);
+  border-color: #dc2626;
+}
+
+.barra-cooldown {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #e2e8f0;
+  overflow: hidden;
+}
+
+.barra-cooldown-fill {
+  height: 100%;
+  width: 0%;
+  background-color: #111111;
+  transition: width 90ms linear;
+}
+
+.log-combate-ticks {
+  list-style: none;
+  max-height: 110px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.55rem 0.75rem;
+  background-color: #f8fafc;
+  font-size: 0.82rem;
+  color: #334155;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.lista-itens-bau {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.card-item-bau {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  background-color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 185px;
+}
+
+.acoes-bau {
+  display: flex;
+  gap: 0.45rem;
+}
+
+/* Retângulo (Tabuleiro limpo, maiorzinho) + faixa inferior */
 .zona-inferior {
   width: 100%;
   display: flex;
@@ -471,16 +615,16 @@ body.modo-batalha-ativo .container {
 }
 
 .retangulo-arena {
-  --slot-w: 62px;
+  --slot-w: 84px;
   --slot-gap: 6px;
-  --board-pad: 8px;
+  --board-pad: 10px;
   position: relative;
   width: calc(10 * var(--slot-w) + 9 * var(--slot-gap) + 2 * var(--board-pad));
   max-width: 100%;
-  height: 112px;
+  height: 146px;
   padding: var(--board-pad);
   border: 2px solid #111111;
-  border-radius: 10px;
+  border-radius: 12px;
   background-color: #ffffff;
   overflow-x: auto;
   overflow-y: visible;
@@ -491,23 +635,13 @@ body.modo-batalha-ativo .container {
 .trilha-slots {
   position: relative;
   width: calc(10 * var(--slot-w) + 9 * var(--slot-gap));
-  height: 92px;
-  display: grid;
-  grid-template-columns: repeat(10, var(--slot-w));
-  gap: var(--slot-gap);
-}
-
-.slot-fundo {
-  height: 100%;
-  border: 1px dashed #cbd5e1;
-  border-radius: 6px;
-  background-color: #f8fafc;
+  height: 122px;
 }
 
 .preview-slot {
   position: absolute;
   top: 0;
-  height: 92px;
+  height: 122px;
   border: 2px dashed #111111;
   border-radius: 8px;
   background-color: rgba(15, 23, 42, 0.06);
@@ -519,12 +653,12 @@ body.modo-batalha-ativo .container {
 .item-tabuleiro {
   position: absolute;
   top: 0;
-  height: 92px;
+  height: 122px;
   border: 2px solid #111111;
   border-radius: 8px;
   background-color: #ffffff;
   color: #111111;
-  padding: 0.4rem 0.45rem;
+  padding: 0.5rem 0.55rem;
   cursor: grab;
   display: flex;
   flex-direction: column;
@@ -533,18 +667,25 @@ body.modo-batalha-ativo .container {
   z-index: 10;
   transition: left 220ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms ease;
+    box-shadow 180ms ease,
+    border-color 140ms ease;
 }
 
 .item-tabuleiro:hover {
-  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+
+.item-tabuleiro.disparando {
+  transform: translateY(-6px) scale(1.04);
+  border-color: #16a34a;
+  box-shadow: 0 10px 22px rgba(22, 163, 74, 0.28);
 }
 
 .item-tabuleiro.arrastando {
   cursor: grabbing;
   transition: none;
   z-index: 40;
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.26);
 }
 
 /* 1 espaço = retângulo fino em pé; 2 = médio; 3 = grande */
@@ -561,9 +702,9 @@ body.modo-batalha-ativo .container {
 }
 
 .item-tab-nome {
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   display: -webkit-box;
@@ -572,29 +713,53 @@ body.modo-batalha-ativo .container {
 }
 
 .item-tab-meta {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   color: #475569;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
+.item-tab-rodape {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.item-tab-cd-texto {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #334155;
+}
+
 .caixa-bau {
   justify-self: start;
-  width: 82px;
-  height: 82px;
+  width: 122px;
+  height: 112px;
   margin-bottom: 1rem;
   border: 2px solid #111111;
-  border-radius: 8px;
+  border-radius: 10px;
   background-color: #ffffff;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.15rem;
-  font-size: 0.92rem;
-  font-weight: 600;
+  gap: 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
   color: #111111;
+  transition: transform 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.caixa-bau:hover {
+  background-color: #f8fafc;
+}
+
+.caixa-bau.alvo-soltar {
+  transform: scale(1.06);
+  border-color: #0284c7;
+  background-color: #f0f9ff;
 }
 
 .faixa-base {
@@ -606,43 +771,69 @@ body.modo-batalha-ativo .container {
 }
 
 .caixa-bau small {
-  font-size: 0.78rem;
+  font-size: 0.82rem;
+  font-weight: 500;
   color: #475569;
+}
+
+.bloco-heroi-base {
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.barra-vida-heroi {
+  width: 260px;
+  max-width: 60vw;
 }
 
 .meio-circulo {
   justify-self: center;
-  width: 190px;
-  height: 95px;
+  width: 210px;
+  height: 105px;
   border: 2px solid #111111;
   border-bottom: none;
-  border-radius: 190px 190px 0 0;
+  border-radius: 210px 210px 0 0;
   background-color: #f8fafc;
 }
 
 .painel-gold {
+  position: relative;
   justify-self: end;
   margin-bottom: 1rem;
-  min-width: 110px;
-  padding: 0.7rem 1rem;
+  min-width: 142px;
+  height: 112px;
+  padding: 0.85rem 1.15rem;
   border: 2px solid #111111;
-  border-radius: 8px;
+  border-radius: 10px;
   background-color: #ffffff;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.15rem;
+  justify-content: center;
+  gap: 0.2rem;
+}
+
+.income-gold-box {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #16a34a;
 }
 
 .rotulo-gold {
-  font-size: 0.75rem;
+  font-size: 0.82rem;
   font-weight: 600;
   text-transform: uppercase;
   color: #475569;
 }
 
 .painel-gold strong {
-  font-size: 1.45rem;
+  font-size: 1.85rem;
   color: #111111;
 }
 
@@ -682,6 +873,9 @@ body.tema-escuro .card-central,
 body.tema-escuro .card-personagem,
 body.tema-escuro .carta-item,
 body.tema-escuro .circulo-lojista,
+body.tema-escuro .painel-combate-ticks,
+body.tema-escuro .painel-bau,
+body.tema-escuro .card-item-combate,
 body.tema-escuro .retangulo-arena,
 body.tema-escuro .item-tabuleiro,
 body.tema-escuro .caixa-bau,
@@ -694,9 +888,16 @@ body.tema-escuro .btn-secundario {
   border-color: #475569;
 }
 
-body.tema-escuro .slot-fundo {
+body.tema-escuro .card-oponente,
+body.tema-escuro .log-combate-ticks,
+body.tema-escuro .card-item-bau {
   background-color: #0f172a;
   border-color: #334155;
+  color: #e2e8f0;
+}
+
+body.tema-escuro .barra-cooldown-fill {
+  background-color: #f8fafc;
 }
 
 body.tema-escuro .circulo-lojista-vende,

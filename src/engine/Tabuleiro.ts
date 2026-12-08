@@ -1,4 +1,4 @@
-import { Item, TamanhoEspacos } from '../models/index.js';
+import { Item, Personagem, TamanhoEspacos } from '../models/index.js';
 
 export interface ItemNoTabuleiro {
   readonly instanciaId: string;
@@ -6,14 +6,19 @@ export interface ItemNoTabuleiro {
   posicaoInicio: number;
 }
 
+export interface ItemNoBau {
+  readonly instanciaId: string;
+  readonly item: Item;
+}
+
 /**
  * Gerencia o tabuleiro de itens do jogador (esquerda, meio e direita)
- * respeitando o tamanho em espaços (1, 2 ou 3) de cada arma/item e o inventário (Baú).
+ * respeitando o tamanho em espaços (1, 2 ou 3) de cada arma/item, além do Baú e venda.
  */
 export class Tabuleiro {
   private readonly _capacidadeEspacos: number;
   private _itens: ItemNoTabuleiro[];
-  private _inventarioBau: Item[];
+  private _inventarioBau: ItemNoBau[];
   private _contadorInstancia: number;
 
   constructor(capacidadeEspacos = 10) {
@@ -31,7 +36,7 @@ export class Tabuleiro {
     return [...this._itens].sort((a, b) => a.posicaoInicio - b.posicaoInicio);
   }
 
-  public get inventarioBau(): readonly Item[] {
+  public get inventarioBau(): readonly ItemNoBau[] {
     return [...this._inventarioBau];
   }
 
@@ -44,6 +49,74 @@ export class Tabuleiro {
   public limpar(): void {
     this._itens = [];
     this._inventarioBau = [];
+  }
+
+  /** Move um item do tabuleiro para o inventário do Baú. */
+  public moverParaBau(instanciaId: string): ItemNoBau | null {
+    const indice = this._itens.findIndex((entrada) => entrada.instanciaId === instanciaId);
+    if (indice === -1) return null;
+
+    const [removido] = this._itens.splice(indice, 1);
+    const entradaBau: ItemNoBau = {
+      instanciaId: removido.instanciaId,
+      item: removido.item,
+    };
+    this._inventarioBau.push(entradaBau);
+    return entradaBau;
+  }
+
+  /** Equipa um item guardado no Baú de volta para o primeiro espaço livre do tabuleiro. */
+  public equiparDoBau(instanciaId: string): ItemNoTabuleiro {
+    const indice = this._inventarioBau.findIndex((entrada) => entrada.instanciaId === instanciaId);
+    if (indice === -1) {
+      throw new Error('Item não encontrado no Baú.');
+    }
+
+    const alvo = this._inventarioBau[indice];
+    const pos = this.encontrarPosicaoLivre(alvo.item.tamanhoEspacos);
+    if (pos === null) {
+      throw new Error(
+        `Sem espaço livre no tabuleiro para equipar "${alvo.item.nome}" (${alvo.item.tamanhoEspacos} espaço(s)).`,
+      );
+    }
+
+    this._inventarioBau.splice(indice, 1);
+    const equipado: ItemNoTabuleiro = {
+      instanciaId: alvo.instanciaId,
+      item: alvo.item,
+      posicaoInicio: pos,
+    };
+    this._itens.push(equipado);
+    return equipado;
+  }
+
+  /** Calcula o valor de venda de um item (metade do custo, mínimo 1 de ouro). */
+  public static calcularValorVenda(item: Item): number {
+    return Math.max(1, Math.floor(item.custoOuro / 2));
+  }
+
+  /**
+   * Vende um item (esteja ele no tabuleiro ou no Baú), remove-o e credita
+   * o valor em ouro ao personagem.
+   */
+  public venderItem(instanciaId: string, personagem: Personagem): { item: Item; ouroGanho: number } | null {
+    const idxTab = this._itens.findIndex((entrada) => entrada.instanciaId === instanciaId);
+    if (idxTab !== -1) {
+      const [removido] = this._itens.splice(idxTab, 1);
+      const ouroGanho = Tabuleiro.calcularValorVenda(removido.item);
+      personagem.ganharOuro(ouroGanho);
+      return { item: removido.item, ouroGanho };
+    }
+
+    const idxBau = this._inventarioBau.findIndex((entrada) => entrada.instanciaId === instanciaId);
+    if (idxBau !== -1) {
+      const [removido] = this._inventarioBau.splice(idxBau, 1);
+      const ouroGanho = Tabuleiro.calcularValorVenda(removido.item);
+      personagem.ganharOuro(ouroGanho);
+      return { item: removido.item, ouroGanho };
+    }
+
+    return null;
   }
 
   /** Verifica se o intervalo `[inicio, inicio + tamanho - 1]` está livre no tabuleiro. */
