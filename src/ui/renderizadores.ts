@@ -3,30 +3,32 @@
  * barras de vida/escudo, badges de status (Veneno, Queimadura, Fúria),
  * trilho de medalhões circulares (Skills Passivas) e itens do oponente em combate.
  */
-import { Personagem, SkillPassiva } from '../models/index.js';
+import { Personagem, SkillPassiva, TOOLTIP_QUEIMADURA, TOOLTIP_VENENO } from '../models/index.js';
 import { EstadoItemTick } from '../engine/index.js';
 import { vincularTooltip } from './toasts.js';
 
-/** Renderiza badges vivos de Veneno, Queimadura e Fúria do personagem. */
+/** Renderiza badges vivos de Veneno (verde #22c55e), Queimadura (laranja #f97316) e Fúria com tooltips obrigatórios. */
 export function renderizarBadgesStatus(el: HTMLElement | null, p: Personagem): void {
   if (!el) return;
   el.innerHTML = '';
   if (p.veneno > 0) {
     const b = document.createElement('span');
-    b.className = 'badge-dot badge-veneno';
-    b.textContent = `☠ ${p.veneno}`;
+    b.className = 'badge-dot badge-veneno pulsando-dot';
+    b.textContent = `🧪 ${p.veneno} (-${p.veneno} HP/s)`;
+    vincularTooltip(b, `🧪 Veneno (${p.veneno} acúmulos)`, TOOLTIP_VENENO);
     el.appendChild(b);
   }
   if (p.queimadura > 0) {
     const b = document.createElement('span');
-    b.className = 'badge-dot badge-queimadura';
+    b.className = 'badge-dot badge-queimadura pulsando-dot';
     b.textContent = `🔥 ${p.queimadura}`;
+    vincularTooltip(b, `🔥 Queimadura (${p.queimadura} acúmulos)`, TOOLTIP_QUEIMADURA);
     el.appendChild(b);
   }
   if (p.furia > 0) {
     const b = document.createElement('span');
     b.className = 'badge-dot badge-furia';
-    b.textContent = `💢 +${p.furia}`;
+    b.textContent = `💢 +${p.furia} Fúria`;
     el.appendChild(b);
   }
 }

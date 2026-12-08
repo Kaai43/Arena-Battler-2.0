@@ -18,6 +18,8 @@ import {
   Raridade,
   SkillPassiva,
   SnapshotPersonagem,
+  TOOLTIP_QUEIMADURA,
+  TOOLTIP_VENENO,
   Vampiro,
 } from '../models/index.js';
 import {
@@ -169,7 +171,7 @@ let lojistaAberto: EncontroLojista | null = null;
 let ofertasLojistaAtual: OfertaItemLojista[] = [];
 let ofertasSkillsAtual: SkillPassiva[] = [];
 let instanciaSobCursor: string | null = null;
-let vitoriasSobrevivencia = 0;
+let dueloAtivo: ModoDuelo | null = null;
 
 // Combate por ticks
 let motorTicksAtual: MotorBatalhaTicks | null = null;
@@ -219,6 +221,7 @@ const resumoArena = document.getElementById('resumo-arena') as HTMLParagraphElem
 const badgeDia = document.getElementById('badge-dia') as HTMLSpanElement | null;
 const badgeRound = document.getElementById('badge-round') as HTMLSpanElement | null;
 const badgePrestigio = document.getElementById('badge-prestigio') as HTMLSpanElement | null;
+const badgeVitorias = document.getElementById('badge-vitorias') as HTMLSpanElement | null;
 const badgeIncome = document.getElementById('badge-income') as HTMLSpanElement | null;
 const btnVelocidade = document.getElementById('btn-velocidade') as HTMLButtonElement | null;
 const btnFantasmaIo = document.getElementById('btn-fantasma-io') as HTMLButtonElement | null;
@@ -269,6 +272,23 @@ const btnFecharFantasmas = document.getElementById('btn-fechar-fantasmas') as HT
 const textareaFantasma = document.getElementById('textarea-fantasma') as HTMLInputElement | null;
 const btnExportarFantasma = document.getElementById('btn-exportar-fantasma') as HTMLButtonElement | null;
 const btnImportarFantasma = document.getElementById('btn-importar-fantasma') as HTMLButtonElement | null;
+
+// Draft e Melhor de 3 (Modo Duelo) + Fim de Campanha
+const painelDraftDuelo = document.getElementById('painel-draft-duelo') as HTMLDivElement | null;
+const bannerTurnoDraft = document.getElementById('banner-turno-draft') as HTMLHeadingElement | null;
+const placarDueloMd3 = document.getElementById('placar-duelo-md3') as HTMLParagraphElement | null;
+const btnIniciarRoundDuelo = document.getElementById('btn-iniciar-round-duelo') as HTMLButtonElement | null;
+const gradeMesaDraft = document.getElementById('grade-mesa-draft') as HTMLDivElement | null;
+const areaAjusteRounds = document.getElementById('area-ajuste-rounds') as HTMLDivElement | null;
+const tituloDeckJ1 = document.getElementById('titulo-deck-j1') as HTMLHeadingElement | null;
+const tituloDeckJ2 = document.getElementById('titulo-deck-j2') as HTMLHeadingElement | null;
+const listaDeckJ1 = document.getElementById('lista-deck-j1') as HTMLDivElement | null;
+const listaDeckJ2 = document.getElementById('lista-deck-j2') as HTMLDivElement | null;
+
+const painelFimCampanha = document.getElementById('painel-fim-campanha') as HTMLDivElement | null;
+const tituloFimCampanha = document.getElementById('titulo-fim-campanha') as HTMLHeadingElement | null;
+const resumoFimCampanha = document.getElementById('resumo-fim-campanha') as HTMLParagraphElement | null;
+const btnNovaCampanha = document.getElementById('btn-nova-campanha') as HTMLButtonElement | null;
 
 // Metade inferior
 const trilhoSkillsJogador = document.getElementById('trilho-skills-jogador') as HTMLDivElement | null;
@@ -334,6 +354,8 @@ function mostrarPainelSuperior(ativo: HTMLElement | null): void {
     painelCombateTicks,
     painelBau,
     painelFantasmasIo,
+    painelDraftDuelo,
+    painelFimCampanha,
   ];
   for (const painel of paineis) {
     if (painel) painel.hidden = painel !== ativo;
@@ -564,10 +586,10 @@ function renderizarHUD(): void {
   }
   if (badgeDia) badgeDia.textContent = `Dia ${cicloDeDias.diaAtual}`;
   if (badgePrestigio) {
-    badgePrestigio.textContent =
-      modoSelecionado?.tipo === 'SOBREVIVENCIA'
-        ? `🏆 Vitórias: ${vitoriasSobrevivencia} (Rec: ${ModoSobrevivencia.obterRecordeLocal()})`
-        : `❤ ${cicloDeDias.prestigio} Prestígio`;
+    badgePrestigio.textContent = `❤️ Vida Geral: ${cicloDeDias.vidaGeral} / ${cicloDeDias.vidaGeralMaxima}`;
+  }
+  if (badgeVitorias) {
+    badgeVitorias.textContent = `🏆 Vitórias: ${cicloDeDias.vitorias} / ${cicloDeDias.metaVitorias}`;
   }
   if (badgeRound) {
     const tipo = cicloDeDias.obterTipoDeRound();
@@ -575,6 +597,16 @@ function renderizarHUD(): void {
     badgeRound.className = 'badge-ciclo';
     if (tipo === 'PVE') badgeRound.classList.add('round-pve');
     if (tipo === 'PVP') badgeRound.classList.add('round-pvp');
+  }
+
+  // Trava visual de segurança: proibido pular combate obrigatório (PvE Hora 3 ou PvP Hora 6)
+  if (btnPassarRodada) {
+    const travado = cicloDeDias.combatePendente && !dueloAtivo;
+    btnPassarRodada.disabled = travado;
+    btnPassarRodada.classList.toggle('btn-trava-combate', travado);
+    btnPassarRodada.textContent = travado
+      ? '🔒 Combate Obrigatório: Enfrente o oponente para avançar'
+      : 'Avançar Hora';
   }
 
   atualizarBarraVidaJogador();
@@ -760,8 +792,15 @@ function renderizarVitrineLojista(): void {
     return;
   }
 
+  const qtdAmigos = tabuleiroAtual.itens.filter((e) => e.item.possuiTag('Amigo')).length;
+
   for (const oferta of ofertasLojistaAtual) {
     const { item, precoFinal } = oferta;
+    const det = item.getDetalheEscalamento(jogadorAtual, {
+      qtdAmigos,
+      skills: tabuleiroAtual.skills,
+    });
+
     const card = document.createElement('article');
     card.className = `carta-item raridade-${item.raridade}`;
 
@@ -769,13 +808,38 @@ function renderizarVitrineLojista(): void {
     topo.className = 'carta-item-topo';
     topo.textContent = item.nome;
 
+    const destaque = document.createElement('div');
+    destaque.className = det.estaEscalado ? 'valor-escalado' : 'valor-base-tag';
+    destaque.textContent = det.etiquetaDestaque;
+
     const meio = document.createElement('p');
     meio.className = 'carta-item-meio';
-    meio.textContent = item.obterDescricao();
+    meio.textContent = `${item.obterDescricao()} • ${det.formulaDetalhada}`;
 
     const efeito = document.createElement('div');
     efeito.className = 'carta-item-efeito';
-    efeito.textContent = item.efeito;
+    const linhasEfeito = [item.efeito];
+    if (det.venenoAplicado) {
+      linhasEfeito.push(
+        `🧪 Aplica ${det.venenoAplicado.total} de Veneno (Base ${det.venenoAplicado.base} + Bônus ${det.venenoAplicado.bonus})`,
+      );
+    }
+    if (det.queimaduraAplicada) {
+      linhasEfeito.push(
+        `🔥 Aplica ${det.queimaduraAplicada.total} de Queimadura (Base ${det.queimaduraAplicada.base} + Bônus ${det.queimaduraAplicada.bonus})`,
+      );
+    }
+    efeito.textContent = linhasEfeito.join(' | ');
+
+    const extraTooltip = [
+      det.formulaDetalhada,
+      det.regraExplicativa,
+      det.venenoAplicado ? TOOLTIP_VENENO : '',
+      det.queimaduraAplicada ? TOOLTIP_QUEIMADURA : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    vincularTooltip(card, `${item.nome} (${item.raridade})`, extraTooltip);
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -783,7 +847,7 @@ function renderizarVitrineLojista(): void {
     btn.textContent = `Comprar (${precoFinal}g)`;
     btn.addEventListener('click', () => comprarItemDaVitrine(oferta));
 
-    card.append(topo, meio, efeito, btn);
+    card.append(topo, destaque, meio, efeito, btn);
     gradeItens.appendChild(card);
   }
 }
@@ -1039,16 +1103,31 @@ function criarElementoItemTabuleiro(
 ): HTMLElement {
   const tagEspecial = lojistaAberto?.tagEspecializada;
   const precoVenda = Tabuleiro.calcularValorVenda(entrada.item, tagEspecial);
+  const qtdAmigos = tabuleiroAtual.itens.filter((e) => e.item.possuiTag('Amigo')).length;
+  const det = entrada.item.getDetalheEscalamento(jogadorAtual, {
+    qtdAmigos,
+    skills: tabuleiroAtual.skills,
+  });
 
   const el = document.createElement('div');
   el.className = `item-tabuleiro tamanho-${entrada.item.tamanhoEspacos} raridade-${entrada.item.raridade}`;
   el.style.left = `${entrada.posicaoInicio * PASSO_SLOT_PX}px`;
 
-  vincularTooltip(
-    el,
-    `${entrada.item.nome} (${entrada.item.raridade})`,
-    `${entrada.item.obterDescricao()}\n${entrada.item.efeito}\n[E] ou arrastar para Vender (+${precoVenda}g)`,
-  );
+  const corpoTooltip = [
+    det.formulaDetalhada,
+    det.regraExplicativa,
+    det.venenoAplicado
+      ? `🧪 Aplica ${det.venenoAplicado.total} de Veneno (Base ${det.venenoAplicado.base} + Bônus ${det.venenoAplicado.bonus}) — ${TOOLTIP_VENENO}`
+      : '',
+    det.queimaduraAplicada
+      ? `🔥 Aplica ${det.queimaduraAplicada.total} de Queimadura (Base ${det.queimaduraAplicada.base} + Bônus ${det.queimaduraAplicada.bonus}) — ${TOOLTIP_QUEIMADURA}`
+      : '',
+    `[E] ou arrastar para Vender (+${precoVenda}g)`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  vincularTooltip(el, `${entrada.item.nome} (${entrada.item.raridade})`, corpoTooltip);
 
   const topoLinha = document.createElement('div');
   topoLinha.className = 'item-tab-topo-linha';
@@ -1064,11 +1143,8 @@ function criarElementoItemTabuleiro(
   topoLinha.append(nome, vendaTag);
 
   const meta = document.createElement('div');
-  meta.className = 'item-tab-meta';
-  meta.textContent =
-    entrada.item.recargaSegundos !== null
-      ? `${entrada.item.recargaSegundos}s • ${entrada.item.tamanhoEspacos} esp.`
-      : `Passivo • ${entrada.item.tamanhoEspacos} esp.`;
+  meta.className = det.estaEscalado ? 'valor-escalado' : 'item-tab-meta';
+  meta.textContent = det.etiquetaDestaque;
 
   const rodape = document.createElement('div');
   rodape.className = 'item-tab-rodape';
@@ -1368,7 +1444,14 @@ function iniciarCombatePorTicks(): void {
     }
 
     const delta = velocidadeCombate === 2 ? 0.2 : 0.1;
-    const res = motorTicksAtual.avancarTick(delta);
+    const res =
+      combateConfigAtual.ehDuelo1v1 && dueloAtivo
+        ? dueloAtivo.avancarTick(delta)
+        : motorTicksAtual.avancarTick(delta);
+    if (!res) {
+      pararLoopTicks();
+      return;
+    }
     atualizarUICombateTicks(res.itensJogador, res.itensInimigo);
     emitirFlutuantesDeCombate(res.flutuantes);
 
@@ -1399,15 +1482,38 @@ function finalizarPosCombate(vencedor: Personagem | null): void {
   if (!jogadorAtual || !combateConfigAtual || !cicloDeDias) return;
   const venceu = vencedor?.id === jogadorAtual.id;
 
-  if (combateConfigAtual.ehDuelo1v1) {
-    exibirToast(venceu ? `🏆 ${jogadorAtual.nome} venceu o Duelo 1v1!` : '💀 O oponente venceu o Duelo 1v1!');
-    if (btnIniciarCombate) btnIniciarCombate.hidden = true;
-    if (btnConcluirCombate) {
-      btnConcluirCombate.textContent = 'Voltar ao Cadastro de Duelo';
-      btnConcluirCombate.hidden = false;
+  // Modo Duelo (Melhor de 3)
+  if (combateConfigAtual.ehDuelo1v1 && dueloAtivo) {
+    const campeao = dueloAtivo.verificarVencedor();
+    if (campeao) {
+      exibirToast(
+        `🏆 ${campeao.nome} venceu o Duelo Melhor de 3 (${dueloAtivo.placarA} x ${dueloAtivo.placarB})!`,
+      );
+      if (btnIniciarCombate) btnIniciarCombate.hidden = true;
+      if (btnConcluirCombate) {
+        btnConcluirCombate.textContent = 'Voltar ao Cadastro de Duelo';
+        btnConcluirCombate.hidden = false;
+      }
+    } else {
+      exibirToast(
+        `Fim do Round! Placar: ${dueloAtivo.jogadorA.nome} ${dueloAtivo.placarA} x ${dueloAtivo.placarB} ${dueloAtivo.jogadorB.nome}.`,
+      );
+      if (btnIniciarCombate) btnIniciarCombate.hidden = true;
+      if (btnConcluirCombate) {
+        btnConcluirCombate.textContent = `Reordenar Cartas (Round ${dueloAtivo.roundMelhorDe3})`;
+        btnConcluirCombate.hidden = false;
+      }
     }
     return;
   }
+
+  // Modos 2 (Sobrevivência) e 3 (Arena de Fantasmas)
+  const contaComoPvP =
+    combateConfigAtual.ehFantasmaPvP || modoSelecionado?.tipo === 'SOBREVIVENCIA';
+  const resultadoCampanha = cicloDeDias.registrarResultadoCombate({
+    venceu,
+    ehPvP: contaComoPvP,
+  });
 
   if (venceu) {
     const ouro =
@@ -1440,29 +1546,239 @@ function finalizarPosCombate(vencedor: Personagem | null): void {
       );
     }
     if (modoSelecionado?.tipo === 'SOBREVIVENCIA') {
-      vitoriasSobrevivencia += 1;
-      ModoSobrevivencia.atualizarRecordeLocal(vitoriasSobrevivencia);
+      ModoSobrevivencia.atualizarRecordeLocal(cicloDeDias.vitorias);
       ModoSobrevivencia.registrarNoRankingLocal({
         nome: jogadorAtual.nome,
         classe: jogadorAtual.classe,
-        vitorias: vitoriasSobrevivencia,
+        vitorias: cicloDeDias.vitorias,
         dataIso: new Date().toISOString().slice(0, 10),
       });
     }
+  } else if (contaComoPvP) {
+    exibirToast(
+      `💀 Derrota no Dia ${cicloDeDias.diaAtual}! -${resultadoCampanha.perdaVidaGeral} de Vida Geral.`,
+      true,
+    );
   } else {
-    if (combateConfigAtual.ehFantasmaPvP) {
-      const perda = cicloDeDias.descontarPrestigioDerrota();
-      exibirToast(`💀 Derrota contra o Fantasma! -${perda} de Prestígio.`, true);
-    } else {
-      exibirToast('💀 Você foi derrotado neste combate.', true);
-    }
+    exibirToast('Derrota no PvE (você não perdeu Vida Geral, mas ficou sem recompensa).', true);
   }
 
   renderizarHUD();
+
+  // Condições de encerramento da campanha (10 Vitórias ou Vida Geral 0)
+  if (resultadoCampanha.estadoCampanha !== 'EM_ANDAMENTO') {
+    ModoSobrevivencia.registrarNoRankingLocal({
+      nome: jogadorAtual.nome,
+      classe: jogadorAtual.classe,
+      vitorias: cicloDeDias.vitorias,
+      dataIso: new Date().toISOString().slice(0, 10),
+    });
+    if (resultadoCampanha.estadoCampanha === 'VITORIA_SUPREMA') {
+      ModoArenaFantasmas.salvarFantasmaLocal(
+        jogadorAtual.toSnapshot(tabuleiroAtual.serializarItensParaFantasma()),
+      );
+      if (tituloFimCampanha) tituloFimCampanha.textContent = '🏆 Campeão do Bazar — 10 Vitórias!';
+      if (resumoFimCampanha) {
+        resumoFimCampanha.textContent = `${jogadorAtual.nome} (${jogadorAtual.classe}) alcançou ${cicloDeDias.vitorias}/10 vitórias no Dia ${cicloDeDias.diaAtual} com ${cicloDeDias.vidaGeral}/10 de Vida Geral! Build salva como Fantasma e registrada no Ranking.`;
+      }
+    } else {
+      if (tituloFimCampanha) {
+        tituloFimCampanha.textContent = `💀 Fim de Jogo — Sua Vida Geral chegou a 0 no Dia ${cicloDeDias.diaAtual}!`;
+      }
+      if (resumoFimCampanha) {
+        resumoFimCampanha.textContent = `${jogadorAtual.nome} (${jogadorAtual.classe}) encerrou a run com ${cicloDeDias.vitorias}/10 vitórias e ${tabuleiroAtual.itens.length} item(ns) no tabuleiro. Resultado salvo no Ranking.`;
+      }
+    }
+    mostrarPainelSuperior(painelFimCampanha);
+    return;
+  }
+
   if (btnIniciarCombate) btnIniciarCombate.hidden = true;
   if (btnConcluirCombate) {
     btnConcluirCombate.textContent = 'Continuar Jornada';
     btnConcluirCombate.hidden = false;
+  }
+}
+
+// ===========================================================================
+// Fluxo do Modo Duelo (Draft Alternado de 8 Cartas + Melhor de 3)
+// ===========================================================================
+
+function renderizarMesaDraftDuelo(): void {
+  if (!dueloAtivo) return;
+  mostrarPainelSuperior(painelDraftDuelo);
+
+  if (placarDueloMd3) {
+    placarDueloMd3.textContent = `Placar Melhor de 3: ${dueloAtivo.jogadorA.nome} ${dueloAtivo.placarA} x ${dueloAtivo.placarB} ${dueloAtivo.jogadorB.nome} • Round ${dueloAtivo.roundMelhorDe3}`;
+  }
+
+  if (dueloAtivo.faseAtual === 'DRAFT') {
+    const vez = dueloAtivo.turnoDraft;
+    const nomeVez = vez === 1 ? dueloAtivo.jogadorA.nome : dueloAtivo.jogadorB.nome;
+    const qtdAtual = vez === 1 ? dueloAtivo.cartasJogadorA.length : dueloAtivo.cartasJogadorB.length;
+    if (bannerTurnoDraft) {
+      bannerTurnoDraft.textContent = `Turno de Escolha: Jogador ${vez} — ${nomeVez} (${qtdAtual}/4 cartas)`;
+    }
+    if (btnIniciarRoundDuelo) btnIniciarRoundDuelo.hidden = true;
+    if (gradeMesaDraft) gradeMesaDraft.hidden = false;
+    if (areaAjusteRounds) areaAjusteRounds.hidden = true;
+
+    if (gradeMesaDraft) {
+      gradeMesaDraft.innerHTML = '';
+      for (const slot of dueloAtivo.mesaDraft) {
+        const card = document.createElement('article');
+        card.className = `carta-item raridade-${slot.item.raridade}`;
+        if (slot.escolhidaPor !== null) card.classList.add('carta-draft-escolhida');
+
+        const topo = document.createElement('h4');
+        topo.className = 'carta-item-topo';
+        topo.textContent = slot.item.nome;
+
+        const det = slot.item.getDetalheEscalamento(
+          vez === 1 ? dueloAtivo.jogadorA : dueloAtivo.jogadorB,
+        );
+        const val = document.createElement('div');
+        val.className = det.estaEscalado ? 'valor-escalado' : 'valor-base-tag';
+        val.textContent = det.etiquetaDestaque;
+
+        const desc = document.createElement('p');
+        desc.className = 'carta-item-meio';
+        desc.textContent = slot.item.efeito;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-comprar-item';
+        btn.disabled = slot.escolhidaPor !== null;
+        btn.textContent =
+          slot.escolhidaPor !== null
+            ? `Escolhida por J${slot.escolhidaPor}`
+            : `Escolher (Jogador ${vez})`;
+        btn.addEventListener('click', () => {
+          if (!dueloAtivo) return;
+          try {
+            dueloAtivo.escolherCartaDraft(slot.indiceMesa);
+            sincronizarTabuleiroDueloJ1();
+            renderizarMesaDraftDuelo();
+          } catch (erro) {
+            exibirToast(erro instanceof Error ? erro.message : 'Escolha inválida.', true);
+          }
+        });
+
+        card.append(topo, val, desc, btn);
+        gradeMesaDraft.appendChild(card);
+      }
+    }
+    return;
+  }
+
+  // Fase de Intervalo entre Rounds (reordenar 4 cartas esquerda/direita)
+  if (bannerTurnoDraft) {
+    bannerTurnoDraft.textContent = `Intervalo Tático — Ajuste a ordem das 4 cartas antes do Round ${dueloAtivo.roundMelhorDe3}`;
+  }
+  if (btnIniciarRoundDuelo) {
+    btnIniciarRoundDuelo.hidden = false;
+    btnIniciarRoundDuelo.textContent = `⚔ Iniciar Round ${dueloAtivo.roundMelhorDe3}`;
+  }
+  if (gradeMesaDraft) gradeMesaDraft.hidden = true;
+  if (areaAjusteRounds) areaAjusteRounds.hidden = false;
+
+  renderizarListaReordenacao(1, tituloDeckJ1, listaDeckJ1);
+  renderizarListaReordenacao(2, tituloDeckJ2, listaDeckJ2);
+}
+
+function renderizarListaReordenacao(
+  jogadorNum: 1 | 2,
+  tituloEl: HTMLElement | null,
+  listaEl: HTMLElement | null,
+): void {
+  if (!dueloAtivo || !listaEl) return;
+  const dono = jogadorNum === 1 ? dueloAtivo.jogadorA : dueloAtivo.jogadorB;
+  const cartas = jogadorNum === 1 ? dueloAtivo.cartasJogadorA : dueloAtivo.cartasJogadorB;
+  if (tituloEl) tituloEl.textContent = `Jogador ${jogadorNum}: ${dono.nome} (${cartas.length}/4)`;
+
+  listaEl.innerHTML = '';
+  cartas.forEach((item, idx) => {
+    const linha = document.createElement('div');
+    linha.className = 'item-reordenar-linha';
+    const nome = document.createElement('span');
+    nome.textContent = `${idx + 1}. ${item.nome}`;
+
+    const botoes = document.createElement('div');
+    botoes.className = 'acoes-topo';
+
+    const btnEsq = document.createElement('button');
+    btnEsq.type = 'button';
+    btnEsq.className = 'btn-secundario';
+    btnEsq.textContent = '⬅';
+    btnEsq.disabled = idx === 0;
+    btnEsq.addEventListener('click', () => {
+      dueloAtivo?.reordenarCarta(jogadorNum, idx, idx - 1);
+      sincronizarTabuleiroDueloJ1();
+      renderizarMesaDraftDuelo();
+    });
+
+    const btnDir = document.createElement('button');
+    btnDir.type = 'button';
+    btnDir.className = 'btn-secundario';
+    btnDir.textContent = '➡';
+    btnDir.disabled = idx === cartas.length - 1;
+    btnDir.addEventListener('click', () => {
+      dueloAtivo?.reordenarCarta(jogadorNum, idx, idx + 1);
+      sincronizarTabuleiroDueloJ1();
+      renderizarMesaDraftDuelo();
+    });
+
+    botoes.append(btnEsq, btnDir);
+    linha.append(nome, botoes);
+    listaEl.appendChild(linha);
+  });
+}
+
+function sincronizarTabuleiroDueloJ1(): void {
+  if (!dueloAtivo) return;
+  tabuleiroAtual = new Tabuleiro(10);
+  for (const item of dueloAtivo.cartasJogadorA) {
+    try {
+      tabuleiroAtual.adquirirItem(item, true);
+    } catch {
+      // ignora excesso
+    }
+  }
+  renderizarTabuleiro();
+}
+
+function iniciarRoundAtualDoDuelo(): void {
+  if (!dueloAtivo) return;
+  try {
+    dueloAtivo.iniciarBatalha();
+    const motor = dueloAtivo.motorTicks;
+    if (!motor) return;
+    motorTicksAtual = motor;
+    combateConfigAtual = {
+      titulo: `⚔ Duelo Melhor de 3 — Round ${dueloAtivo.roundMelhorDe3} (${dueloAtivo.placarA} x ${dueloAtivo.placarB})`,
+      raridadeRecompensa: 'Ouro',
+      recompensaOuro: 0,
+      concedeSkill: false,
+      ehFantasmaPvP: false,
+      ehDuelo1v1: true,
+      skillsInimigo: [],
+    };
+    if (tituloCombate) tituloCombate.textContent = combateConfigAtual.titulo;
+    if (nomeOponente) {
+      nomeOponente.textContent = `${dueloAtivo.jogadorB.nome} (${dueloAtivo.jogadorB.classe})`;
+    }
+    if (btnIniciarCombate) {
+      btnIniciarCombate.hidden = false;
+      btnIniciarCombate.disabled = false;
+    }
+    if (btnConcluirCombate) btnConcluirCombate.hidden = true;
+    if (logCombateTicks) {
+      logCombateTicks.innerHTML = '<li>Clique em "⚔ Iniciar Combate" para iniciar este round!</li>';
+    }
+    atualizarUICombateTicks(motor.itensJogador, motor.itensInimigo);
+    mostrarPainelSuperior(painelCombateTicks);
+  } catch (erro) {
+    exibirToast(erro instanceof Error ? erro.message : 'Erro ao iniciar round do duelo.', true);
   }
 }
 
@@ -1480,7 +1796,7 @@ function iniciarPartidaNaArena(
   classeAtual = classe;
   cicloDeDias = new CicloDeDias(5, personagem.rendaDiaria, 6);
   tabuleiroAtual = new Tabuleiro(10);
-  vitoriasSobrevivencia = 0;
+  dueloAtivo = null;
 
   // Concede 1 Skill Passiva inicial da classe/sorteada para o jogador já ver o medalhão!
   const skillInicial = CatalogoSkills.sortearSkills(1)[0];
@@ -1504,35 +1820,47 @@ function iniciarPartidaNaArena(
 function avancarHoraAtual(): void {
   if (!jogadorAtual || !cicloDeDias || combateEmAndamento) return;
 
-  if (combateConfigAtual?.ehDuelo1v1) {
+  if (combateConfigAtual?.ehDuelo1v1 && dueloAtivo) {
     combateConfigAtual = null;
-    mostrarTela(telaCadastroDuelo);
+    if (dueloAtivo.faseAtual === 'ENCERRADO') {
+      dueloAtivo = null;
+      mostrarTela(telaCadastroDuelo);
+    } else {
+      renderizarMesaDraftDuelo();
+    }
     return;
   }
 
-  if (modoSelecionado?.tipo === 'SOBREVIVENCIA') {
-    jogadorAtual.recuperarVidaParcial(0.25);
-  } else {
-    jogadorAtual.restaurarVidaTotal();
-  }
+  try {
+    if (modoSelecionado?.tipo === 'SOBREVIVENCIA') {
+      jogadorAtual.recuperarVidaParcial(0.25);
+    } else {
+      jogadorAtual.restaurarVidaTotal();
+    }
 
-  const res = cicloDeDias.avancarHora(jogadorAtual, tabuleiroAtual.skills);
-  if (res.virouDia && res.resumoViradaDia) {
-    animarDeltaOuro(res.resumoViradaDia.totalGanho);
-    const jurosTxt =
-      res.resumoViradaDia.jurosExtras > 0
-        ? ` (+${res.resumoViradaDia.jurosExtras}g juros)`
-        : '';
+    const res = cicloDeDias.avancarHora(jogadorAtual, tabuleiroAtual.skills);
+    if (res.virouDia && res.resumoViradaDia) {
+      animarDeltaOuro(res.resumoViradaDia.totalGanho);
+      const jurosTxt =
+        res.resumoViradaDia.jurosExtras > 0
+          ? ` (+${res.resumoViradaDia.jurosExtras}g juros)`
+          : '';
+      exibirToast(
+        `☀ Novo Dia ${res.diaAtual}! Renda Diária: +${res.resumoViradaDia.rendaBase}g${jurosTxt}.`,
+      );
+    }
+
+    encontrosDaHora = GeradorDeEncontros.gerarTresCartasDaHora(res.horaAtual, res.periodo);
+    combateConfigAtual = null;
+    renderizarHUD();
+    renderizarTabuleiro();
+    mostrarEncontrosDaHora();
+  } catch (erro) {
     exibirToast(
-      `☀ Novo Dia ${res.diaAtual}! Renda Diária: +${res.resumoViradaDia.rendaBase}g${jurosTxt}.`,
+      erro instanceof Error ? erro.message : 'Combate obrigatório pendente!',
+      true,
     );
   }
-
-  encontrosDaHora = GeradorDeEncontros.gerarTresCartasDaHora(res.horaAtual, res.periodo);
-  combateConfigAtual = null;
-  renderizarHUD();
-  renderizarTabuleiro();
-  mostrarEncontrosDaHora();
 }
 
 function voltarParaMenuModos(): void {
@@ -1634,9 +1962,11 @@ btnIniciarDuelo1v1?.addEventListener('click', () => {
       lutadorA.restaurarVidaTotal();
       lutadorB.restaurarVidaTotal();
 
-      // Valida usando a classe de domínio ModoDuelo (lança BatalhaInvalidaError se iguais)
-      const validadorDuelo = new ModoDuelo(lutadorA, lutadorB);
-      validadorDuelo.iniciarBatalha();
+      // Inicia o novo ModoDuelo com Draft Alternado de 8 cartas + Melhor de 3
+      const novoDuelo = new ModoDuelo(lutadorA, lutadorB);
+      const oitoCartas = catalogoItens.sortearItens(8);
+      novoDuelo.iniciarDraft(oitoCartas);
+      dueloAtivo = novoDuelo;
 
       const classeA = classeTextoParaEnum(lutadorA.classe);
       jogadorAtual = lutadorA;
@@ -1644,26 +1974,11 @@ btnIniciarDuelo1v1?.addEventListener('click', () => {
       cicloDeDias = new CicloDeDias(5, 5, 6);
       tabuleiroAtual = new Tabuleiro(10);
 
-      for (const item of catalogoItens.sortearItens(3, MAPA_CLASSE_ITEM[classeA])) {
-        tabuleiroAtual.adquirirItem(item, false);
-      }
-      const skillA = CatalogoSkills.sortearSkills(1)[0];
-      if (skillA) tabuleiroAtual.adicionarOuPromoverSkill(skillA, lutadorA);
-
-      if (tituloArena) tituloArena.textContent = 'Modo Duelo 1v1';
+      if (tituloArena) tituloArena.textContent = 'Modo Duelo — Draft & Melhor de 3';
       renderizarHUD();
       renderizarTabuleiro();
       mostrarTela(telaArena);
-
-      prepararCombateDireto(lutadorB, {
-        titulo: `⚔ Duelo 1v1: ${lutadorA.nome} vs ${lutadorB.nome}`,
-        raridadeRecompensa: 'Ouro',
-        recompensaOuro: 0,
-        concedeSkill: false,
-        ehFantasmaPvP: false,
-        ehDuelo1v1: true,
-        skillsInimigo: CatalogoSkills.sortearSkills(1),
-      });
+      renderizarMesaDraftDuelo();
     } catch (erro) {
       exibirToast(erro instanceof Error ? erro.message : 'Erro ao iniciar duelo.', true);
     }
@@ -1709,6 +2024,8 @@ btnFecharEvento?.addEventListener('click', avancarHoraAtual);
 btnPassarRodada?.addEventListener('click', avancarHoraAtual);
 btnIniciarCombate?.addEventListener('click', iniciarCombatePorTicks);
 btnConcluirCombate?.addEventListener('click', avancarHoraAtual);
+btnIniciarRoundDuelo?.addEventListener('click', iniciarRoundAtualDoDuelo);
+btnNovaCampanha?.addEventListener('click', voltarParaMenuModos);
 
 btnVelocidade?.addEventListener('click', () => {
   velocidadeCombate = velocidadeCombate === 1 ? 2 : 1;

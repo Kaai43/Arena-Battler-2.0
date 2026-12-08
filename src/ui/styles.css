@@ -699,13 +699,73 @@ body.tema-escuro .toast-msg.toast-erro {
 }
 
 .badge-veneno {
-  background: #15803d;
+  background: #22c55e;
+  color: #052e16;
+  cursor: help;
 }
 .badge-queimadura {
-  background: #ea580c;
+  background: #f97316;
+  color: #ffffff;
+  cursor: help;
 }
 .badge-furia {
   background: #b91c1c;
+}
+.badge-dot.pulsando-dot {
+  animation: pulsarSkill 420ms ease-out;
+}
+
+.valor-escalado {
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #16a34a;
+}
+
+body.periodo-noite .valor-escalado,
+body.tema-escuro .valor-escalado {
+  color: #facc15;
+}
+
+.valor-base-tag {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.grade-draft-8 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.carta-draft-escolhida {
+  opacity: 0.55;
+  border-style: dashed !important;
+}
+
+.lista-reordenar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.item-reordenar-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface-alt);
+  font-size: 0.84rem;
+}
+
+.btn-trava-combate {
+  background-color: #991b1b !important;
+  color: #ffffff !important;
+  opacity: 0.85 !important;
 }
 
 .barra-vida-wrap {
