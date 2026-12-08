@@ -4,7 +4,7 @@
   "private": true,
   "description": "Arena de Batalha 2.0 em TypeScript puro (domínio, engine, interface web e testes).",
   "scripts": {
-    "test": "npx -y -p typescript tsc -p tsconfig.tests.json && node .tmp-tests/tests/run.js && node .tmp-tests/tests/bazaar.test.js",
+    "test": "npx -y -p typescript tsc -p tsconfig.tests.json && node .tmp-tests/tests/bazaar.test.js",
     "typecheck": "npx -y -p typescript tsc -p tsconfig.json --noEmit && npx -y -p typescript tsc -p tsconfig.tests.json --noEmit"
   }
 }

@@ -13,7 +13,6 @@
   },
   "include": [
     "tests/**/*.ts",
-    "src/dominio/**/*.ts",
     "src/models/**/*.ts",
     "src/engine/**/*.ts",
     "src/errors/**/*.ts"

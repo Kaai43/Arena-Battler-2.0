@@ -1,4 +1,5 @@
 import { JogadorDerrotadoError, MunicaoInsuficienteError } from '../errors/index.js';
+import { CONFIG_ARENA } from './Config.js';
 import { Personagem } from './Personagem.js';
 
 export type TipoPocao = 'VENENO' | 'QUEIMADURA';
@@ -9,15 +10,16 @@ export class Alquimista extends Personagem {
   private _municaoMaxima: number;
 
   constructor(id: string, nome: string) {
+    const cfg = CONFIG_ARENA.classes.Alquimista;
     super(id, nome, {
-      vidaMaxima: 100,
-      ataque: 12,
-      defesa: 5,
-      aceleracao: 16,
-      escudo: 4,
-      ouro: 5,
+      vidaMaxima: cfg.vidaMaxima,
+      ataque: cfg.ataque,
+      defesa: cfg.defesa,
+      aceleracao: cfg.aceleracao,
+      escudo: cfg.escudo,
+      ouro: CONFIG_ARENA.economia.ouroInicial,
     });
-    this._municaoMaxima = 4;
+    this._municaoMaxima = cfg.municaoMaxima;
     this._municao = this._municaoMaxima;
   }
 

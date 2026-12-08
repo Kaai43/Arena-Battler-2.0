@@ -1,3 +1,4 @@
+export { CONFIG_ARENA } from './Config.js';
 export { Carta } from './Carta.js';
 export type { BonusCarta, OpcoesCarta } from './Carta.js';
 export { SkillPassiva } from './SkillPassiva.js';
@@ -23,6 +24,7 @@ export { Arqueiro } from './Arqueiro.js';
 export { Alquimista } from './Alquimista.js';
 export type { TipoPocao } from './Alquimista.js';
 export { Invocador } from './Invocador.js';
+export type { CriaturaAuxiliar } from './Invocador.js';
 export { Vampiro } from './Vampiro.js';
 export {
   InimigoPvE,
