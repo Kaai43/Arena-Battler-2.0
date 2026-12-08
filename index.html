@@ -24,54 +24,57 @@
       </header>
 
       <main class="conteudo-principal">
-        <section class="hero" aria-labelledby="titulo-jogo">
-          <h1 id="titulo-jogo" class="titulo-jogo">Arena de Batalha 2.0</h1>
-          <p class="subtitulo-jogo">
-            Escolha sua jornada e conheça os arquétipos clássicos que aguardam o combate.
-          </p>
-        </section>
-
         <div id="erro-ui" class="alerta-erro" role="alert" hidden></div>
 
-        <section class="menu-card" aria-labelledby="titulo-menu">
-          <h2 id="titulo-menu" class="secao-titulo">Menu Principal</h2>
-          <div class="menu-acoes">
-            <button
-              type="button"
-              class="btn-menu"
-              data-modo-menu="1 - Modo Duelo 1v1"
-              data-href-duelo
-            >
-              1 - Modo Duelo 1v1 (integrado)
-            </button>
-            <button
-              type="button"
-              class="btn-menu"
-              data-modo-menu="2 - Modo Dungeon"
-            >
-              2 - Modo Dungeon
-            </button>
-            <button
-              type="button"
-              class="btn-menu"
-              data-modo-menu="3 - Modo Automático"
-            >
-              3 - Modo Automático
-            </button>
-          </div>
-          <p
-            id="aviso-modo"
-            class="aviso-modo"
-            role="status"
-            aria-live="polite"
-            hidden
-          ></p>
-        </section>
+        <div id="menu-inicial" class="menu-inicial">
+          <section class="hero" aria-labelledby="titulo-jogo">
+            <h1 id="titulo-jogo" class="titulo-jogo">Arena de Batalha 2.0</h1>
+            <p class="subtitulo-jogo">
+              Escolha sua jornada e conheça os arquétipos clássicos que aguardam o combate.
+            </p>
+          </section>
 
-        <section class="classes-secao" aria-labelledby="titulo-classes">
-          <h2 id="titulo-classes" class="secao-titulo">Classes Disponíveis</h2>
-          <div id="lista-classes" class="classes-grid"></div>
-        </section>
+          <section class="menu-card" aria-labelledby="titulo-menu">
+            <h2 id="titulo-menu" class="secao-titulo">Menu Principal</h2>
+            <div class="menu-acoes">
+              <button
+                type="button"
+                class="btn-menu"
+                data-modo-menu="1 - Modo Duelo 1v1"
+              >
+                1 - Modo Duelo 1v1
+              </button>
+              <button
+                type="button"
+                class="btn-menu"
+                data-modo-menu="2 - Modo Dungeon"
+              >
+                2 - Modo Dungeon
+              </button>
+              <button
+                type="button"
+                class="btn-menu"
+                data-modo-menu="3 - Modo Automático"
+              >
+                3 - Modo Automático
+              </button>
+            </div>
+            <p
+              id="aviso-modo"
+              class="aviso-modo"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></p>
+          </section>
+
+          <section class="classes-secao" aria-labelledby="titulo-classes">
+            <h2 id="titulo-classes" class="secao-titulo">Classes Disponíveis</h2>
+            <div id="lista-classes" class="classes-grid"></div>
+          </section>
+        </div>
+
+        <div id="tela-ativa" class="tela-ativa" hidden></div>
       </main>
     </div>
   </body>

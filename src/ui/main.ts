@@ -6,6 +6,8 @@ import {
   Mago,
   Paladino,
 } from "../domain/classes/index.js";
+import { BatalhaView } from "./battle/BatalhaView.js";
+import { DungeonView } from "./dungeon/DungeonView.js";
 import { inicializarTema } from "./theme.js";
 
 function criarInstanciasClassesDisponiveis(): Personagem[] {
@@ -54,15 +56,16 @@ function criarCardPersonagem(personagem: Personagem): HTMLElement {
   titulo.className = "classe-nome";
   titulo.textContent = personagem.classe;
 
+  const resumoHabilidade = personagem.obterResumoHabilidade();
   const badgeHabilidade = document.createElement("span");
   badgeHabilidade.className = "classe-habilidade";
-  badgeHabilidade.textContent = `${personagem.nomeHabilidadeEspecial} (${personagem.custoHabilidadeEspecial} EN)`;
+  badgeHabilidade.textContent = `${resumoHabilidade.nome} (${resumoHabilidade.custo} EN)`;
 
   cabecalho.append(titulo, badgeHabilidade);
 
   const descricao = document.createElement("p");
   descricao.className = "classe-descricao";
-  descricao.textContent = personagem.descricao;
+  descricao.textContent = `${personagem.descricao} Habilidade: ${resumoHabilidade.descricao}`;
 
   const listaAtributos = document.createElement("ul");
   listaAtributos.className = "classe-atributos";
@@ -80,20 +83,64 @@ function criarCardPersonagem(personagem: Personagem): HTMLElement {
 function configurarMenuPrincipal(): void {
   const botoesModo = document.querySelectorAll<HTMLButtonElement>("[data-modo-menu]");
   const avisoModo = document.getElementById("aviso-modo");
+  const menuInicial = document.getElementById("menu-inicial");
+  const telaAtiva = document.getElementById("tela-ativa");
 
-  if (!avisoModo) {
+  if (!avisoModo || !menuInicial || !telaAtiva) {
     return;
   }
 
+  let dungeonView: DungeonView | null = null;
+  let batalhaView: BatalhaView | null = null;
+
+  const voltarAoMenu = (): void => {
+    dungeonView?.desmontar();
+    batalhaView?.desmontar();
+    telaAtiva.replaceChildren();
+    telaAtiva.hidden = true;
+    menuInicial.hidden = false;
+  };
+
+  const abrirTelaAtiva = (): void => {
+    const erroUi = document.getElementById("erro-ui");
+    if (erroUi) {
+      erroUi.hidden = true;
+      erroUi.textContent = "";
+    }
+    avisoModo.hidden = true;
+    menuInicial.hidden = true;
+    telaAtiva.hidden = false;
+  };
+
   botoesModo.forEach((botao) => {
     botao.addEventListener("click", () => {
-      if (botao.hasAttribute("data-href-duelo")) {
-        window.location.href = "./duelo.html";
-        return;
+      try {
+        const nomeModo = botao.dataset.modoMenu ?? "Este modo";
+
+        if (nomeModo.startsWith("1 -")) {
+          abrirTelaAtiva();
+          batalhaView = new BatalhaView(telaAtiva, voltarAoMenu);
+          batalhaView.montarSelecaoClasse();
+          return;
+        }
+
+        if (nomeModo.startsWith("2 -")) {
+          abrirTelaAtiva();
+          dungeonView = new DungeonView(telaAtiva, voltarAoMenu);
+          dungeonView.montar();
+          return;
+        }
+
+        avisoModo.textContent = `${nomeModo}: Em desenvolvimento — disponível em breve.`;
+        avisoModo.hidden = false;
+      } catch (erro: unknown) {
+        voltarAoMenu();
+        const mensagem =
+          erro instanceof Error
+            ? `Erro ao abrir modo de jogo: ${erro.message}`
+            : "Erro inesperado ao abrir modo de jogo.";
+        exibirErroVisual(mensagem);
       }
-      const nomeModo = botao.dataset.modoMenu ?? "Este modo";
-      avisoModo.textContent = `${nomeModo}: Em desenvolvimento — disponível em breve.`;
-      avisoModo.hidden = false;
     });
   });
 }

@@ -13,6 +13,10 @@
   --erro-bg: #f6dfd8;
   --erro-borda: #a85838;
   --erro-texto: #6e2414;
+  --vida-cor: #2e8b57;
+  --energia-cor: #2b6cb0;
+  --mira-cor: #c53030;
+  --mira-travada: #2e8b57;
   --sombra-card: 0 6px 20px rgba(44, 38, 33, 0.08);
 }
 
@@ -30,6 +34,10 @@
   --erro-bg: #361e1d;
   --erro-borda: #d96b52;
   --erro-texto: #ffd7ce;
+  --vida-cor: #38a169;
+  --energia-cor: #4299e1;
+  --mira-cor: #f56565;
+  --mira-travada: #48bb78;
   --sombra-card: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
@@ -49,8 +57,28 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+/* Fundo sempre preto absoluto na tela da Dungeon, independente do tema selecionado */
+body.em-dungeon {
+  background-color: #000000;
+  color: #ffffff;
+}
+
+body.em-dungeon .topo-barra {
+  border-bottom-color: #2a2a2a;
+}
+
+body.em-dungeon .marca-subtitulo {
+  color: #b5b5b5;
+}
+
+body.em-dungeon .btn-tema {
+  background-color: #111111;
+  color: #ffffff;
+  border-color: #444444;
+}
+
 .arena-shell {
-  max-width: 980px;
+  max-width: 1020px;
   margin: 0 auto;
   padding: 1.5rem 1.25rem 3rem;
 }
@@ -72,11 +100,13 @@ body {
   color: var(--texto-secundario);
 }
 
-.btn-tema {
+.btn-tema,
+.btn-secundario,
+.btn-velocidade {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  padding: 0.5rem 0.9rem;
+  padding: 0.5rem 0.95rem;
   border: 1px solid var(--borda-sutil);
   border-radius: 999px;
   background-color: var(--bg-card);
@@ -84,16 +114,28 @@ body {
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.2s ease, transform 0.15s ease;
+  transition: border-color 0.2s ease, transform 0.15s ease, background-color 0.2s ease;
 }
 
-.btn-tema:hover {
+.btn-tema:hover,
+.btn-secundario:hover,
+.btn-velocidade:hover {
   border-color: var(--acento-primario);
   transform: translateY(-1px);
 }
 
+.btn-velocidade[aria-pressed="true"] {
+  background-color: var(--acento-primario);
+  color: var(--acento-texto-botao);
+  border-color: var(--acento-secundario);
+}
+
 .btn-tema:focus-visible,
-.btn-menu:focus-visible {
+.btn-menu:focus-visible,
+.btn-secundario:focus-visible,
+.btn-velocidade:focus-visible,
+.btn-acao:focus-visible,
+.btn-dungeon-voltar:focus-visible {
   outline: 2px solid var(--acento-primario);
   outline-offset: 2px;
 }
@@ -108,8 +150,14 @@ body {
 .conteudo-principal {
   display: flex;
   flex-direction: column;
+  gap: 1.75rem;
+  margin-top: 1.75rem;
+}
+
+.menu-inicial {
+  display: flex;
+  flex-direction: column;
   gap: 2rem;
-  margin-top: 2rem;
 }
 
 .hero {
@@ -163,13 +211,13 @@ body {
 }
 
 .btn-menu {
-  min-width: 220px;
-  padding: 0.85rem 1.35rem;
+  min-width: 210px;
+  padding: 0.85rem 1.3rem;
   border: 1px solid var(--acento-secundario);
   border-radius: 10px;
   background-color: var(--acento-primario);
   color: var(--acento-texto-botao);
-  font-size: 1rem;
+  font-size: 0.98rem;
   font-weight: 700;
   cursor: pointer;
   transition: background-color 0.2s ease, transform 0.15s ease;
@@ -182,7 +230,7 @@ body {
 
 .aviso-modo {
   margin: 1rem auto 0;
-  max-width: 500px;
+  max-width: 520px;
   padding: 0.65rem 1rem;
   border-radius: 8px;
   border: 1px solid var(--borda-sutil);
@@ -248,6 +296,13 @@ body {
   flex: 1;
 }
 
+.selecao-atributos-linha {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texto-principal);
+}
+
 .classe-atributos {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -274,6 +329,395 @@ body {
 
 .atributo-valor {
   color: var(--texto-principal);
+}
+
+/* ==================== MODO DUNGEON ==================== */
+.dungeon-tela {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.5rem 0 2rem;
+  background-color: #000000;
+  color: #ffffff;
+}
+
+.dungeon-topo {
+  width: 100%;
+  max-width: 560px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dungeon-titulo {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.3rem;
+  color: #ffffff;
+}
+
+.btn-dungeon-voltar {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid #ffffff;
+  border-radius: 8px;
+  background-color: #000000;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-dungeon-voltar:hover {
+  background-color: #1c1c1c;
+}
+
+.dungeon-palco {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.dungeon-canvas {
+  display: block;
+  width: min(560px, 100%);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  background-color: #000000;
+  border: 3px solid #ffffff;
+}
+
+.dungeon-dica {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #cccccc;
+  text-align: center;
+}
+
+/* ==================== MODO BATALHA ==================== */
+.batalha-selecao,
+.arena-batalha {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.batalha-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.batalha-topo .secao-titulo {
+  margin: 0;
+}
+
+.batalha-controles-topo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.batalha-palco {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  align-items: center;
+  min-height: 290px;
+  padding: 1.75rem;
+  border-radius: 16px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--borda-sutil);
+  box-shadow: var(--sombra-card);
+  overflow: hidden;
+  user-select: none;
+}
+
+.lado-jogador,
+.lado-inimigos {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  z-index: 1;
+}
+
+.combatente-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background-color: var(--bg-elevado);
+  border: 2px solid var(--borda-sutil);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.2s ease, transform 0.15s ease;
+}
+
+.combatente-jogador {
+  cursor: grab;
+  touch-action: none;
+}
+
+.combatente-jogador:active {
+  cursor: grabbing;
+}
+
+.combatente-card.alvo-travado {
+  border-color: var(--mira-travada);
+  box-shadow: 0 0 0 3px rgba(46, 139, 87, 0.28);
+}
+
+.combatente-card.combatente-derrotado {
+  opacity: 0.45;
+  filter: grayscale(0.75);
+}
+
+@keyframes pulso-impacto {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.combatente-card.impacto-ativo {
+  animation: pulso-impacto 0.3s ease;
+}
+
+.batalha-palco[data-velocidade="2"] .combatente-card.impacto-ativo {
+  animation-duration: 0.15s;
+}
+
+.sprite-personagem {
+  flex: 0 0 58px;
+  height: 58px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1rem;
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.sprite-guerreiro {
+  background-color: #b84a39;
+}
+
+.sprite-mago {
+  background-color: #5b4b8a;
+}
+
+.sprite-arqueiro {
+  background-color: #2f7d4c;
+}
+
+.sprite-paladino {
+  background-color: #c28e2d;
+}
+
+.sprite-clerigo {
+  background-color: #3b7a9e;
+}
+
+.combatente-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.combatente-nome {
+  font-size: 1rem;
+  color: var(--texto-principal);
+}
+
+.combatente-classe {
+  font-size: 0.78rem;
+  color: var(--texto-secundario);
+}
+
+.barra-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.barra-texto {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+.barra-trilho {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background-color: rgba(0, 0, 0, 0.14);
+  overflow: hidden;
+}
+
+.barra-preenchimento {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.batalha-palco[data-velocidade="2"] .barra-preenchimento {
+  transition-duration: 0.12s;
+}
+
+.barra-vida {
+  background-color: var(--vida-cor);
+}
+
+.barra-energia {
+  background-color: var(--energia-cor);
+}
+
+.mira-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.mira-linha {
+  stroke: var(--mira-cor);
+  stroke-width: 3;
+  stroke-dasharray: 8 6;
+  stroke-linecap: round;
+}
+
+.mira-anel {
+  fill: rgba(197, 48, 48, 0.16);
+  stroke: var(--mira-cor);
+  stroke-width: 3;
+}
+
+.mira-anel.travado {
+  fill: rgba(46, 139, 87, 0.2);
+  stroke: var(--mira-travada);
+}
+
+.painel-acoes,
+.painel-log {
+  background-color: var(--bg-card);
+  border: 1px solid var(--borda-sutil);
+  border-radius: 14px;
+  padding: 1.15rem;
+}
+
+.acoes-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.btn-acao {
+  padding: 0.7rem 1.1rem;
+  border-radius: 10px;
+  border: 2px solid var(--borda-sutil);
+  background-color: var(--bg-elevado);
+  color: var(--texto-principal);
+  font-size: 0.92rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-acao.ativo {
+  background-color: var(--acento-primario);
+  color: var(--acento-texto-botao);
+  border-color: var(--acento-secundario);
+}
+
+.dica-mira {
+  margin: 0.75rem 0 0;
+  font-size: 0.88rem;
+  color: var(--texto-secundario);
+}
+
+.log-titulo {
+  margin: 0 0 0.65rem;
+  font-size: 1rem;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.log-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  color: var(--texto-secundario);
+}
+
+.log-lista li {
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  background-color: var(--bg-elevado);
+}
+
+.banner-fim-batalha {
+  padding: 1.25rem;
+  border-radius: 14px;
+  border: 2px solid var(--acento-primario);
+  background-color: var(--bg-card);
+  text-align: center;
+}
+
+.banner-fim-batalha h3 {
+  margin: 0 0 0.35rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.4rem;
+}
+
+.banner-fim-batalha p {
+  margin: 0 0 1rem;
+  color: var(--texto-secundario);
+}
+
+.banner-vitoria {
+  border-color: var(--vida-cor);
+}
+
+.banner-derrota {
+  border-color: var(--erro-borda);
+}
+
+.banner-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .batalha-palco {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+    padding: 1rem;
+  }
 }
 
 @media (max-width: 560px) {
