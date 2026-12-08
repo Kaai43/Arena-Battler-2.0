@@ -41,30 +41,30 @@ Nada além disso, salvo se o usuário pedir explicação.
 - **Prazo/entrega:** repositório GitHub + aplicação publicada + README + diagrama de classes + tags `baseline` e `v1.0.0`.
 - **Uso de IA:** permitido e incentivado, de forma incremental (nunca gerar a aplicação toda de uma vez).
 
-### Estrutura de pastas (manter os nomes atuais)
+### Estrutura de pastas (nova estrutura aprovada)
 ```
-1 - Design/               -> HTML, CSS, assets, telas e identidade visual
-2 - Jogadores/nucleo/     -> Personagem, Habilidade, EfeitoDeStatus, Equipe, Tipos, Config
-2 - Jogadores/personagens/-> Guerreiro, Mago, Arqueiro, Curandeiro, Clerigo, Barbaro, Paladino + registro/fábrica
-2 - Jogadores/progressao/ -> ProgressoDoJogador (XP, níveis, desbloqueios)
-2 - Jogadores/demo.ts     -> script manual de cenários (~1000 linhas, NÃO ler inteiro)
-3 - Mecanicas/            -> batalha, modos, exceções, classe Jogo (a implementar)
-tests/                    -> testes automatizados em TypeScript (a criar)
+interface/                -> HTML, CSS, tema, assets e telas
+personagens/nucleo/       -> Personagem, Habilidade, EfeitoDeStatus, Equipe, Tipos, Config
+personagens/classes/      -> Bárbaro, Paladino, Arqueiro, Alquimista, Invocador, Vampiro + registro/fábrica
+personagens/progressao/   -> ProgressoDoJogador (XP, níveis, desbloqueios)
+personagens/demo.ts       -> script manual de cenários (NÃO ler inteiro)
+gameplay/                 -> Jogo, modos (Duelo), exceções
+tests/                    -> testes automatizados em TypeScript
 .ai/                      -> PROJECT_MAP.md (mapa para economia de tokens)
 ```
-Renomear/mover pastas existentes exige aprovação explícita.
+Renomear/mover pastas exige aprovação explícita (a reorganização para esta estrutura foi aprovada).
 
 ### Estado do domínio (evita leitura desnecessária)
-- Já implementado: `Personagem`, `Habilidade`/`HabilidadeComAliados`, `EfeitoDeStatus` (12 efeitos), `Equipe`, `ProgressoDoJogador`, 7 personagens e `FabricaDePersonagens`.
-- Ainda não existe: `package.json`, `tsconfig.json`, exceções, `Jogo`/modos, interface web, testes, README.
+- Já implementado: `Personagem`, `Habilidade`/`HabilidadeComAliados`, `EfeitoDeStatus`, `Equipe`, `ProgressoDoJogador`, 6 classes e `FabricaDePersonagens`.
+- Em implementação: modo Duelo (`gameplay/`), interface funcional e README.
 - Todo balanceamento (números) fica em `nucleo/Config.ts`; toda assinatura pública em `nucleo/Tipos.ts`.
-- Personagem novo = arquivo em `personagens/` + registro em `personagens/personagens.ts`.
-- Arquivos grandes (`demo.ts`, `Config.ts`, `Mago.ts`, `Personagem.ts`): localizar por `grep` do símbolo/cenário e ler só o intervalo.
+- Personagem novo = arquivo em `classes/` + registro em `classes/personagens.ts`.
+- Arquivos grandes (`demo.ts`, `Config.ts`, `Personagem.ts`): localizar por `grep` do símbolo/cenário e ler só o intervalo.
 
 ### Convenções de código
 - Classes em `PascalCase`, arquivos com o nome da classe (`Personagem.ts`).
 - Atributos privados no padrão `_nomeAtributo`; acesso por `get`/`set` quando necessário.
-- Exceções: `NomeError extends Error`, arquivo próprio em `3 - Mecanicas/excecoes/`.
+- Exceções: `NomeError extends Error`, arquivo próprio em `gameplay/excecoes/`.
 - Português para domínio (nomes de classes, mensagens ao usuário) e mensagens de erro compreensíveis.
 - Sem duplicação: reutilize via herança/`super` e composição antes de copiar código.
 
@@ -123,13 +123,13 @@ Renomear/mover pastas existentes exige aprovação explícita.
 
 ## 3. Git — regra fixa deste repositório
 
-- **Branch de trabalho: `personagens`.** Todo commit e push vai para ela.
-- **Nunca** commitar direto em `main` (ou em `Design`) sem pedido explícito.
+- **Branch de trabalho: `d3lwin`.** Todo commit e push vai para ela; a integração é feita por pull request para `personagens`.
+- **Nunca** commitar direto em `main` (ou em `personagens`) sem pedido explícito.
 - Fluxo padrão após cada entrega:
   ```bash
   git add -A
   git commit -m "<mensagem objetiva no imperativo>"
-  git push origin personagens
+  git push origin d3lwin
   ```
 - Uma alteração lógica por commit. Não acumular várias features em um commit.
 - Mensagens objetivas, em português, descrevendo o que mudou. Proibido: `Atualização`, `Parte 2`, `Mudanças`, `Correção`, `Teste`, `Final`.
