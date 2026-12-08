@@ -3,20 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Arena de Batalha 2.0</title>
+    <title>Arena de Batalha 2.0 — Edição O Bazar</title>
     <link rel="stylesheet" href="./styles.css" />
     <script type="module" src="./ui/main.js"></script>
   </head>
-  <body>
+  <body class="periodo-dia">
+    <!-- Toasts amigáveis de erro/notificação e Tooltip rico flutuante -->
+    <div id="container-toasts" class="container-toasts" aria-live="polite"></div>
+    <div id="tooltip-flutuante" class="tooltip-flutuante" role="tooltip" hidden></div>
+
     <main id="app" class="container">
       <div id="alerta-erro" class="alerta-erro" role="alert" hidden></div>
 
-      <!-- Etapa 1: Tela em branco com 3 cartas de modos lado a lado -->
+      <!-- ETAPA 1: Escolha das 3 Cartas de Modo -->
       <section id="tela-modos" class="tela-central" aria-labelledby="titulo-modos">
         <div class="topo-inicial">
-          <h1 id="titulo-modos" class="titulo-pagina">Escolha o Modo de Batalha</h1>
+          <div>
+            <h1 id="titulo-modos" class="titulo-pagina">Arena de Batalha 2.0</h1>
+            <p class="texto-suave">Mesa tática de mercado arcano — escolha seu modo de jogo</p>
+          </div>
           <button id="btn-alternar-tema" type="button" class="btn-secundario">
-            Tema: Claro
+            Tema: Automático (Dia/Noite)
           </button>
         </div>
 
@@ -29,19 +36,19 @@
 
         <div class="acoes">
           <button id="btn-iniciar-modo" type="button" class="btn-primario" disabled>
-            Continuar
+            Confirmar Modo
           </button>
         </div>
       </section>
 
-      <!-- Etapa 2A: Modo de Personalização (Modo Duelo e Arena de Fantasmas) -->
+      <!-- ETAPA 2A: Personalização (Arena de Fantasmas) OU Cadastro de Duelistas (Modo Duelo) -->
       <section
         id="tela-personalizacao"
         class="card-central"
         aria-labelledby="titulo-personalizacao"
         hidden
       >
-        <h2 id="titulo-personalizacao">Personalizar Personagem</h2>
+        <h2 id="titulo-personalizacao">Personalizar Herói</h2>
         <p id="subtitulo-personalizacao" class="texto-suave"></p>
 
         <form id="form-personalizacao" class="form-personagem">
@@ -51,7 +58,7 @@
               id="nome-personagem"
               name="nome"
               type="text"
-              placeholder="Digite o nome..."
+              placeholder="Ex.: Valerius..."
               autocomplete="off"
             />
           </div>
@@ -63,25 +70,78 @@
             </select>
           </div>
 
+          <div id="preview-classe-box" class="preview-classe-box" hidden></div>
+
           <div class="acoes-duplas">
             <button id="btn-voltar-personalizacao" type="button" class="btn-secundario">
               Voltar
             </button>
-            <button type="submit" class="btn-primario">Confirmar e Entrar</button>
+            <button type="submit" class="btn-primario">Entrar na Arena</button>
           </div>
         </form>
       </section>
 
-      <!-- Etapa 2B: Modo de Escolha de Personagem (Modo Sobrevivência) -->
+      <!-- ETAPA 2A-DUELO: Cadastro e Seleção de 2 Personagens (Modo Duelo 1v1 Tradicional) -->
+      <section id="tela-cadastro-duelo" class="tela-central" aria-labelledby="titulo-duelo" hidden>
+        <div class="topo-inicial">
+          <div>
+            <h2 id="titulo-duelo" class="titulo-pagina">Modo Duelo 1v1 — Cadastro de Lutadores</h2>
+            <p class="texto-suave">
+              Cadastre heróis únicos (nomes duplicados lançam <code>JogadorDuplicadoError</code>) e selecione dois para duelar.
+            </p>
+          </div>
+          <button id="btn-voltar-duelo" type="button" class="btn-secundario">Voltar</button>
+        </div>
+
+        <div class="grade-duelo-setup">
+          <form id="form-cadastro-duelo" class="card-painel form-personagem">
+            <h3>Novo Lutador</h3>
+            <div class="campo">
+              <label for="duelo-nome">Nome</label>
+              <input id="duelo-nome" type="text" placeholder="Digite um nome único..." autocomplete="off" />
+            </div>
+            <div class="campo">
+              <label for="duelo-classe">Classe</label>
+              <select id="duelo-classe"></select>
+            </div>
+            <button type="submit" class="btn-primario">Cadastrar Lutador</button>
+          </form>
+
+          <div class="card-painel form-personagem">
+            <h3>Selecionar Confronto 1v1</h3>
+            <div class="campo">
+              <label for="duelo-select-a">Lutador A</label>
+              <select id="duelo-select-a"></select>
+            </div>
+            <div class="campo">
+              <label for="duelo-select-b">Lutador B</label>
+              <select id="duelo-select-b"></select>
+            </div>
+            <button id="btn-iniciar-duelo-1v1" type="button" class="btn-primario">
+              Iniciar Duelo 1v1
+            </button>
+          </div>
+        </div>
+
+        <div id="lista-cadastrados-duelo" class="grade-personagens"></div>
+      </section>
+
+      <!-- ETAPA 2B: Escolha de Personagem (Modo Sobrevivência) -->
       <section
         id="tela-escolha-personagem"
         class="tela-central"
         aria-labelledby="titulo-escolha-personagem"
         hidden
       >
-        <h2 id="titulo-escolha-personagem" class="titulo-pagina">
-          Escolha seu Personagem — Modo Sobrevivência
-        </h2>
+        <div class="topo-inicial">
+          <div>
+            <h2 id="titulo-escolha-personagem" class="titulo-pagina">
+              Escolha seu Herói — Modo Sobrevivência
+            </h2>
+            <p id="recorde-sobrevivencia-topo" class="texto-suave"></p>
+          </div>
+          <button id="btn-voltar-escolha" type="button" class="btn-secundario">Voltar</button>
+        </div>
 
         <div
           id="grade-personagens"
@@ -90,83 +150,120 @@
           aria-label="Personagens disponíveis"
         ></div>
 
-        <div class="acoes-duplas">
-          <button id="btn-voltar-escolha" type="button" class="btn-secundario">
-            Voltar
-          </button>
+        <div class="acoes">
           <button id="btn-confirmar-personagem" type="button" class="btn-primario" disabled>
             Iniciar Sobrevivência
           </button>
         </div>
       </section>
 
-      <!-- Etapa 3: Tela de Batalha (3 itens aleatórios, retângulo pequeno, baú, meio círculo e gold) -->
+      <!-- ETAPA 3: Mesa Tática da Arena (Estilo The Bazaar) -->
       <section id="tela-arena" class="tela-batalha" aria-labelledby="titulo-arena" hidden>
+        <!-- HUD Superior -->
         <header class="topo-arena">
-          <div>
+          <div class="hud-identidade">
             <h2 id="titulo-arena">Arena</h2>
             <p id="resumo-arena" class="texto-suave"></p>
           </div>
 
           <div class="painel-dia-round">
             <span id="badge-dia" class="badge-ciclo">Dia 1</span>
-            <span id="badge-round" class="badge-ciclo">Round 1/6 — Preparação</span>
-            <span id="badge-income" class="badge-ciclo">+3 Ouro/rodada</span>
+            <span id="badge-round" class="badge-ciclo">Hora 1/6 • ☀ Dia</span>
+            <span id="badge-prestigio" class="badge-ciclo">❤ 20 Prestígio</span>
+            <span id="badge-income" class="badge-ciclo">+5g/dia</span>
           </div>
 
           <div class="acoes-topo">
+            <button id="btn-velocidade" type="button" class="btn-secundario" title="Velocidade dos ticks">
+              Vel: 1x
+            </button>
+            <button id="btn-fantasma-io" type="button" class="btn-secundario" title="Exportar/Importar Fantasma Base64">
+              👻 Fantasmas
+            </button>
             <button id="btn-passar-rodada" type="button" class="btn-primario">
-              Passar Rodada
+              Avançar Hora
             </button>
             <button id="btn-trocar-modo" type="button" class="btn-secundario">
-              Trocar Modo
+              Menu
             </button>
           </div>
         </header>
 
-        <!-- Área acima do retângulo: Lojistas | Loja Aberta | Batalha por Ticks (Round 3) -->
-        <section class="area-superior-batalha" aria-label="Lojistas, loja e combate">
+        <!-- Metade Superior: 3 Cartas de Encontro | Vitrine do Lojista | Evento | Combate por Ticks | Fantasma Base64 -->
+        <section class="area-superior-batalha" aria-label="Encontros, mercado e combate">
+          <!-- 1) 3 Cartas de Encontro da Hora -->
           <div id="painel-lojistas" class="painel-lojistas">
-            <p class="texto-suave">Escolha um lojista para entrar na loja:</p>
-            <div id="grade-lojistas" class="grade-lojistas"></div>
+            <p id="instrucao-hora" class="texto-suave">
+              Escolha 1 das 3 cartas de encontro desta Hora:
+            </p>
+            <div id="grade-lojistas" class="grade-encontros"></div>
           </div>
 
+          <!-- 2) Vitrine do Lojista / Grão-Mestre das Skills -->
           <div id="painel-loja-aberta" class="painel-loja-aberta" hidden>
             <div class="topo-loja-aberta">
               <div>
-                <h3 id="titulo-loja-aberta">Loja</h3>
+                <h3 id="titulo-loja-aberta">Lojista</h3>
                 <p id="subtitulo-loja-aberta" class="texto-suave"></p>
               </div>
-              <button id="btn-sair-loja" type="button" class="btn-secundario">
-                Voltar aos Lojistas
-              </button>
+              <div class="acoes-topo">
+                <button id="btn-reroll-loja" type="button" class="btn-secundario">
+                  🔄 Atualizar (2g)
+                </button>
+                <button id="btn-sair-loja" type="button" class="btn-primario">
+                  Concluir Visita
+                </button>
+              </div>
             </div>
             <div id="grade-itens" class="grade-itens"></div>
           </div>
 
+          <!-- 3) Painel de Evento Interativo -->
+          <div id="painel-evento" class="painel-loja-aberta" hidden>
+            <div class="topo-loja-aberta">
+              <div>
+                <h3 id="titulo-evento">Evento</h3>
+                <p id="descricao-evento" class="texto-suave"></p>
+              </div>
+              <button id="btn-fechar-evento" type="button" class="btn-secundario">
+                Pular Evento
+              </button>
+            </div>
+            <div id="opcoes-evento" class="grade-itens"></div>
+          </div>
+
+          <!-- 4) Arena de Combate Automático por Ticks -->
           <div id="painel-combate-ticks" class="painel-combate-ticks" hidden>
             <div class="topo-combate">
               <div>
-                <h3 id="titulo-combate">Batalha da Rodada 3 — Combate por Ticks</h3>
+                <h3 id="titulo-combate">Combate por Ticks</h3>
                 <p id="subtitulo-combate" class="texto-suave"></p>
               </div>
               <div class="acoes-topo">
+                <span id="alerta-tempestade" class="badge-tempestade" hidden>
+                  🌪 Tempestade de Areia!
+                </span>
                 <button id="btn-iniciar-combate" type="button" class="btn-primario">
-                  Iniciar Batalha
+                  ⚔ Iniciar Combate
                 </button>
-                <button id="btn-concluir-combate" type="button" class="btn-secundario" hidden>
-                  Continuar (Próxima Rodada)
+                <button id="btn-concluir-combate" type="button" class="btn-primario" hidden>
+                  Continuar Jornada
                 </button>
               </div>
             </div>
 
-            <div class="card-oponente">
+            <!-- Trilho de Skills Passivas (Medalhões Redondos) do Oponente -->
+            <div id="trilho-skills-oponente" class="trilho-skills" aria-label="Skills do oponente"></div>
+
+            <div id="anchor-flutuante-inimigo" class="card-oponente">
               <div class="cabecalho-oponente">
                 <strong id="nome-oponente">Oponente</strong>
+                <div id="badges-status-oponente" class="badges-status"></div>
                 <span id="status-oponente" class="texto-suave"></span>
               </div>
               <div class="barra-vida-wrap">
                 <div id="barra-vida-oponente" class="barra-vida-preenchimento"></div>
+                <div id="barra-escudo-oponente" class="barra-escudo-overlay"></div>
                 <span id="texto-vida-oponente" class="barra-vida-texto">100 / 100</span>
               </div>
               <div id="itens-oponente" class="itens-oponente"></div>
@@ -175,45 +272,97 @@
             <ul id="log-combate-ticks" class="log-combate-ticks"></ul>
           </div>
 
-          <!-- Gaveta do Baú (abre ao clicar no Baú) -->
+          <!-- 5) Gaveta da Mochila (Stash / Baú) -->
           <div id="painel-bau" class="painel-bau" hidden>
             <div class="topo-loja-aberta">
-              <h3>Baú (Inventário)</h3>
-              <button id="btn-fechar-bau" type="button" class="btn-secundario">Fechar Baú</button>
+              <div>
+                <h3>🎒 Mochila / Reserva (Stash)</h3>
+                <p class="texto-suave">
+                  Equipe itens no tabuleiro ou venda a qualquer momento fora de combate.
+                </p>
+              </div>
+              <button id="btn-fechar-bau" type="button" class="btn-secundario">Fechar Mochila</button>
             </div>
             <div id="lista-itens-bau" class="lista-itens-bau"></div>
           </div>
+
+          <!-- 6) Painel de Exportar / Importar Fantasma Base64 -->
+          <div id="painel-fantasmas-io" class="painel-bau" hidden>
+            <div class="topo-loja-aberta">
+              <div>
+                <h3>👻 Arena de Fantasmas — Código Base64 & Snapshots</h3>
+                <p class="texto-suave">
+                  Exporte sua build atual ou importe um código Base64 (códigos inválidos lançam <code>FantasmaInvalidoError</code>).
+                </p>
+              </div>
+              <button id="btn-fechar-fantasmas" type="button" class="btn-secundario">Fechar</button>
+            </div>
+            <div class="campo">
+              <label for="textarea-fantasma">Código Base64 do Fantasma</label>
+              <input id="textarea-fantasma" type="text" placeholder="Cole aqui um código Base64 de Fantasma..." />
+            </div>
+            <div class="acoes-topo">
+              <button id="btn-exportar-fantasma" type="button" class="btn-secundario">
+                Gerar Código da Minha Build
+              </button>
+              <button id="btn-importar-fantasma" type="button" class="btn-primario">
+                Importar & Desafiar Fantasma
+              </button>
+            </div>
+          </div>
         </section>
 
-        <!-- Retângulo (Tabuleiro limpo, maior) + barra de vida + base (Baú | Meio Círculo | Gold) -->
+        <!-- Metade Inferior: Trilho de Medalhões Circulares + Tabuleiro + Barra de Status + Mochila | Herói | Ouro -->
         <div class="zona-inferior">
+          <!-- Trilho dedicado de Medalhões Circulares (Skills Passivas fora do tabuleiro!) -->
+          <div class="faixa-skills-jogador">
+            <span class="rotulo-trilho-skills">Skills Passivas:</span>
+            <div
+              id="trilho-skills-jogador"
+              class="trilho-skills"
+              aria-label="Medalhões de Skills Passivas do jogador"
+            ></div>
+          </div>
+
           <p id="info-tabuleiro" class="texto-suave info-tabuleiro">
-            Tabuleiro (0/10 espaços) • Arraste para reorganizar ou solte no Baú • Passe o mouse e aperte [E] para vender.
+            Tabuleiro (0/10 espaços) • Arraste para reordenar ou solte na Mochila/Venda • Tecla [E] vende o item sob o mouse.
           </p>
+
           <div
             id="retangulo-arena"
             class="retangulo-arena"
-            aria-label="Tabuleiro de armas e itens"
+            aria-label="Tabuleiro ativo de cartas e armas"
           ></div>
 
           <div class="faixa-base">
-            <button id="caixa-bau" type="button" class="caixa-bau" aria-label="Baú">
-              <span>Baú</span>
-              <small id="contador-bau">0 itens</small>
-            </button>
+            <div class="grupo-esquerda-base">
+              <button id="caixa-bau" type="button" class="caixa-bau" aria-label="Mochila">
+                <span>🎒 Mochila</span>
+                <small id="contador-bau">0 itens</small>
+              </button>
 
-            <div class="bloco-heroi-base">
-              <div class="barra-vida-wrap barra-vida-heroi">
-                <div id="barra-vida-jogador" class="barra-vida-preenchimento"></div>
-                <span id="texto-vida-jogador" class="barra-vida-texto">100 / 100</span>
+              <div id="zona-venda" class="zona-venda" aria-label="Zona de venda">
+                <span>🪙 Vender</span>
+                <small>Solte ou [E]</small>
               </div>
-              <div class="meio-circulo" aria-label="Espaço do personagem"></div>
             </div>
 
-            <div class="painel-gold" aria-label="Quantidade de ouro">
-              <span id="income-gold-box" class="income-gold-box">+3</span>
-              <span class="rotulo-gold">Gold</span>
-              <strong id="valor-gold">0</strong>
+            <div id="anchor-flutuante-jogador" class="bloco-heroi-base">
+              <div id="badges-status-jogador" class="badges-status"></div>
+              <div class="barra-vida-wrap barra-vida-heroi">
+                <div id="barra-vida-jogador" class="barra-vida-preenchimento"></div>
+                <div id="barra-escudo-jogador" class="barra-escudo-overlay"></div>
+                <span id="texto-vida-jogador" class="barra-vida-texto">100 / 100</span>
+              </div>
+              <div class="meio-circulo" aria-label="Retrato tático do herói">
+                <span id="sigla-heroi-arco" class="sigla-heroi-arco"></span>
+              </div>
+            </div>
+
+            <div id="painel-gold-hud" class="painel-gold" aria-label="Quantidade de ouro">
+              <span id="income-gold-box" class="income-gold-box">+5/dia</span>
+              <span class="rotulo-gold">Ouro</span>
+              <strong id="valor-gold">5</strong>
             </div>
           </div>
         </div>

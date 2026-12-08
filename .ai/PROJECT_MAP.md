@@ -4,6 +4,7 @@
 > Atualize a seção "Últimas alterações" + a tabela ao criar/mover/remover arquivos (regra T10 do `AGENTS.md`).
 
 ## Estado atual
+- **RETOMAR POR `docs/CHECKPOINT_PROXIMA_SESSAO.md`** (o que existe, o que falta, ordem sugerida). `src/ui/main.ts` está DESATUALIZADO em relação ao novo `index.html`/`styles.css`.
 - Arquitetura reorganizada sem pastas enumeradas (`src/models`, `src/engine`, `src/errors`, `src/ui`, `src/dominio`, `tests`, `docs`).
 - Elenco fechado nas **6 classes** (`Barbaro`, `Paladino`, `Arqueiro`, `Alquimista`, `Invocador`, `Vampiro`), com esqueletos do Plano 1 (`src/models`, `src/engine`, `src/ui`) e domínio detalhado de habilidades/efeitos/criaturas da PR #9 (`src/dominio`) + suíte de 10 testes (`tests/run.ts`).
 - `npm run typecheck` valida tanto `tsconfig.json` (web/Pages) quanto `tsconfig.tests.json` (domínio/testes); `npm test` executa `tests/run.ts`.
@@ -66,7 +67,19 @@
 | Tela / estilo | `src/ui/index.html`, `src/ui/styles.css`, `src/ui/main.ts` |
 | Testes automatizados | `tests/run.ts` |
 
+## Arquivos adicionados na sessão de 5 fases (detalhes no checkpoint)
+| Arquivo | Contém |
+|---|---|
+| `docs/CHECKPOINT_PROXIMA_SESSAO.md` | ponto de retomada: pronto / pendente / decisões |
+| `src/models/SkillPassiva.ts` | `SkillPassiva` (medalhão redondo, raridade, gatilho) |
+| `src/engine/CatalogoSkills.ts` | 20 skills passivas + sorteio |
+| `src/engine/Encontros.ts` | `Encontro` → `EncontroLojista`/`EncontroEvento`/`EncontroCombate` + 10 encontros + 3 cartas por hora |
+| `src/engine/RegistroJogadores.ts` | cadastro de jogadores (`JogadorDuplicadoError`/`JogadorNaoEncontradoError`) |
+| `src/errors/FantasmaInvalidoError.ts`, `src/errors/InventarioCheioError.ts` | novas exceções |
+| `src/engine/CicloDeDias.ts`, `MotorBatalhaTicks.ts`, `SistemaOuro.ts`, `Tabuleiro.ts` | reescritos (horas Dia/Noite, ticks+skills+tempestade, renda/juros/reroll, venda/mochila/upgrade) |
+
 ## Últimas alterações (mais recente no topo)
+- Fases 1–3 do prompt de 5 fases concluídas (POO base, economia/venda/20 skills, Dia/Noite + 10 encontros); Fase 4 só com `index.html` e `styles.css` novos (falta `main.ts`); Fase 5 (testes novos, README, diagrama) pendente. Ver checkpoint.
 - Tabuleiro ampliado e limpo (sem quadradinhos internos), Baú e Gold ampliados, barra de vida acima do meio círculo, atalho de venda pela tecla `[E]`, arraste fluido de itens do tabuleiro para o Baú (com gaveta para equipar/vender) e batalha automática por ticks na Rodada 3 (`MotorBatalhaTicks.ts`).
 - Início de partida padronizado (Dia 1, Round 1, tabuleiro vazio, Baú vazio, 5 Gold), círculos clicáveis de lojistas nomeados (`Borin`, `Mira`, `Talia`, `Krag`, `Elara`, `Zed`) acima do tabuleiro, itens com tamanho proporcional (1 = fino em pé, 2 = médio, 3 = grande) e arrastar-e-soltar fluido no tabuleiro (`Tabuleiro.ts` + Pointer Events).
 - Adicionado botão de alternância de tema (Claro/Escuro) na tela inicial, criados 6 esqueletos de lojas (`src/engine/Lojas.ts`) e 4 esqueletos de inimigos PvE ordenados do mais fácil ao mais difícil (`src/models/InimigoPvE.ts`).
