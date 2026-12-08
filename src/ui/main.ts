@@ -87,6 +87,10 @@ function configurarMenuPrincipal(): void {
 
   botoesModo.forEach((botao) => {
     botao.addEventListener("click", () => {
+      if (botao.hasAttribute("data-href-duelo")) {
+        window.location.href = "./duelo.html";
+        return;
+      }
       const nomeModo = botao.dataset.modoMenu ?? "Este modo";
       avisoModo.textContent = `${nomeModo}: Em desenvolvimento — disponível em breve.`;
       avisoModo.hidden = false;
