@@ -9,26 +9,37 @@ import { resolve } from "node:path";
 
 const raiz = process.cwd();
 const dirDist = resolve(raiz, "dist");
+const dirDistPersonagens = resolve(dirDist, "personagens");
 
 mkdirSync(dirDist, { recursive: true });
+mkdirSync(dirDistPersonagens, { recursive: true });
 
 // Copia a folha de estilos usando caminho relativo na pasta dist/
 copyFileSync(resolve(raiz, "styles.css"), resolve(dirDist, "styles.css"));
 
-// Copia as 4 imagens das telas para dist/ garantindo caminhos relativos no GitHub Pages
-const imagensTelas = [
-  "Tela-start.jpeg",
-  "Tela-Modos.jpeg",
-  "Tela-personagens.jpeg",
-  "Tela-Limpa.jpeg",
+// Copia a imagem única de fundo Tela-Limpa.jpeg para dist/
+const imagemFundo = "Tela-Limpa.jpeg";
+const origemFundo = resolve(raiz, imagemFundo);
+if (!existsSync(origemFundo)) {
+  throw new Error(`Imagem obrigatória não encontrada na raiz: ${imagemFundo}`);
+}
+copyFileSync(origemFundo, resolve(dirDist, imagemFundo));
+
+// Copia os sprites dos 5 personagens para dist/personagens/
+const spritesPersonagens = [
+  "guerreiro.png",
+  "mago.png",
+  "arqueiro.png",
+  "paladino.png",
+  "clerigo.png",
 ];
 
-for (const arquivoImagem of imagensTelas) {
-  const origem = resolve(raiz, arquivoImagem);
-  if (!existsSync(origem)) {
-    throw new Error(`Imagem obrigatória não encontrada na raiz: ${arquivoImagem}`);
+for (const sprite of spritesPersonagens) {
+  const origemSprite = resolve(raiz, "personagens", sprite);
+  if (!existsSync(origemSprite)) {
+    throw new Error(`Sprite obrigatório não encontrado em personagens/: ${sprite}`);
   }
-  copyFileSync(origem, resolve(dirDist, arquivoImagem));
+  copyFileSync(origemSprite, resolve(dirDistPersonagens, sprite));
 }
 
 // Adapta index.html para funcionar diretamente a partir de dist/ (ex: GitHub Pages em subpasta)

@@ -10,20 +10,46 @@ import { BatalhaView } from "./battle/BatalhaView.js";
 import { DungeonView } from "./dungeon/DungeonView.js";
 import { inicializarTema } from "./theme.js";
 
-type TelaId = "start" | "modos" | "personagens" | "ativa";
+type TelaId = "menu" | "personagens" | "ativa";
 type ModoJogavel = "duelo" | "dungeon";
 
-interface OpcaoClasseMenu {
+interface OpcaoPersonagemMenu {
+  nomeExibicao: string;
+  caminhoSprite: string;
   fabrica: () => Personagem;
   amostra: Personagem;
 }
 
-const CATALOGO_CLASSES_MENU: Array<() => Personagem> = [
-  () => new Guerreiro("Herói Guerreiro", "jog-guerreiro"),
-  () => new Mago("Herói Mago", "jog-mago"),
-  () => new Arqueiro("Herói Arqueiro", "jog-arqueiro"),
-  () => new Paladino("Herói Paladino", "jog-paladino"),
-  () => new Clerigo("Herói Clérigo", "jog-clerigo"),
+const CATALOGO_PERSONAGENS_MENU: Array<{
+  nomeExibicao: string;
+  caminhoSprite: string;
+  fabrica: () => Personagem;
+}> = [
+  {
+    nomeExibicao: "Guerreiro",
+    caminhoSprite: "./personagens/guerreiro.png",
+    fabrica: () => new Guerreiro("Guerreiro", "jog-guerreiro"),
+  },
+  {
+    nomeExibicao: "Mago",
+    caminhoSprite: "./personagens/mago.png",
+    fabrica: () => new Mago("Mago", "jog-mago"),
+  },
+  {
+    nomeExibicao: "Arqueiro",
+    caminhoSprite: "./personagens/arqueiro.png",
+    fabrica: () => new Arqueiro("Arqueiro", "jog-arqueiro"),
+  },
+  {
+    nomeExibicao: "Paladino",
+    caminhoSprite: "./personagens/paladino.png",
+    fabrica: () => new Paladino("Paladino", "jog-paladino"),
+  },
+  {
+    nomeExibicao: "Clérigo",
+    caminhoSprite: "./personagens/clerigo.png",
+    fabrica: () => new Clerigo("Clérigo", "jog-clerigo"),
+  },
 ];
 
 function exibirErroVisual(mensagem: string): void {
@@ -60,24 +86,38 @@ function criarItemAtributo(rotulo: string, valor: number): HTMLLIElement {
   return item;
 }
 
-function renderizarDetalhesClasse(
+function renderizarFichaSubmenu(
   containerDetalhes: HTMLElement,
-  personagem: Personagem
+  opcao: OpcaoPersonagemMenu
 ): void {
+  const personagem = opcao.amostra;
   const resumo = personagem.obterResumoHabilidade();
 
   const cabecalho = document.createElement("div");
-  cabecalho.className = "classe-card-cabecalho";
+  cabecalho.className = "submenu-perfil";
 
-  const titulo = document.createElement("h3");
-  titulo.className = "classe-nome";
-  titulo.textContent = personagem.classe;
+  const avatar = document.createElement("img");
+  avatar.className = "submenu-avatar";
+  avatar.src = opcao.caminhoSprite;
+  avatar.alt = `Sprite de ${opcao.nomeExibicao}`;
 
-  const badge = document.createElement("span");
-  badge.className = "classe-habilidade";
-  badge.textContent = `${resumo.nome} (${resumo.custo} EN)`;
+  const identificacao = document.createElement("div");
+  identificacao.className = "submenu-identificacao";
 
-  cabecalho.append(titulo, badge);
+  const nome = document.createElement("h3");
+  nome.className = "submenu-nome";
+  nome.textContent = personagem.nome;
+
+  const classe = document.createElement("span");
+  classe.className = "submenu-classe";
+  classe.textContent = `Classe: ${personagem.classe}`;
+
+  identificacao.append(nome, classe);
+  cabecalho.append(avatar, identificacao);
+
+  const badgeHabilidade = document.createElement("span");
+  badgeHabilidade.className = "classe-habilidade";
+  badgeHabilidade.textContent = `${resumo.nome} (${resumo.custo} EN)`;
 
   const descricao = document.createElement("p");
   descricao.className = "classe-descricao";
@@ -92,52 +132,54 @@ function renderizarDetalhesClasse(
     criarItemAtributo("Energia", personagem.energia)
   );
 
-  containerDetalhes.replaceChildren(cabecalho, descricao, listaAtributos);
+  containerDetalhes.replaceChildren(
+    cabecalho,
+    badgeHabilidade,
+    descricao,
+    listaAtributos
+  );
 }
 
 function inicializarNavegacaoSpa(): void {
-  const telaStart = document.getElementById("tela-start");
-  const telaModos = document.getElementById("tela-modos");
+  const telaMenu = document.getElementById("tela-menu");
   const telaPersonagens = document.getElementById("tela-personagens");
   const telaAtiva = document.getElementById("tela-ativa");
 
-  const btnIniciar = document.getElementById("btn-iniciar-jogo");
-  const btnVoltarStart = document.getElementById("btn-voltar-start");
-  const btnVoltarModos = document.getElementById("btn-voltar-modos");
+  const btnVoltarMenu = document.getElementById("btn-voltar-menu");
+  const btnFecharSubmenu = document.getElementById("btn-fechar-submenu");
   const btnConfirmarPersonagem = document.getElementById(
     "btn-confirmar-personagem"
   );
   const avisoModo = document.getElementById("aviso-modo");
   const subtituloModo = document.getElementById("subtitulo-modo-selecionado");
   const listaClasses = document.getElementById("lista-classes");
+  const submenuPersonagem = document.getElementById("submenu-personagem");
   const detalhePersonagem = document.getElementById("detalhe-personagem");
 
   if (
-    !telaStart ||
-    !telaModos ||
+    !telaMenu ||
     !telaPersonagens ||
     !telaAtiva ||
-    !btnIniciar ||
-    !btnVoltarStart ||
-    !btnVoltarModos ||
+    !btnVoltarMenu ||
+    !btnFecharSubmenu ||
     !btnConfirmarPersonagem ||
     !avisoModo ||
     !subtituloModo ||
     !listaClasses ||
+    !submenuPersonagem ||
     !detalhePersonagem
   ) {
     throw new Error("Elementos essenciais da interface não encontrados no HTML.");
   }
 
-  const classesDisponiveis: OpcaoClasseMenu[] = CATALOGO_CLASSES_MENU.map(
-    (fabrica) => ({
-      fabrica,
-      amostra: fabrica(),
-    })
-  );
+  const personagensDisponiveis: OpcaoPersonagemMenu[] =
+    CATALOGO_PERSONAGENS_MENU.map((item) => ({
+      ...item,
+      amostra: item.fabrica(),
+    }));
 
-  let modoEscolhido: ModoJogavel = "duelo";
-  let indiceClasseSelecionada = 0;
+  let modoEscolhido: ModoJogavel = "dungeon";
+  let indiceSelecionado: number | null = null;
   let dungeonView: DungeonView | null = null;
   let batalhaView: BatalhaView | null = null;
 
@@ -150,86 +192,107 @@ function inicializarNavegacaoSpa(): void {
     document.body.classList.remove("em-dungeon");
   };
 
+  const fecharSubmenu = (): void => {
+    indiceSelecionado = null;
+    submenuPersonagem.classList.remove("aberto");
+    submenuPersonagem.setAttribute("aria-hidden", "true");
+    const retangulos = listaClasses.querySelectorAll<HTMLButtonElement>(
+      ".personagem-retangulo"
+    );
+    retangulos.forEach((btn) => {
+      btn.classList.remove("ativo");
+      btn.setAttribute("aria-selected", "false");
+    });
+  };
+
+  const abrirSubmenuPara = (indice: number): void => {
+    indiceSelecionado = indice;
+    const retangulos = listaClasses.querySelectorAll<HTMLButtonElement>(
+      ".personagem-retangulo"
+    );
+    retangulos.forEach((btn, idx) => {
+      const ativo = idx === indice;
+      btn.classList.toggle("ativo", ativo);
+      btn.setAttribute("aria-selected", String(ativo));
+    });
+
+    const opcao = personagensDisponiveis[indice];
+    renderizarFichaSubmenu(detalhePersonagem, opcao);
+    submenuPersonagem.classList.add("aberto");
+    submenuPersonagem.setAttribute("aria-hidden", "false");
+  };
+
   const mostrarTela = (destino: TelaId): void => {
     limparErroVisual();
     if (destino !== "ativa") {
       desmontarViewsAtivas();
     }
-    if (destino !== "modos") {
+    if (destino !== "menu") {
       avisoModo.hidden = true;
     }
+    if (destino !== "personagens") {
+      fecharSubmenu();
+    }
 
-    telaStart.hidden = destino !== "start";
-    telaModos.hidden = destino !== "modos";
+    telaMenu.hidden = destino !== "menu";
     telaPersonagens.hidden = destino !== "personagens";
     telaAtiva.hidden = destino !== "ativa";
   };
 
-  const atualizarSelecaoPersonagens = (): void => {
-    const botoes = listaClasses.querySelectorAll<HTMLButtonElement>(".slot-classe-btn");
-    botoes.forEach((btn, idx) => {
-      const ativo = idx === indiceClasseSelecionada;
-      btn.classList.toggle("ativo", ativo);
-      btn.setAttribute("aria-selected", String(ativo));
-    });
+  const montarRetangulosPersonagens = (): void => {
+    const botoes = personagensDisponiveis.map((opcao, indice) => {
+      const retangulo = document.createElement("button");
+      retangulo.type = "button";
+      retangulo.className = "personagem-retangulo";
+      retangulo.setAttribute("role", "option");
+      retangulo.setAttribute("aria-selected", "false");
+      retangulo.dataset.classeNome = opcao.amostra.classe;
 
-    const escolhida = classesDisponiveis[indiceClasseSelecionada];
-    renderizarDetalhesClasse(detalhePersonagem, escolhida.amostra);
-    subtituloModo.textContent =
-      modoEscolhido === "dungeon"
-        ? "Modo selecionado: Modo Dungeon (Exploração)"
-        : "Modo selecionado: Modo Duelo 1v1";
-  };
+      const molduraImg = document.createElement("div");
+      molduraImg.className = "personagem-retangulo-arte";
 
-  const montarSlotsClasses = (): void => {
-    const botoes = classesDisponiveis.map((item, indice) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "slot-classe-btn";
-      btn.setAttribute("role", "option");
-      btn.dataset.classeNome = item.amostra.classe;
-
-      const sigla = document.createElement("span");
-      sigla.className = "slot-classe-sigla";
-      sigla.textContent = item.amostra.classe.slice(0, 2).toUpperCase();
+      const img = document.createElement("img");
+      img.className = "personagem-sprite";
+      img.src = opcao.caminhoSprite;
+      img.alt = opcao.nomeExibicao;
+      molduraImg.append(img);
 
       const rotulo = document.createElement("span");
-      rotulo.className = "slot-classe-nome";
-      rotulo.textContent = item.amostra.classe;
+      rotulo.className = "personagem-retangulo-nome";
+      rotulo.textContent = opcao.nomeExibicao;
 
-      btn.append(sigla, rotulo);
-      btn.addEventListener("click", () => {
-        indiceClasseSelecionada = indice;
-        atualizarSelecaoPersonagens();
+      retangulo.append(molduraImg, rotulo);
+      retangulo.addEventListener("click", () => {
+        abrirSubmenuPara(indice);
       });
-      return btn;
+      return retangulo;
     });
 
     listaClasses.replaceChildren(...botoes);
-    atualizarSelecaoPersonagens();
   };
 
-  montarSlotsClasses();
+  montarRetangulosPersonagens();
 
-  btnIniciar.addEventListener("click", () => {
-    mostrarTela("modos");
+  btnVoltarMenu.addEventListener("click", () => {
+    mostrarTela("menu");
   });
 
-  btnVoltarStart.addEventListener("click", () => {
-    mostrarTela("start");
+  btnFecharSubmenu.addEventListener("click", () => {
+    fecharSubmenu();
   });
 
-  btnVoltarModos.addEventListener("click", () => {
-    mostrarTela("modos");
-  });
-
-  const botoesModo = document.querySelectorAll<HTMLButtonElement>("[data-modo-menu]");
+  const botoesModo =
+    document.querySelectorAll<HTMLButtonElement>("[data-modo-menu]");
   botoesModo.forEach((botao) => {
     botao.addEventListener("click", () => {
       const modo = botao.dataset.modoMenu;
       if (modo === "duelo" || modo === "dungeon") {
         modoEscolhido = modo;
-        atualizarSelecaoPersonagens();
+        subtituloModo.textContent =
+          modoEscolhido === "dungeon"
+            ? "Modo Dungeon — Selecione seu personagem"
+            : "Duelo v1 — Selecione seu personagem";
+        fecharSubmenu();
         mostrarTela("personagens");
         return;
       }
@@ -242,23 +305,28 @@ function inicializarNavegacaoSpa(): void {
 
   btnConfirmarPersonagem.addEventListener("click", () => {
     try {
-      const classeEscolhida = classesDisponiveis[indiceClasseSelecionada];
+      if (indiceSelecionado === null) {
+        exibirErroVisual("Selecione um personagem antes de confirmar.");
+        return;
+      }
+
+      const escolhida = personagensDisponiveis[indiceSelecionado];
       mostrarTela("ativa");
 
       if (modoEscolhido === "dungeon") {
         dungeonView = new DungeonView(telaAtiva, () => {
-          mostrarTela("modos");
+          mostrarTela("menu");
         });
         dungeonView.montar();
         return;
       }
 
       batalhaView = new BatalhaView(telaAtiva, () => {
-        mostrarTela("modos");
+        mostrarTela("menu");
       });
-      batalhaView.iniciarComClasse(classeEscolhida.fabrica, "duelo");
+      batalhaView.iniciarComClasse(escolhida.fabrica, "duelo");
     } catch (erro: unknown) {
-      mostrarTela("modos");
+      mostrarTela("menu");
       const mensagem =
         erro instanceof Error
           ? `Erro ao iniciar modo: ${erro.message}`
@@ -267,12 +335,14 @@ function inicializarNavegacaoSpa(): void {
     }
   });
 
-  mostrarTela("start");
+  mostrarTela("menu");
 }
 
 function inicializarAplicacao(): void {
   try {
-    const botaoTema = document.getElementById("btn-tema") as HTMLButtonElement | null;
+    const botaoTema = document.getElementById(
+      "btn-tema"
+    ) as HTMLButtonElement | null;
     const rotuloTema = document.getElementById("tema-rotulo");
 
     if (botaoTema && rotuloTema) {
