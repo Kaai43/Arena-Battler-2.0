@@ -35,7 +35,10 @@ export class Invocador extends Personagem {
   }
 
   /** Invoca uma nova criatura auxiliar respeitando o limite de grupo. */
-  public invocarCriatura(nomeCriatura: string, poder = CONFIG_ARENA.classes.Invocador.bonusDanoPorCriatura): boolean {
+  public invocarCriatura(
+    nomeCriatura: string,
+    poder: number = CONFIG_ARENA.classes.Invocador.bonusDanoPorCriatura,
+  ): boolean {
     const nomeLimpo = nomeCriatura.trim();
     if (!nomeLimpo || this._criaturas.length >= CONFIG_ARENA.classes.Invocador.limiteCriaturas) {
       return false;
