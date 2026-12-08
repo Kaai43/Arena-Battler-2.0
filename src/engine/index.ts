@@ -25,6 +25,20 @@ export { CatalogoHabilidades } from './CatalogoHabilidades.js';
 export type { HabilidadeDeClasseResumo } from './CatalogoHabilidades.js';
 export { CatalogoSkills, DADOS_20_SKILLS_PASSIVAS } from './CatalogoSkills.js';
 export {
+  Encontro,
+  EncontroLojista,
+  EncontroEvento,
+  EncontroCombate,
+  GeradorDeEncontros,
+} from './Encontros.js';
+export type {
+  CategoriaEncontro,
+  ContextoEncontro,
+  OfertaItemLojista,
+  OpcaoDeEvento,
+  ResultadoExecucaoEvento,
+} from './Encontros.js';
+export {
   Loja,
   LojaArmasNeutras,
   LojaArmasEAmigos,
