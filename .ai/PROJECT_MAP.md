@@ -4,7 +4,8 @@
 > Atualize a seção "Últimas alterações" + a tabela ao criar/mover/remover arquivos (regra T10 do `AGENTS.md`).
 
 ## Estado atual
-- **RETOMAR POR `docs/CHECKPOINT_PROXIMA_SESSAO.md`** (o que existe, o que falta, ordem sugerida). `src/ui/main.ts` está DESATUALIZADO em relação ao novo `index.html`/`styles.css`.
+- Todas as 5 fases do plano *Edição O Bazar* implementadas e validadas (`tsc --noEmit` sem erros + `18/18` testes automatizados passando: `11/11` da PR #9 em `tests/run.ts` + `7/7` cenários de O Bazar em `tests/bazaar.test.ts`).
+- UI completa (`src/ui/index.html`, `styles.css`, `main.ts`) sincronizada com tema Dia/Noite dinâmico, 3 cartas de encontro, 20 medalhões circulares de Skills Passivas, venda (`onSell`/tecla `E`/zona de venda), Fantasmas Base64, cadastro de Duelo 1v1 e combate automático por ticks com Tempestade de Areia.
 - Arquitetura reorganizada sem pastas enumeradas (`src/models`, `src/engine`, `src/errors`, `src/ui`, `src/dominio`, `tests`, `docs`).
 - Elenco fechado nas **6 classes** (`Barbaro`, `Paladino`, `Arqueiro`, `Alquimista`, `Invocador`, `Vampiro`), com esqueletos do Plano 1 (`src/models`, `src/engine`, `src/ui`) e domínio detalhado de habilidades/efeitos/criaturas da PR #9 (`src/dominio`) + suíte de 10 testes (`tests/run.ts`).
 - `npm run typecheck` valida tanto `tsconfig.json` (web/Pages) quanto `tsconfig.tests.json` (domínio/testes); `npm test` executa `tests/run.ts`.
@@ -54,7 +55,8 @@
 | `src/ui/index.html` | Tela em branco com 3 cartas de modo → Personalização (Duelo/Fantasmas) ou Escolha de Personagem (Sobrevivência) → Arena | sem regras de negócio |
 | `src/ui/styles.css` | Estilos da interface web | fundo branco minimalista |
 | `src/ui/main.ts` | Fluxo DOM: 3 cartas de modo, personalização, escolha de personagem e arena | consome `src/models` e `src/engine` |
-| `tests/run.ts` | Suíte de 10 testes automatizados das 6 classes e exceções | executar via `npm test` |
+| `tests/run.ts` | Suíte de 11 testes automatizados das 6 classes e exceções (PR #9) | executar via `npm test` |
+| `tests/bazaar.test.ts` | Suíte de 7 cenários automatizados (6 classes, Dia/Noite, venda `onSell`, 20 skills + ticks, 10 encontros, 3 modos + Base64 e 7 exceções) | executar via `npm test` |
 
 ## Onde mexer por tarefa
 
@@ -79,6 +81,7 @@
 | `src/engine/CicloDeDias.ts`, `MotorBatalhaTicks.ts`, `SistemaOuro.ts`, `Tabuleiro.ts` | reescritos (horas Dia/Noite, ticks+skills+tempestade, renda/juros/reroll, venda/mochila/upgrade) |
 
 ## Últimas alterações (mais recente no topo)
+- Concluídas Fases 4 e 5: `src/ui/main.ts` reescrito integrando 100% da mesa tática estilo *The Bazaar* (encontros, medalhões de skills, venda, Fantasmas Base64, Duelo 1v1, combate por ticks com 1x/2x, flutuantes e toasts) + suíte `tests/bazaar.test.ts` (7/7 cenários passando junto aos 11/11 de `tests/run.ts`).
 - Fases 1–3 do prompt de 5 fases concluídas (POO base, economia/venda/20 skills, Dia/Noite + 10 encontros); Fase 4 só com `index.html` e `styles.css` novos (falta `main.ts`); Fase 5 (testes novos, README, diagrama) pendente. Ver checkpoint.
 - Tabuleiro ampliado e limpo (sem quadradinhos internos), Baú e Gold ampliados, barra de vida acima do meio círculo, atalho de venda pela tecla `[E]`, arraste fluido de itens do tabuleiro para o Baú (com gaveta para equipar/vender) e batalha automática por ticks na Rodada 3 (`MotorBatalhaTicks.ts`).
 - Início de partida padronizado (Dia 1, Round 1, tabuleiro vazio, Baú vazio, 5 Gold), círculos clicáveis de lojistas nomeados (`Borin`, `Mira`, `Talia`, `Krag`, `Elara`, `Zed`) acima do tabuleiro, itens com tamanho proporcional (1 = fino em pé, 2 = médio, 3 = grande) e arrastar-e-soltar fluido no tabuleiro (`Tabuleiro.ts` + Pointer Events).

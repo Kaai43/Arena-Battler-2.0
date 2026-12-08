@@ -6,13 +6,12 @@
 
 ---
 
-## 0. ⚠️ AVISO IMPORTANTE — ESTADO "QUEBRADO" DA UI
+## 0. ✅ STATUS ATUALIZADO (08/12/2026)
 
-O commit deste checkpoint contém **`src/ui/index.html` e `src/ui/styles.css` NOVOS (Fase 4)**, mas **`src/ui/main.ts` ainda é o ANTIGO** (da versão anterior ao prompt de 5 fases).
-
-- `tsc --noEmit` passa (HTML não é checado pelo compilador).
-- **Em runtime a UI publicada no GitHub Pages está inconsistente**: o `main.ts` antigo não conhece vários IDs novos do HTML (`tela-cadastro-duelo`, `painel-evento`, `trilho-skills-*`, `zona-venda`, `btn-reroll-loja`, `btn-velocidade`, `btn-fantasma-io`, `painel-fantasmas-io`, `container-toasts`, `tooltip-flutuante`, `badge-prestigio` etc.). Os cliques desses elementos ainda não fazem nada.
-- **Primeira tarefa de amanhã = reescrever `src/ui/main.ts`** (ver seção 3).
+- **Fases 1, 2, 3, 4 e 5 concluídas e validadas!**
+- `src/ui/main.ts` reescrito e 100% conectado ao novo `index.html`/`styles.css` (tema Dia/Noite automático, 3 cartas de encontro, lojistas com reroll e upgrade, Grão-Mestre das Skills, eventos com opção secreta, medalhões circulares de Skills com pulso, venda por zona/tecla `E`/mochila, números flutuantes, toasts de erro, Fantasmas Base64 e cadastro de Duelo 1v1).
+- `tests/bazaar.test.ts` criada com 7 cenários automatizados passando (`npm test` roda `11/11` + `7/7` = `18/18` aprovados).
+- **Restante apenas para entrega final do edital:** escrever `README.md` com as 8 seções obrigatórias + diagrama de classes Mermaid e criar/enviar a tag `v1.0.0` após aprovação da equipe.
 
 ---
 

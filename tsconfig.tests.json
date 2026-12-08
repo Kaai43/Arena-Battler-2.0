@@ -11,5 +11,11 @@
     "rootDir": ".",
     "outDir": ".tmp-tests"
   },
-  "include": ["tests/**/*.ts", "src/dominio/**/*.ts", "src/errors/**/*.ts"]
+  "include": [
+    "tests/**/*.ts",
+    "src/dominio/**/*.ts",
+    "src/models/**/*.ts",
+    "src/engine/**/*.ts",
+    "src/errors/**/*.ts"
+  ]
 }
