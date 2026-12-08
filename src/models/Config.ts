@@ -27,7 +27,9 @@ export const CONFIG_ARENA = Object.freeze({
     horasPorDia: 6,
     horaPvE: 3,
     horaPvP: 6,
-    prestigioInicial: 20,
+    prestigioInicial: 10,
+    vidaGeralMaxima: 10,
+    metaVitoriasRun: 10,
     recuperacaoParcialSobrevivencia: 0.25,
   }),
 
