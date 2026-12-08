@@ -929,6 +929,21 @@ registrarTeste(
     assertEqual(restaurado.vidaMaxima, origem.vidaMaxima, "vida máxima evoluída igualmente");
     assertEqual(restaurado.ataque, origem.ataque, "ataque evoluído igualmente");
     assertEqual(restaurado.vida, restaurado.vidaMaxima, "herói restaurado inicia com 100% de vida");
+
+    // Restauração com aliados salvos no Nível 99
+    const g99 = new Guerreiro("Guerreiro Teste", "g-99-save");
+    const prog99 = new ProgressaoJogador(g99);
+    prog99.restaurarEstado({
+      nivel: 99,
+      experiencia: 0,
+      experienciaTotal: 999999,
+      ouro: 99999,
+      aliados: ["Paladino", "Clérigo"],
+    });
+    assertEqual(prog99.nivel, 99, "guerreiro restaurado no nível 99");
+    assertEqual(prog99.aliados.length, 2, "dois aliados restaurados");
+    assertCondition(prog99.aliados[0].ataque > 250, "aliado 1 escalado para nível 99");
+    assertCondition(prog99.aliados[1].vidaMaxima > 900, "aliado 2 escalado para nível 99");
   }
 );
 

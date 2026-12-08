@@ -33,7 +33,7 @@ export class DungeonView {
 
   private readonly _container: HTMLElement;
   private readonly _aoVoltarModos: () => void;
-  private readonly _aoTentarNovamente?: () => void;
+  private readonly _aoTentarNovamente?: (modoAutomaticoAtivo: boolean) => void;
   private readonly _teclasPressionadas = new Set<string>();
   private readonly _heroi: Personagem;
   private readonly _progressao: ProgressaoJogador;
@@ -101,11 +101,13 @@ export class DungeonView {
     fabricaHeroi: () => Personagem,
     dificuldade: DificuldadeDungeon,
     aoVoltarModos: () => void,
-    aoTentarNovamente?: () => void
+    aoTentarNovamente?: (modoAutomaticoAtivo: boolean) => void,
+    modoAutomaticoInicial: boolean = false
   ) {
     this._container = container;
     this._aoVoltarModos = aoVoltarModos;
     this._aoTentarNovamente = aoTentarNovamente;
+    this._modoAutomaticoAtivo = modoAutomaticoInicial;
     this._heroi = fabricaHeroi();
     this._progressao = new ProgressaoJogador(this._heroi);
     const progressoSalvo = ProgressoStorage.carregar(this._heroi.classe);
@@ -484,7 +486,7 @@ export class DungeonView {
     if (!vitoria) {
       ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
       if (this._aoTentarNovamente) {
-        this._aoTentarNovamente();
+        this._aoTentarNovamente(this._modoAutomaticoAtivo);
       } else {
         this._aoVoltarModos();
       }
@@ -634,6 +636,7 @@ export class DungeonView {
       btn.addEventListener("click", () => {
         try {
           const aliado = this._progressao.recrutarAliado(opcao.criar());
+          ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
           if (this._status) {
             this._status.textContent = `${aliado.nome} (Nv. ${this._progressao.nivel}) juntou-se ao grupo!`;
           }

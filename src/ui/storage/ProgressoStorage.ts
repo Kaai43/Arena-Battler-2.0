@@ -58,6 +58,9 @@ export class ProgressoStorage {
       experiencia: Math.max(0, Math.round(registro.experiencia)),
       experienciaTotal: Math.max(0, Math.round(registro.experienciaTotal)),
       ouro: Math.max(0, Math.round(registro.ouro)),
+      aliados: Array.isArray(registro.aliados)
+        ? registro.aliados.filter((item): item is string => typeof item === "string").slice(0, 3)
+        : undefined,
     };
   }
 
@@ -69,6 +72,7 @@ export class ProgressoStorage {
       experiencia: Math.max(0, Math.round(estado.experiencia)),
       experienciaTotal: Math.max(0, Math.round(estado.experienciaTotal)),
       ouro: Math.max(0, Math.round(estado.ouro)),
+      aliados: Array.isArray(estado.aliados) ? estado.aliados.slice(0, 3) : [],
     };
     gravarMapaCompleto(mapa);
   }

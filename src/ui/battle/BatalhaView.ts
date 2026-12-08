@@ -1659,15 +1659,21 @@ export class BatalhaView {
       btnContinuar.className = "btn-menu";
       btnContinuar.textContent = vitoria ? "Continuar Exploração" : "Tentar Novamente";
       btnContinuar.addEventListener("click", () => {
+        if (this._timerAutomatico !== null) {
+          window.clearTimeout(this._timerAutomatico);
+          this._timerAutomatico = null;
+        }
         this._aoFinalizarDungeon?.(vitoria);
       });
       acoes.append(btnContinuar);
 
-      if (vitoria && this._modoAutomaticoAtivo) {
-        const atrasoAutoRetorno = Math.round(700 / this._velocidade);
+      if (this._modoAutomaticoAtivo) {
+        const atrasoAutoRetorno = Math.round(
+          (vitoria ? 700 : 900) / this._velocidade
+        );
         this._timerAutomatico = window.setTimeout(() => {
           this._timerAutomatico = null;
-          this._aoFinalizarDungeon?.(true);
+          this._aoFinalizarDungeon?.(vitoria);
         }, atrasoAutoRetorno);
       }
     } else {

@@ -1,4 +1,11 @@
 import { Personagem } from "../base/Personagem.js";
+import {
+  Arqueiro,
+  Clerigo,
+  Guerreiro,
+  Mago,
+  Paladino,
+} from "../classes/index.js";
 import { BatalhaInvalidaError } from "../errors/index.js";
 
 export interface ResultadoExperiencia {
@@ -16,6 +23,7 @@ export interface EstadoProgressaoSalvo {
   experiencia: number;
   experienciaTotal: number;
   ouro: number;
+  aliados?: string[];
 }
 
 /**
@@ -204,8 +212,43 @@ export class ProgressaoJogador {
       ? 0
       : Math.min(Math.max(0, Math.round(estado.experiencia)), Math.max(0, this.experienciaParaProximoNivel - 1));
     this._ouro = Math.round(estado.ouro);
+
+    if (Array.isArray(estado.aliados) && estado.aliados.length > 0) {
+      this._aliados.length = 0;
+      const classesAliados = estado.aliados.slice(0, 3);
+      classesAliados.forEach((classeAliado, indice) => {
+        const aliado = this.instanciarAliadoPorClasse(classeAliado, indice + 1);
+        for (let nivelSim = 2; nivelSim <= this._nivel; nivelSim += 1) {
+          this.aplicarEvolucaoNivel(aliado, nivelSim);
+        }
+        aliado.restaurarVidaCompleta();
+        aliado.regenerarEnergia(aliado.energiaMaxima);
+        this._aliados.push(aliado);
+      });
+    }
+
     this._heroi.restaurarVidaCompleta();
     this._heroi.regenerarEnergia(this._heroi.energiaMaxima);
+  }
+
+  private instanciarAliadoPorClasse(classeNome: string, indice: number): Personagem {
+    const norm = classeNome
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    switch (norm) {
+      case "mago":
+        return new Mago("Aliado Mago", `aliado-salvo-${indice}-m`);
+      case "arqueiro":
+        return new Arqueiro("Aliado Arqueiro", `aliado-salvo-${indice}-a`);
+      case "paladino":
+        return new Paladino("Aliado Paladino", `aliado-salvo-${indice}-p`);
+      case "clerigo":
+        return new Clerigo("Aliado Clérigo", `aliado-salvo-${indice}-c`);
+      default:
+        return new Guerreiro("Aliado Guerreiro", `aliado-salvo-${indice}-g`);
+    }
   }
 
   exportarEstado(): EstadoProgressaoSalvo {
@@ -214,6 +257,7 @@ export class ProgressaoJogador {
       experiencia: this._experiencia,
       experienciaTotal: this._experienciaTotal,
       ouro: this._ouro,
+      aliados: this._aliados.map((aliado) => aliado.classe),
     };
   }
 
