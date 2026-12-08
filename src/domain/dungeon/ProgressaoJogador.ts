@@ -7,16 +7,30 @@ export interface ResultadoExperiencia {
   nivelAtual: number;
   niveisGanhos: number;
   atingiuNivelMaximo: boolean;
+  desbloqueouLoja: number | null;
+  desbloqueouAliado: number | null;
 }
 
-/** Controla XP e crescimento persistente do herói durante toda a Dungeon. */
+/**
+ * Controla XP, nível (1 a 99), ouro, marcos de loja (a cada 10 níveis) e recrutamento de aliados (25, 50, 99).
+ *
+ * - **Responsabilidade:** Gerenciar a evolução persistente do herói e seus marcos de progressão na Dungeon.
+ * - **Conceito de POO aplicado:** Encapsulamento (`_nivel`, `_ouro`, `_aliados`, `_marcoLojaPendente`, `_marcosAliadosPendentes`).
+ * - **Comportamento exclusivo:** Libera loja a cada 10 níveis, recrutamento nos níveis 25/50/99 e pico máximo de poder no Nível 99.
+ */
 export class ProgressaoJogador {
   static readonly NIVEL_MAXIMO = 99;
+  static readonly MARCOS_ALIADOS: readonly number[] = [25, 50, 99];
 
   private readonly _heroi: Personagem;
   private _nivel = 1;
   private _experiencia = 0;
   private _experienciaTotal = 0;
+  private _ouro = 60;
+  private _marcoLojaPendente: number | null = null;
+  private readonly _marcosAliadosPendentes: number[] = [];
+  private readonly _marcosAliadosProcessados = new Set<number>();
+  private readonly _aliados: Personagem[] = [];
 
   constructor(heroi: Personagem) {
     if (!heroi.estaVivo()) {
@@ -37,6 +51,39 @@ export class ProgressaoJogador {
     return this._experienciaTotal;
   }
 
+  get ouro(): number {
+    return this._ouro;
+  }
+
+  get lojaDisponivel(): boolean {
+    return this._marcoLojaPendente !== null;
+  }
+
+  get nivelLojaDisponivel(): number | null {
+    return this._marcoLojaPendente;
+  }
+
+  get proximoNivelLoja(): number | null {
+    const proximo = Math.floor(this._nivel / 10 + 1) * 10;
+    return proximo <= ProgressaoJogador.NIVEL_MAXIMO ? proximo : null;
+  }
+
+  get recrutamentoAliadoDisponivel(): boolean {
+    return this._marcosAliadosPendentes.length > 0;
+  }
+
+  get nivelMarcoAliadoPendente(): number | null {
+    return this._marcosAliadosPendentes[0] ?? null;
+  }
+
+  get aliados(): readonly Personagem[] {
+    return [...this._aliados];
+  }
+
+  get aliadosVivos(): Personagem[] {
+    return this._aliados.filter((aliado) => aliado.estaVivo());
+  }
+
   get experienciaParaProximoNivel(): number {
     return this._nivel >= ProgressaoJogador.NIVEL_MAXIMO
       ? 0
@@ -47,13 +94,75 @@ export class ProgressaoJogador {
     return this._nivel === ProgressaoJogador.NIVEL_MAXIMO;
   }
 
-  private evoluirHeroi(): void {
-    this._heroi.aprimorarAtributos({
-      vidaMaxima: 8 + Math.floor(this._nivel / 10),
-      ataque: 2,
+  private aplicarEvolucaoNivel(personagem: Personagem, nivelAlvo: number): void {
+    personagem.aprimorarAtributos({
+      vidaMaxima: 8 + Math.floor(nivelAlvo / 10),
+      ataque: 2 + (nivelAlvo >= 50 ? 1 : 0),
       defesa: 1,
       energiaMaxima: 4,
     });
+
+    if (nivelAlvo === ProgressaoJogador.NIVEL_MAXIMO) {
+      // Maestria suprema no Nível 99 garantindo o pico máximo de dano possível.
+      personagem.aprimorarAtributos({
+        vidaMaxima: 120,
+        ataque: 40,
+        defesa: 10,
+        energiaMaxima: 40,
+      });
+    }
+  }
+
+  adicionarOuro(quantidade: number): number {
+    if (!Number.isFinite(quantidade) || quantidade < 0) {
+      throw new BatalhaInvalidaError("A quantidade de ouro adicionada deve ser não negativa.");
+    }
+    this._ouro += Math.round(quantidade);
+    return this._ouro;
+  }
+
+  gastarOuro(quantidade: number): number {
+    if (!Number.isFinite(quantidade) || quantidade <= 0) {
+      throw new BatalhaInvalidaError("O valor da compra em ouro deve ser positivo.");
+    }
+    const valor = Math.round(quantidade);
+    if (this._ouro < valor) {
+      throw new BatalhaInvalidaError(
+        `Ouro insuficiente (${this._ouro}/${valor}) para concluir a compra.`
+      );
+    }
+    this._ouro -= valor;
+    return this._ouro;
+  }
+
+  marcarLojaVisitada(): void {
+    this._marcoLojaPendente = null;
+  }
+
+  /**
+   * Recruta um aliado evoluindo seus atributos para o mesmo nível atual do herói.
+   */
+  recrutarAliado(aliadoBase: Personagem): Personagem {
+    if (this._marcosAliadosPendentes.length === 0) {
+      throw new BatalhaInvalidaError(
+        "Nenhum marco de recrutamento de aliado está disponível no momento."
+      );
+    }
+    if (!aliadoBase.estaVivo()) {
+      throw new BatalhaInvalidaError("Um aliado derrotado não pode ser recrutado.");
+    }
+
+    for (let nivelSim = 2; nivelSim <= this._nivel; nivelSim += 1) {
+      this.aplicarEvolucaoNivel(aliadoBase, nivelSim);
+    }
+
+    this._marcosAliadosPendentes.shift();
+    this._aliados.push(aliadoBase);
+    return aliadoBase;
+  }
+
+  dispensarRecrutamentoPendente(): void {
+    this._marcosAliadosPendentes.shift();
   }
 
   adicionarExperiencia(quantidade: number): ResultadoExperiencia {
@@ -66,13 +175,30 @@ export class ProgressaoJogador {
     this._experienciaTotal += experienciaRecebida;
     this._experiencia += experienciaRecebida;
 
+    let desbloqueouLoja: number | null = null;
+    let desbloqueouAliado: number | null = null;
+
     while (
       this._nivel < ProgressaoJogador.NIVEL_MAXIMO &&
       this._experiencia >= this.experienciaParaProximoNivel
     ) {
       this._experiencia -= this.experienciaParaProximoNivel;
       this._nivel += 1;
-      this.evoluirHeroi();
+      this.aplicarEvolucaoNivel(this._heroi, this._nivel);
+
+      if (this._nivel % 10 === 0) {
+        this._marcoLojaPendente = this._nivel;
+        desbloqueouLoja = this._nivel;
+      }
+
+      if (
+        ProgressaoJogador.MARCOS_ALIADOS.includes(this._nivel) &&
+        !this._marcosAliadosProcessados.has(this._nivel)
+      ) {
+        this._marcosAliadosProcessados.add(this._nivel);
+        this._marcosAliadosPendentes.push(this._nivel);
+        desbloqueouAliado = this._nivel;
+      }
     }
 
     if (this.nivelMaximoAlcancado) {
@@ -85,6 +211,8 @@ export class ProgressaoJogador {
       nivelAtual: this._nivel,
       niveisGanhos: this._nivel - nivelAnterior,
       atingiuNivelMaximo: this.nivelMaximoAlcancado,
+      desbloqueouLoja,
+      desbloqueouAliado,
     };
   }
 }

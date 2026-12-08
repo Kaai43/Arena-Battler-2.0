@@ -292,6 +292,41 @@ export abstract class Personagem {
   }
 
   /**
+   * Restaura mana/energia diretamente respeitando `_energiaMaxima`.
+   */
+  regenerarEnergia(quantidade: number): number {
+    if (!Number.isFinite(quantidade) || quantidade < 0) {
+      throw new BatalhaInvalidaError("A regeneração de mana não pode ser negativa.");
+    }
+    if (!this.estaVivo()) {
+      return 0;
+    }
+
+    const energiaAnterior = this._energia;
+    this._energia = Math.min(
+      this._energiaMaxima,
+      this._energia + Math.round(quantidade)
+    );
+    return this._energia - energiaAnterior;
+  }
+
+  /**
+   * Regenera mana ao fim da rodada: 25% da mana gasta no ataque, ou +6 se não houve gasto de mana.
+   */
+  regenerarManaPorRodada(manaGasta: number): number {
+    if (!Number.isFinite(manaGasta) || manaGasta < 0) {
+      throw new BatalhaInvalidaError("A mana gasta na rodada deve ser não negativa.");
+    }
+    if (!this.estaVivo()) {
+      return 0;
+    }
+
+    const recuperacao =
+      manaGasta > 0 ? Math.max(1, Math.round(manaGasta * 0.25)) : 6;
+    return this.regenerarEnergia(recuperacao);
+  }
+
+  /**
    * Executa a habilidade especial única de cada subclasse sobre o alvo informado.
    */
   abstract usarHabilidadeEspecial(alvo: Personagem): number;

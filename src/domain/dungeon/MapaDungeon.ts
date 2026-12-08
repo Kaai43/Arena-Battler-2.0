@@ -1,5 +1,11 @@
 import { BatalhaInvalidaError } from "../errors/index.js";
 import { Coordenada } from "./Coordenada.js";
+import {
+  COLUNAS_GRADE_MAPA,
+  GRADE_MAPA_DIFICIL,
+  GRADE_MAPA_NORMAL,
+  LINHAS_GRADE_MAPA,
+} from "./DadosColisaoMapas.js";
 
 export type DificuldadeDungeon = "NORMAL" | "DIFICIL";
 
@@ -19,56 +25,8 @@ interface ConfiguracaoMapa {
   inicio: Coordenada;
   centroAreaFinal: Coordenada;
   raioAreaFinal: number;
-  areasCaminhaveis: AreaMapa[];
+  gradeCaminhavel: readonly string[];
 }
-
-const AREAS_MAPA_NORMAL: AreaMapa[] = [
-  { x: 548, y: 1035, largura: 142, altura: 90 },
-  { x: 414, y: 805, largura: 402, altura: 268 },
-  { x: 548, y: 875, largura: 665, altura: 122 },
-  { x: 1180, y: 794, largura: 340, altura: 272 },
-  { x: 1490, y: 872, largura: 190, altura: 120 },
-  { x: 1570, y: 603, largura: 116, altura: 390 },
-  { x: 1110, y: 604, largura: 575, altura: 132 },
-  { x: 780, y: 510, largura: 370, altura: 272 },
-  { x: 580, y: 604, largura: 230, altura: 132 },
-  { x: 580, y: 520, largura: 112, altura: 210 },
-  { x: 312, y: 220, largura: 376, altura: 366 },
-  { x: 480, y: 145, largura: 278, altura: 275 },
-  { x: 724, y: 220, largura: 228, altura: 270 },
-  { x: 850, y: 330, largura: 405, altura: 158 },
-  { x: 980, y: 42, largura: 438, altura: 326 },
-];
-
-const AREAS_MAPA_DIFICIL: AreaMapa[] = [
-  { x: 948, y: 1035, largura: 110, altura: 90 },
-  { x: 848, y: 874, largura: 302, altura: 208 },
-  { x: 950, y: 590, largura: 150, altura: 350 },
-  { x: 780, y: 590, largura: 540, altura: 260 },
-  { x: 1075, y: 690, largura: 250, altura: 176 },
-  { x: 1300, y: 790, largura: 340, altura: 200 },
-  { x: 1570, y: 440, largura: 115, altura: 490 },
-  { x: 1650, y: 650, largura: 230, altura: 410 },
-  { x: 1300, y: 430, largura: 390, altura: 190 },
-  { x: 1190, y: 260, largura: 330, altura: 360 },
-  { x: 1480, y: 280, largura: 210, altura: 310 },
-  { x: 1030, y: 230, largura: 220, altura: 140 },
-  { x: 850, y: 225, largura: 300, altura: 420 },
-  { x: 850, y: 28, largura: 300, altura: 245 },
-  { x: 742, y: 280, largura: 150, altura: 180 },
-  { x: 690, y: 170, largura: 130, altura: 380 },
-  { x: 430, y: 128, largura: 340, altura: 160 },
-  { x: 430, y: 350, largura: 390, altura: 200 },
-  { x: 210, y: 338, largura: 280, altura: 320 },
-  { x: 250, y: 490, largura: 320, altura: 370 },
-  { x: 382, y: 560, largura: 170, altura: 390 },
-  { x: 82, y: 694, largura: 250, altura: 140 },
-  { x: 180, y: 800, largura: 200, altura: 260 },
-  { x: 360, y: 714, largura: 390, altura: 330 },
-  { x: 540, y: 710, largura: 215, altura: 190 },
-  { x: 650, y: 880, largura: 260, altura: 160 },
-  { x: 1120, y: 875, largura: 470, altura: 190 },
-];
 
 const CONFIGURACOES: Record<DificuldadeDungeon, ConfiguracaoMapa> = {
   NORMAL: {
@@ -77,10 +35,10 @@ const CONFIGURACOES: Record<DificuldadeDungeon, ConfiguracaoMapa> = {
     caminhoImagem: "./dungeon%20-%20mapa%20menor.jpeg",
     largura: 2000,
     altura: 1125,
-    inicio: new Coordenada(602, 1060),
+    inicio: new Coordenada(595, 1052),
     centroAreaFinal: new Coordenada(1200, 205),
     raioAreaFinal: 112,
-    areasCaminhaveis: AREAS_MAPA_NORMAL,
+    gradeCaminhavel: GRADE_MAPA_NORMAL,
   },
   DIFICIL: {
     dificuldade: "DIFICIL",
@@ -88,16 +46,19 @@ const CONFIGURACOES: Record<DificuldadeDungeon, ConfiguracaoMapa> = {
     caminhoImagem: "./dungeon%20-%20mapa%20maior.jpeg",
     largura: 2000,
     altura: 1125,
-    inicio: new Coordenada(984, 1060),
+    inicio: new Coordenada(975, 1046),
     centroAreaFinal: new Coordenada(1000, 142),
     raioAreaFinal: 105,
-    areasCaminhaveis: AREAS_MAPA_DIFICIL,
+    gradeCaminhavel: GRADE_MAPA_DIFICIL,
   },
 };
 
 /**
- * Mapa imutável com áreas navegáveis e gatilho da sala do chefe.
- * Não conhece Canvas ou DOM; a interface apenas consome suas coordenadas.
+ * Mapa imutável com grade exata de piso navegável e gatilho da sala do chefe.
+ *
+ * - **Responsabilidade:** Bloquear paredes/vazio externo e identificar a chegada à sala do chefe.
+ * - **Conceito de POO aplicado:** Encapsulamento (`_gradeCaminhavel`, `_inicio`, `_centroAreaFinal`).
+ * - **Comportamento exclusivo:** Valida todos os cantos e bordas do jogador sobre a máscara real da imagem do mapa.
  */
 export class MapaDungeon {
   private readonly _dificuldade: DificuldadeDungeon;
@@ -108,7 +69,7 @@ export class MapaDungeon {
   private readonly _inicio: Coordenada;
   private readonly _centroAreaFinal: Coordenada;
   private readonly _raioAreaFinal: number;
-  private readonly _areasCaminhaveis: AreaMapa[];
+  private readonly _gradeCaminhavel: readonly string[];
 
   constructor(dificuldade: DificuldadeDungeon) {
     const configuracao = CONFIGURACOES[dificuldade];
@@ -124,7 +85,7 @@ export class MapaDungeon {
     this._inicio = configuracao.inicio;
     this._centroAreaFinal = configuracao.centroAreaFinal;
     this._raioAreaFinal = configuracao.raioAreaFinal;
-    this._areasCaminhaveis = configuracao.areasCaminhaveis.map((area) => ({ ...area }));
+    this._gradeCaminhavel = configuracao.gradeCaminhavel;
   }
 
   get dificuldade(): DificuldadeDungeon {
@@ -156,36 +117,82 @@ export class MapaDungeon {
   }
 
   get areasCaminhaveis(): readonly AreaMapa[] {
-    return this._areasCaminhaveis.map((area) => ({ ...area }));
+    const larguraCelula = this._largura / COLUNAS_GRADE_MAPA;
+    const alturaCelula = this._altura / LINHAS_GRADE_MAPA;
+    const areas: AreaMapa[] = [];
+
+    for (let linha = 0; linha < LINHAS_GRADE_MAPA; linha += 1) {
+      const linhaGrade = this._gradeCaminhavel[linha] ?? "";
+      let inicioColuna = -1;
+      for (let coluna = 0; coluna <= COLUNAS_GRADE_MAPA; coluna += 1) {
+        const caminhavel = coluna < COLUNAS_GRADE_MAPA && linhaGrade[coluna] === "1";
+        if (caminhavel && inicioColuna === -1) {
+          inicioColuna = coluna;
+        } else if (!caminhavel && inicioColuna !== -1) {
+          areas.push({
+            x: inicioColuna * larguraCelula,
+            y: linha * alturaCelula,
+            largura: (coluna - inicioColuna) * larguraCelula,
+            altura: alturaCelula,
+          });
+          inicioColuna = -1;
+        }
+      }
+    }
+
+    return areas;
   }
 
-  private contemPonto(area: AreaMapa, ponto: Coordenada): boolean {
-    return (
-      ponto.x >= area.x &&
-      ponto.x <= area.x + area.largura &&
-      ponto.y >= area.y &&
-      ponto.y <= area.y + area.altura
+  private pontoCaminhavel(ponto: Coordenada): boolean {
+    if (
+      ponto.x < 0 ||
+      ponto.y < 0 ||
+      ponto.x >= this._largura ||
+      ponto.y >= this._altura
+    ) {
+      return false;
+    }
+
+    const coluna = Math.min(
+      COLUNAS_GRADE_MAPA - 1,
+      Math.max(0, Math.floor((ponto.x / this._largura) * COLUNAS_GRADE_MAPA))
     );
+    const linha = Math.min(
+      LINHAS_GRADE_MAPA - 1,
+      Math.max(0, Math.floor((ponto.y / this._altura) * LINHAS_GRADE_MAPA))
+    );
+
+    const linhaGrade = this._gradeCaminhavel[linha];
+    return Boolean(linhaGrade && linhaGrade[coluna] === "1");
   }
 
-  /** Valida os quatro cantos do quadrado para impedir travessia das paredes. */
+  /**
+   * Valida cantos, pontos médios das bordas e centro do jogador contra as paredes reais da imagem.
+   */
   podeOcupar(posicao: Coordenada, tamanhoJogador: number): boolean {
     if (!Number.isFinite(tamanhoJogador) || tamanhoJogador <= 0) {
       return false;
     }
 
-    const cantos = [
+    const metade = tamanhoJogador / 2;
+    const pontos = [
       posicao,
       new Coordenada(posicao.x + tamanhoJogador, posicao.y),
       new Coordenada(posicao.x, posicao.y + tamanhoJogador),
       new Coordenada(posicao.x + tamanhoJogador, posicao.y + tamanhoJogador),
+      new Coordenada(posicao.x + metade, posicao.y),
+      new Coordenada(posicao.x + metade, posicao.y + tamanhoJogador),
+      new Coordenada(posicao.x, posicao.y + metade),
+      new Coordenada(posicao.x + tamanhoJogador, posicao.y + metade),
+      new Coordenada(posicao.x + metade, posicao.y + metade),
     ];
 
-    return cantos.every((canto) =>
-      this._areasCaminhaveis.some((area) => this.contemPonto(area, canto))
-    );
+    return pontos.every((ponto) => this.pontoCaminhavel(ponto));
   }
 
+  /**
+   * Verifica se o centro do jogador alcançou a sala final do Anjo Boss.
+   */
   estaNaAreaFinal(posicaoCentro: Coordenada): boolean {
     return posicaoCentro.calcularDistancia(this._centroAreaFinal) <= this._raioAreaFinal;
   }

@@ -1,10 +1,10 @@
 import { EstrategiaDecisao } from "../ai/EstrategiaDecisao.js";
 import { Personagem } from "../base/Personagem.js";
-import { BatalhaInvalidaError, JogadorDerrotadoError } from "../errors/index.js";
 import {
   CatalogoAtaquesDungeon,
   TipoAtaqueDungeon,
 } from "../dungeon/AtaquesDungeon.js";
+import { BatalhaInvalidaError, JogadorDerrotadoError } from "../errors/index.js";
 import { ModoBatalha } from "./ModoBatalha.js";
 
 export type TipoAcaoJogador = TipoAtaqueDungeon | "HABILIDADE_ESPECIAL";
@@ -18,20 +18,22 @@ export interface ResultadoTurnoBatalha {
   acao: string;
   valor: number;
   critico: boolean;
+  manaRegenerada: number;
   descricao: string;
   finalizado: boolean;
   vencedor: VencedorBatalha;
 }
 
 /**
- * Motor de combate em turnos para confrontos entre jogador e um ou mais inimigos.
+ * Motor de combate em turnos para confrontos entre jogador (+ aliados opcionais) e um ou mais inimigos.
  *
- * - **Responsabilidade:** Controlar turnos, validação de alvos, disparo de exceções e detecção de vitória/derrota sem tocar no DOM.
+ * - **Responsabilidade:** Controlar turnos, aliados automáticos, regeneração de mana por rodada e detecção de vitória/derrota sem tocar no DOM.
  * - **Conceito de POO aplicado:** Herança (`extends ModoBatalha`), Composição (`EstrategiaDecisao`) e Polimorfismo (`Personagem`).
- * - **Comportamento exclusivo:** Suporta múltiplos inimigos simultâneos e delega as decisões da IA para `EstrategiaDecisao`.
+ * - **Comportamento exclusivo:** Regenera mana após cada ação (25% da mana gasta ou +6 se gastou 0) e executa aliados automaticamente.
  */
 export class ModoDuelo extends ModoBatalha {
   private readonly _jogador: Personagem;
+  private readonly _aliados: Personagem[];
   private readonly _inimigos: Personagem[];
   private readonly _estrategiaInimigo: EstrategiaDecisao;
   private _vencedor: VencedorBatalha = null;
@@ -39,11 +41,12 @@ export class ModoDuelo extends ModoBatalha {
   constructor(
     jogador: Personagem,
     inimigos: Personagem | Personagem[],
-    estrategiaInimigo: EstrategiaDecisao = new EstrategiaDecisao()
+    estrategiaInimigo: EstrategiaDecisao = new EstrategiaDecisao(),
+    aliados: Personagem[] = []
   ) {
     super(
       "Modo Duelo",
-      "Combate tático em turnos suportando confronto 1v1 ou contra múltiplos inimigos."
+      "Combate tático em turnos suportando aliados automáticos e múltiplos inimigos."
     );
 
     const listaInimigos = Array.isArray(inimigos) ? [...inimigos] : [inimigos];
@@ -57,6 +60,20 @@ export class ModoDuelo extends ModoBatalha {
     }
 
     const vistos = new Set<Personagem>([jogador]);
+    for (const aliado of aliados) {
+      if (vistos.has(aliado)) {
+        throw new BatalhaInvalidaError(
+          "Todos os combatentes da batalha devem ser instâncias distintas."
+        );
+      }
+      if (!aliado.estaVivo()) {
+        throw new JogadorDerrotadoError(
+          `${aliado.nome} já foi derrotado e não pode entrar como aliado.`
+        );
+      }
+      vistos.add(aliado);
+    }
+
     for (const inimigo of listaInimigos) {
       if (vistos.has(inimigo)) {
         throw new BatalhaInvalidaError(
@@ -72,12 +89,17 @@ export class ModoDuelo extends ModoBatalha {
     }
 
     this._jogador = jogador;
+    this._aliados = [...aliados];
     this._inimigos = listaInimigos;
     this._estrategiaInimigo = estrategiaInimigo;
   }
 
   get jogador(): Personagem {
     return this._jogador;
+  }
+
+  get aliados(): readonly Personagem[] {
+    return [...this._aliados];
   }
 
   get inimigos(): readonly Personagem[] {
@@ -89,7 +111,10 @@ export class ModoDuelo extends ModoBatalha {
   }
 
   private validarAlvoPertenceBatalha(alvo: Personagem): void {
-    const pertence = alvo === this._jogador || this._inimigos.includes(alvo);
+    const pertence =
+      alvo === this._jogador ||
+      this._aliados.includes(alvo) ||
+      this._inimigos.includes(alvo);
     if (!pertence) {
       throw new BatalhaInvalidaError(
         `${alvo.nome} não pertence a esta batalha.`
@@ -110,8 +135,17 @@ export class ModoDuelo extends ModoBatalha {
     }
   }
 
+  private formatarDescricaoComMana(
+    descricaoBase: string,
+    manaRegenerada: number
+  ): string {
+    return manaRegenerada > 0
+      ? `${descricaoBase} (+${manaRegenerada} mana)`
+      : descricaoBase;
+  }
+
   /**
-   * Executa a ação escolhida pelo jogador sobre o alvo indicado, propagando exceções de domínio em caso de erro.
+   * Executa a ação escolhida pelo jogador e aplica regeneração de mana da rodada.
    */
   executarAcaoJogador(
     acao: TipoAcaoJogador,
@@ -120,8 +154,10 @@ export class ModoDuelo extends ModoBatalha {
     this.validarModoEmAndamento();
     this.validarAlvoPertenceBatalha(alvo);
 
+    const energiaAntes = this._jogador.energia;
     let valor: number;
     let nomeAcao: string;
+
     if (acao === "ATAQUE_BASICO") {
       valor = this._jogador.atacar(alvo);
       nomeAcao = "Ataque Básico";
@@ -134,9 +170,16 @@ export class ModoDuelo extends ModoBatalha {
       nomeAcao = ataque.nome;
     }
 
+    const manaGasta = Math.max(0, energiaAntes - this._jogador.energia);
+    const manaRegenerada = this._jogador.regenerarManaPorRodada(manaGasta);
+
     const detalhes = this._jogador.ultimoResultadoAcao;
     this._turnoAtual += 1;
     this.atualizarEstadoFinalizacao();
+
+    const descricaoBase =
+      detalhes?.descricao ??
+      `${this._jogador.nome} usou ${nomeAcao} em ${alvo.nome} (efeito: ${valor}).`;
 
     return {
       turno: this._turnoAtual,
@@ -145,12 +188,128 @@ export class ModoDuelo extends ModoBatalha {
       acao: nomeAcao,
       valor,
       critico: detalhes?.critico ?? false,
-      descricao:
-        detalhes?.descricao ??
-        `${this._jogador.nome} usou ${nomeAcao} em ${alvo.nome} (efeito: ${valor}).`,
+      manaRegenerada,
+      descricao: this.formatarDescricaoComMana(descricaoBase, manaRegenerada),
       finalizado: this._finalizado,
       vencedor: this._vencedor,
     };
+  }
+
+  /**
+   * Escolhe e executa automaticamente a melhor jogada do herói (usado pelo Modo Automático na Dungeon).
+   */
+  executarAcaoAutomaticaJogador(nivelHeroi: number = 1): ResultadoTurnoBatalha {
+    this.validarModoEmAndamento();
+    const primeiroInimigoVivo = this._inimigos.find((inimigo) =>
+      inimigo.estaVivo()
+    );
+    if (!primeiroInimigoVivo) {
+      this.atualizarEstadoFinalizacao();
+      throw new BatalhaInvalidaError("Não há inimigos vivos para o turno automático.");
+    }
+
+    if (
+      this._jogador.tipoHabilidadeEspecial === "DEFENSIVA_CURA" &&
+      this._jogador.vida / this._jogador.vidaMaxima < 0.45 &&
+      this._jogador.energia >= this._jogador.custoHabilidadeEspecial
+    ) {
+      return this.executarAcaoJogador("HABILIDADE_ESPECIAL", this._jogador);
+    }
+
+    const ataquesDisponiveis = CatalogoAtaquesDungeon.listarDesbloqueados(
+      nivelHeroi
+    ).filter((ataque) => this._jogador.energia >= ataque.custo);
+
+    const melhorAtaque = ataquesDisponiveis.reduce((atual, cand) =>
+      cand.multiplicador > atual.multiplicador ? cand : atual
+    );
+
+    if (
+      this._jogador.tipoHabilidadeEspecial === "OFENSIVA" &&
+      this._jogador.energia >= this._jogador.custoHabilidadeEspecial &&
+      melhorAtaque.multiplicador <= 1.5
+    ) {
+      return this.executarAcaoJogador("HABILIDADE_ESPECIAL", primeiroInimigoVivo);
+    }
+
+    if (melhorAtaque.id !== "ATAQUE_BASICO") {
+      return this.executarAcaoJogador(melhorAtaque.id, primeiroInimigoVivo);
+    }
+
+    return this.executarAcaoJogador("ATAQUE_BASICO", primeiroInimigoVivo);
+  }
+
+  private executarTurnoComIa(
+    ator: Personagem,
+    alvoOfensivo: Personagem,
+    alvoSuporte: Personagem,
+    rotuloExtra: string = ""
+  ): ResultadoTurnoBatalha {
+    const energiaAntes = ator.energia;
+    const decisao = this._estrategiaInimigo.escolherAcao(ator, alvoOfensivo);
+    const alvoAcao =
+      decisao.acao === "ACAO_DEFENSIVA_CURA" ? alvoSuporte : alvoOfensivo;
+
+    const valor =
+      decisao.acao === "ATAQUE_BASICO"
+        ? ator.atacar(alvoAcao)
+        : ator.usarHabilidadeEspecial(alvoAcao);
+
+    const manaGasta = Math.max(0, energiaAntes - ator.energia);
+    const manaRegenerada = ator.regenerarManaPorRodada(manaGasta);
+
+    const detalhes = ator.ultimoResultadoAcao;
+    this._turnoAtual += 1;
+    this.atualizarEstadoFinalizacao();
+
+    const nomeAcao =
+      decisao.acao === "ATAQUE_BASICO"
+        ? "Ataque Básico"
+        : ator.nomeHabilidadeEspecial;
+    const descricaoBase =
+      detalhes?.descricao ??
+      `${ator.nome}${rotuloExtra} usou ${nomeAcao} em ${alvoAcao.nome} (efeito: ${valor}).`;
+
+    return {
+      turno: this._turnoAtual,
+      ator,
+      alvo: alvoAcao,
+      acao: nomeAcao,
+      valor,
+      critico: detalhes?.critico ?? false,
+      manaRegenerada,
+      descricao: this.formatarDescricaoComMana(descricaoBase, manaRegenerada),
+      finalizado: this._finalizado,
+      vencedor: this._vencedor,
+    };
+  }
+
+  /**
+   * Executa automaticamente o turno de todos os aliados recrutados que estejam vivos.
+   */
+  executarTurnoAliados(): ResultadoTurnoBatalha[] {
+    this.validarModoEmAndamento();
+    const resultados: ResultadoTurnoBatalha[] = [];
+
+    for (const aliado of this._aliados) {
+      if (!aliado.estaVivo() || this._finalizado) {
+        continue;
+      }
+      const alvoInimigo = this._inimigos.find((inimigo) => inimigo.estaVivo());
+      if (!alvoInimigo) {
+        break;
+      }
+
+      const alvoSuporte =
+        this._jogador.vida < this._jogador.vidaMaxima * 0.6
+          ? this._jogador
+          : aliado;
+      resultados.push(
+        this.executarTurnoComIa(aliado, alvoInimigo, alvoSuporte, " (Aliado)")
+      );
+    }
+
+    return resultados;
   }
 
   /**
@@ -171,37 +330,9 @@ export class ModoDuelo extends ModoBatalha {
         continue;
       }
 
-      const decisao = this._estrategiaInimigo.escolherAcao(inimigo, this._jogador);
-      const alvoAcao =
-        decisao.acao === "ACAO_DEFENSIVA_CURA" ? inimigo : this._jogador;
-
-      const valor =
-        decisao.acao === "ATAQUE_BASICO"
-          ? inimigo.atacar(alvoAcao)
-          : inimigo.usarHabilidadeEspecial(alvoAcao);
-
-      const detalhes = inimigo.ultimoResultadoAcao;
-      this._turnoAtual += 1;
-      this.atualizarEstadoFinalizacao();
-
-      const nomeAcao =
-        decisao.acao === "ATAQUE_BASICO"
-          ? "Ataque Básico"
-          : inimigo.nomeHabilidadeEspecial;
-
-      resultados.push({
-        turno: this._turnoAtual,
-        ator: inimigo,
-        alvo: alvoAcao,
-        acao: nomeAcao,
-        valor,
-        critico: detalhes?.critico ?? false,
-        descricao:
-          detalhes?.descricao ??
-          `${inimigo.nome} usou ${nomeAcao} em ${alvoAcao.nome} (efeito: ${valor}).`,
-        finalizado: this._finalizado,
-        vencedor: this._vencedor,
-      });
+      resultados.push(
+        this.executarTurnoComIa(inimigo, this._jogador, inimigo)
+      );
     }
 
     return resultados;

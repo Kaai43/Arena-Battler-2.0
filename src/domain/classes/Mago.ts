@@ -47,12 +47,7 @@ export class Mago extends Personagem {
    */
   override atacar(alvo: Personagem): number {
     const danoCausado = super.atacar(alvo);
-    const energiaAnterior = this._energia;
-    this._energia = Math.min(
-      this._energiaMaxima,
-      this._energia + Mago._regeneracaoFoco
-    );
-    const energiaRecuperada = this._energia - energiaAnterior;
+    const energiaRecuperada = this.regenerarEnergia(Mago._regeneracaoFoco);
     this._ultimoResultadoAcao = {
       valor: danoCausado,
       critico: false,

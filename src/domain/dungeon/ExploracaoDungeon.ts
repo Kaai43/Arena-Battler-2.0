@@ -1,4 +1,4 @@
-import { BatalhaInvalidaError } from "../errors/index.js";
+import { Personagem } from "../base/Personagem.js";
 import { ControladorMovimentoDungeon } from "./ControladorMovimentoDungeon.js";
 import { Coordenada } from "./Coordenada.js";
 import { FabricaInimigosDungeon } from "./FabricaInimigosDungeon.js";
@@ -13,12 +13,21 @@ import { ProgressaoJogador } from "./ProgressaoJogador.js";
 export interface ResultadoPassoDungeon {
   distanciaPercorrida: number;
   novoSpawn: SpawnInimigo | null;
+  encontroSurpresa: Personagem | null;
   bossAcionado: boolean;
 }
 
-/** Orquestra exploração, revelação do mapa e encontros sem depender da interface. */
+/**
+ * Orquestra exploração, revelação do mapa, encontros aleatórios surpresa e chefe final sem tocar no DOM.
+ *
+ * - **Responsabilidade:** Gerenciar movimentação na Dungeon, névoa, encontros aleatórios ao caminhar e entrada na sala do chefe.
+ * - **Conceito de POO aplicado:** Encapsulamento e Composição (`MapaDungeon`, `ControladorMovimentoDungeon`, `NevoaDungeon`, `GerenciadorSpawnInimigos`).
+ * - **Comportamento exclusivo:** Dispara encontros aleatórios ocultos ao caminhar pelos corredores (estilo Chrono Trigger) sem revelar inimigos no mapa.
+ */
 export class ExploracaoDungeon {
-  static readonly TAMANHO_JOGADOR = 30;
+  static readonly TAMANHO_JOGADOR = 24;
+  private static readonly _distanciaMinimaEntreEncontros = 155;
+  private static readonly _passoChecagemEncontro = 46;
 
   private readonly _mapa: MapaDungeon;
   private readonly _movimento: ControladorMovimentoDungeon;
@@ -27,6 +36,7 @@ export class ExploracaoDungeon {
   private readonly _progressao: ProgressaoJogador;
   private readonly _geradorAleatorio: () => number;
   private _distanciaAcumulada = 0;
+  private _distanciaDesdeUltimoEncontro = 0;
   private _bossAcionado = false;
   private _bossDerrotado = false;
 
@@ -101,6 +111,9 @@ export class ExploracaoDungeon {
     return Number.isFinite(valor) ? Math.min(0.999999999, Math.max(0, valor)) : 0;
   }
 
+  /**
+   * Move o jogador pelas áreas válidas do mapa e verifica encontro aleatório surpresa ou chegada ao chefe.
+   */
   mover(eixoX: number, eixoY: number, deltaSegundos: number): ResultadoPassoDungeon {
     const posicaoAnterior = this._movimento.posicao;
     const posicaoAtual = this._movimento.mover(eixoX, eixoY, deltaSegundos);
@@ -114,30 +127,39 @@ export class ExploracaoDungeon {
       this._mapa.estaNaAreaFinal(centro)
     ) {
       this._bossAcionado = true;
-      return { distanciaPercorrida, novoSpawn: null, bossAcionado: true };
+      return {
+        distanciaPercorrida,
+        novoSpawn: null,
+        encontroSurpresa: null,
+        bossAcionado: true,
+      };
     }
 
-    let novoSpawn: SpawnInimigo | null = null;
-    this._distanciaAcumulada += distanciaPercorrida;
-    if (
-      this._distanciaAcumulada >= 58 &&
-      !this._bossAcionado &&
-      !this._bossDerrotado
-    ) {
-      this._distanciaAcumulada = 0;
-      if (this.sortearNormalizado() < (this._mapa.dificuldade === "DIFICIL" ? 0.62 : 0.46)) {
-        try {
-          novoSpawn = this._spawns.tentarSpawnar(posicaoAtual, 285);
-        } catch (erro: unknown) {
-          // Corredores estreitos podem não ter espaço neste passo; tenta novamente após novos 58 px.
-          if (!(erro instanceof BatalhaInvalidaError)) {
-            throw erro;
-          }
+    let encontroSurpresa: Personagem | null = null;
+    if (distanciaPercorrida > 0 && !this._bossAcionado && !this._bossDerrotado) {
+      this._distanciaAcumulada += distanciaPercorrida;
+      this._distanciaDesdeUltimoEncontro += distanciaPercorrida;
+
+      if (
+        this._distanciaDesdeUltimoEncontro >=
+          ExploracaoDungeon._distanciaMinimaEntreEncontros &&
+        this._distanciaAcumulada >= ExploracaoDungeon._passoChecagemEncontro
+      ) {
+        this._distanciaAcumulada = 0;
+        const chance = this._mapa.dificuldade === "DIFICIL" ? 0.56 : 0.44;
+        if (this.sortearNormalizado() < chance) {
+          this._distanciaDesdeUltimoEncontro = 0;
+          encontroSurpresa = this._spawns.sortearInimigoDoPool();
         }
       }
     }
 
-    return { distanciaPercorrida, novoSpawn, bossAcionado: false };
+    return {
+      distanciaPercorrida,
+      novoSpawn: null,
+      encontroSurpresa,
+      bossAcionado: false,
+    };
   }
 
   encontrarInimigoProximo(distanciaMaxima: number = 42): SpawnInimigo | null {

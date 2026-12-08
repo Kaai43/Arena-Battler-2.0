@@ -18,10 +18,10 @@ export class FabricaInimigosDungeon {
     const fatorAtaque = (1 + Math.max(0, nivel - 1) * 0.05) * fatorDificuldade * fatorAtaqueProprio;
 
     inimigo.aprimorarAtributos({
-      vidaMaxima: inimigo.vidaMaxima * (fatorVida - 1),
-      ataque: inimigo.ataque * (fatorAtaque - 1),
-      defesa: inimigo.defesa * (fatorVida - 1) * 0.45,
-      energiaMaxima: inimigo.energiaMaxima * (fatorDificuldade - 1),
+      vidaMaxima: Math.max(0, inimigo.vidaMaxima * (fatorVida - 1)),
+      ataque: Math.max(0, inimigo.ataque * (fatorAtaque - 1)),
+      defesa: Math.max(0, inimigo.defesa * (fatorVida - 1) * 0.45),
+      energiaMaxima: Math.max(0, inimigo.energiaMaxima * (fatorDificuldade - 1)),
     });
     return inimigo;
   }
