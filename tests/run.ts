@@ -13,12 +13,15 @@ import {
 } from '../personagens/nucleo/EfeitoDeStatus';
 import {
   Ataque,
+  Atributo,
+  ClasseDePersonagem,
   Combatente,
   ContextoDeHabilidade,
   Distancia,
   ModoDeJogo,
   ResultadoDeDano,
   TagDeCombate,
+  TipoDeAlvo,
   TipoDeDano,
   TipoDeEfeito,
   TODAS_AS_CLASSES,
@@ -26,6 +29,12 @@ import {
 import { JogadorDerrotadoError } from '../gameplay/excecoes/JogadorDerrotadoError';
 import { MunicaoInsuficienteError } from '../gameplay/excecoes/MunicaoInsuficienteError';
 import { OuroInsuficienteError } from '../gameplay/excecoes/OuroInsuficienteError';
+import { BatalhaInvalidaError } from '../gameplay/excecoes/BatalhaInvalidaError';
+import { CriacaoInvalidaError } from '../gameplay/excecoes/CriacaoInvalidaError';
+import { JogadorDeDuelo } from '../gameplay/JogadorDeDuelo';
+import { Jogo } from '../gameplay/Jogo';
+import { Duelo } from '../gameplay/modos/Duelo';
+import { REGISTRO_DE_CLASSES } from '../personagens/classes/personagens';
 import { Barbaro } from '../personagens/classes/Barbaro';
 import { Paladino } from '../personagens/classes/Paladino';
 import { Arqueiro } from '../personagens/classes/Arqueiro';
@@ -154,6 +163,61 @@ function esperaErro<T extends Error>(
     throw new Error(`Esperava ${classe.name}, recebeu ${String(erro)}.`);
   }
   throw new Error(`Esperava ${classe.name}, mas nada foi lançado.`);
+}
+
+// ---------------------------------------------------------------------------
+// Apoio ao modo Duelo
+// ---------------------------------------------------------------------------
+
+/** Distribui os 20 pontos do nível 5, completando o restante em FORÇA. */
+function distribuicaoDePontos(
+  adicionais: Partial<Record<Atributo, number>> = {},
+): Record<Atributo, number> {
+  const pontos: Record<Atributo, number> = {
+    [Atributo.FORCA]: 0,
+    [Atributo.AGILIDADE]: 0,
+    [Atributo.RESISTENCIA]: 0,
+    [Atributo.VITALIDADE]: 0,
+    [Atributo.INTELIGENCIA]: 0,
+    [Atributo.CARISMA]: 0,
+  };
+  let soma = 0;
+  for (const atributo of Object.values(Atributo) as Atributo[]) {
+    const valor = adicionais[atributo] ?? 0;
+    pontos[atributo] = valor;
+    soma += valor;
+  }
+  const total = (CONFIG.duelo.nivelInicial - 1) * CONFIG.pontosPorNivel;
+  pontos[Atributo.FORCA] += total - soma;
+  return pontos;
+}
+
+/** Nomes das três primeiras habilidades desbloqueadas da classe. */
+function habilidadesPadrao(classe: ClasseDePersonagem): readonly string[] {
+  const personagem = REGISTRO_DE_CLASSES[classe].criar(
+    'Auxiliar',
+    CONFIG.duelo.nivelInicial,
+  );
+  return personagem.habilidades
+    .filter((habilidade) => habilidade.desbloqueada(personagem))
+    .slice(0, CONFIG.duelo.habilidadesEquipadas)
+    .map((habilidade) => habilidade.nome);
+}
+
+/** Cria um jogador de duelo válido para os testes. */
+function criarJogadorDeTeste(
+  numero: 1 | 2,
+  classe: ClasseDePersonagem,
+  nome: string,
+  adicionais: Partial<Record<Atributo, number>> = {},
+  habilidades?: readonly string[],
+): JogadorDeDuelo {
+  return JogadorDeDuelo.criar(numero, {
+    nome,
+    classe,
+    pontos: distribuicaoDePontos(adicionais),
+    habilidades: habilidades ?? habilidadesPadrao(classe),
+  });
 }
 
 let aprovados = 0;
@@ -410,6 +474,235 @@ teste('Veneno tem dano por turno configurado', () => {
   const vidaAntes = alvo.pontosDeVida;
   alvo.finalizarTurno(contextoDeterministico());
   assert(alvo.pontosDeVida <= vidaAntes - 1, 'Veneno deveria ferir');
+});
+
+// ---------------------------------------------------------------------------
+// Modo Duelo
+// ---------------------------------------------------------------------------
+
+teste('Criação rejeita distribuição de pontos acima do saldo', () => {
+  const classe = ClasseDePersonagem.BARBARO;
+  const pontos = distribuicaoDePontos();
+  pontos[Atributo.FORCA] += 1;
+  const erro = esperaErro(CriacaoInvalidaError, () =>
+    JogadorDeDuelo.criar(1, {
+      nome: 'Excesso',
+      classe,
+      pontos,
+      habilidades: habilidadesPadrao(classe),
+    }),
+  );
+  assert(
+    erro.message.includes('Distribua exatamente'),
+    'a mensagem deveria orientar o saldo exato',
+  );
+});
+
+teste('Criação rejeita personagem com pontos sobrando', () => {
+  const classe = ClasseDePersonagem.BARBARO;
+  const pontos = distribuicaoDePontos();
+  pontos[Atributo.FORCA] -= 1;
+  esperaErro(CriacaoInvalidaError, () =>
+    JogadorDeDuelo.criar(1, {
+      nome: 'Sobrando',
+      classe,
+      pontos,
+      habilidades: habilidadesPadrao(classe),
+    }),
+  );
+});
+
+teste('Criação exige três habilidades conhecidas e desbloqueadas', () => {
+  const classe = ClasseDePersonagem.ARQUEIRO;
+  const tres = habilidadesPadrao(classe);
+  esperaErro(CriacaoInvalidaError, () =>
+    JogadorDeDuelo.criar(1, {
+      nome: 'Duas',
+      classe,
+      pontos: distribuicaoDePontos(),
+      habilidades: tres.slice(0, 2),
+    }),
+  );
+  esperaErro(CriacaoInvalidaError, () =>
+    JogadorDeDuelo.criar(1, {
+      nome: 'Fantasma',
+      classe,
+      pontos: distribuicaoDePontos(),
+      habilidades: [tres[0], tres[1], 'Habilidade Fantasma'],
+    }),
+  );
+});
+
+teste('Ordem do duelo segue a iniciativa, alterna e desempata por sorteio', () => {
+  const j1 = criarJogadorDeTeste(1, ClasseDePersonagem.BARBARO, 'Ragnar');
+  const j2 = criarJogadorDeTeste(2, ClasseDePersonagem.PALADINO, 'Lancelot');
+  const duelo = new Duelo(j1, j2, () => 0.5);
+  assert(duelo.jogadorDaVez.numero === 1, 'maior iniciativa deveria começar');
+  duelo.executar({ tipo: 'PASSAR' });
+  assert(duelo.jogadorDaVez.numero === 2, 'a vez deveria alternar');
+  duelo.executar({ tipo: 'PASSAR' });
+  assert(duelo.jogadorDaVez.numero === 1, 'a vez deveria voltar ao jogador 1');
+
+  const a = criarJogadorDeTeste(1, ClasseDePersonagem.BARBARO, 'Empate A');
+  const b = criarJogadorDeTeste(2, ClasseDePersonagem.BARBARO, 'Empate B');
+  assert(
+    new Duelo(a, b, () => 0.1).jogadorDaVez.numero === 1,
+    'sorteio baixo deveria manter o jogador 1',
+  );
+  assert(
+    new Duelo(a, b, () => 0.9).jogadorDaVez.numero === 2,
+    'sorteio alto deveria colocar o jogador 2',
+  );
+});
+
+teste('Duelo encerra no 0 de vida e bloqueia ações posteriores', () => {
+  const j1 = criarJogadorDeTeste(1, ClasseDePersonagem.BARBARO, 'Vencedor');
+  const j2 = criarJogadorDeTeste(2, ClasseDePersonagem.PALADINO, 'Derrotado');
+  const duelo = new Duelo(j1, j2, () => 0.5);
+  assert(duelo.jogadorDaVez.numero === 1, 'o bárbaro deveria começar');
+
+  const alvo = duelo.oponente.personagem;
+  alvo.sofrerDanoDireto(alvo.pontosDeVida);
+  const eventos = duelo.executar({ tipo: 'PASSAR' });
+
+  assert(duelo.encerrado, 'o duelo deveria encerrar');
+  assert(
+    duelo.resultado !== null && duelo.resultado.vencedor.numero === 1,
+    'o jogador 1 deveria vencer',
+  );
+  assert(
+    eventos.some((evento) => evento.mensagem.includes('venceu')),
+    'o log deveria anunciar o vencedor',
+  );
+  esperaErro(BatalhaInvalidaError, () =>
+    duelo.executar({ tipo: 'PASSAR' }),
+  );
+});
+
+teste('Habilidade em recarga não consome o turno', () => {
+  const j1 = criarJogadorDeTeste(1, ClasseDePersonagem.BARBARO, 'Ragnar');
+  const j2 = criarJogadorDeTeste(2, ClasseDePersonagem.PALADINO, 'Lancelot');
+  const duelo = new Duelo(j1, j2, () => 0.5);
+  const daVez = duelo.jogadorDaVez;
+  const oponente = duelo.oponente;
+  const habilidade = daVez.habilidadesEquipadas.find(
+    (candidata) => candidata.cooldownAtual(daVez.personagem.nivel) > 0,
+  );
+  if (habilidade === undefined) {
+    throw new Error('o jogador da vez deveria ter habilidade com recarga');
+  }
+
+  const contexto = new ContextoDeTeste({
+    modo: ModoDeJogo.DUELO,
+    aliados: [daVez.personagem],
+    inimigos: [oponente.personagem],
+    aleatorios: [0.5, 0.99],
+  });
+  const alvos =
+    habilidade.tipoDeAlvo === TipoDeAlvo.INIMIGO ||
+    habilidade.tipoDeAlvo === TipoDeAlvo.INIMIGOS_EM_AREA
+      ? [oponente.personagem]
+      : [daVez.personagem];
+  const uso = daVez.personagem.usarHabilidade(
+    habilidade.nome,
+    contexto,
+    alvos,
+  );
+  assert(uso.sucesso, uso.mensagem);
+
+  const turnoAntes = duelo.turno;
+  const vezAntes = daVez.numero;
+  const eventos = duelo.executar({
+    tipo: 'HABILIDADE',
+    nome: habilidade.nome,
+  });
+
+  assert(duelo.turno === turnoAntes, 'o turno não deveria avançar');
+  assert(duelo.jogadorDaVez.numero === vezAntes, 'a vez não deveria trocar');
+  assert(
+    eventos.some((evento) => evento.mensagem.includes('não usa')),
+    'o log deveria registrar a falha',
+  );
+});
+
+teste('Revanche restaura vida, mana, efeitos e recargas', () => {
+  const j1 = criarJogadorDeTeste(1, ClasseDePersonagem.PALADINO, 'Tanque');
+  const j2 = criarJogadorDeTeste(2, ClasseDePersonagem.BARBARO, 'Dano');
+  const duelo = new Duelo(j1, j2, () => 0.5);
+  const p1 = j1.personagem;
+
+  p1.sofrerDanoDireto(10);
+  const habilidade = p1.habilidades.find(
+    (candidata) => candidata.cooldownAtual(p1.nivel) > 0,
+  );
+  if (habilidade === undefined) {
+    throw new Error('o Paladino deveria ter habilidade com recarga');
+  }
+  const contexto = new ContextoDeTeste({
+    modo: ModoDeJogo.DUELO,
+    aliados: [p1],
+    inimigos: [j2.personagem],
+    aleatorios: [0.5, 0.99],
+  });
+  const alvos =
+    habilidade.tipoDeAlvo === TipoDeAlvo.INIMIGO ||
+    habilidade.tipoDeAlvo === TipoDeAlvo.INIMIGOS_EM_AREA
+      ? [j2.personagem]
+      : [p1];
+  const uso = p1.usarHabilidade(habilidade.nome, contexto, alvos);
+  assert(uso.sucesso, uso.mensagem);
+  p1.aplicarEfeito(new Veneno(3, 3));
+
+  assert(p1.pontosDeVida < p1.pontosDeVidaMaximos, 'deveria estar ferido');
+  assert(p1.efeitosAtivos.length > 0, 'deveria ter efeito ativo');
+  assert(
+    p1.habilidades.some((candidata) => candidata.recargaRestante > 0),
+    'deveria ter recarga ativa',
+  );
+
+  duelo.reiniciar();
+
+  assert(
+    p1.pontosDeVida === p1.pontosDeVidaMaximos,
+    'a vida deveria ser restaurada',
+  );
+  assert(p1.mana === p1.manaMaxima, 'a mana deveria ser restaurada');
+  assert(p1.efeitosAtivos.length === 0, 'os efeitos deveriam ser removidos');
+  assert(
+    p1.habilidades.every((candidata) => candidata.recargaRestante === 0),
+    'as recargas deveriam zerar',
+  );
+  assert(duelo.log.length === 0, 'o log deveria ser limpo');
+  assert(duelo.turno === 1, 'o turno deveria voltar a 1');
+  assert(!duelo.encerrado, 'o duelo deveria continuar aberto');
+});
+
+teste('Jogo exige os dois jogadores e descarta tudo em novoDuelo', () => {
+  const jogo = new Jogo(() => 0.5);
+  esperaErro(BatalhaInvalidaError, () => jogo.iniciarDuelo());
+
+  jogo.criarJogador(1, {
+    nome: 'Um',
+    classe: ClasseDePersonagem.BARBARO,
+    pontos: distribuicaoDePontos(),
+    habilidades: habilidadesPadrao(ClasseDePersonagem.BARBARO),
+  });
+  esperaErro(BatalhaInvalidaError, () => jogo.iniciarDuelo());
+
+  jogo.criarJogador(2, {
+    nome: 'Dois',
+    classe: ClasseDePersonagem.PALADINO,
+    pontos: distribuicaoDePontos(),
+    habilidades: habilidadesPadrao(ClasseDePersonagem.PALADINO),
+  });
+  const duelo = jogo.iniciarDuelo();
+  assert(!duelo.encerrado, 'o duelo deveria começar aberto');
+
+  jogo.novoDuelo();
+  assert(
+    jogo.jogador1 === null && jogo.jogador2 === null && jogo.duelo === null,
+    'novoDuelo deveria limpar jogadores e duelo',
+  );
 });
 
 // ---------------------------------------------------------------------------
