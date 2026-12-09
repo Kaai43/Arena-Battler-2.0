@@ -99,10 +99,33 @@ export class ProgressaoJogador {
     return this._aliados.filter((aliado) => aliado.estaVivo());
   }
 
+  static calcularExperienciaParaNivel(nivelAtual: number): number {
+    if (!Number.isFinite(nivelAtual) || nivelAtual < 1) {
+      throw new BatalhaInvalidaError("O nível informado para cálculo de experiência é inválido.");
+    }
+    const nivel = Math.round(nivelAtual);
+    if (nivel >= ProgressaoJogador.NIVEL_MAXIMO) {
+      return 0;
+    }
+    const progresso = nivel - 1;
+    return Math.round(100 + progresso * 45 + progresso * progresso * 8.5);
+  }
+
+  static calcularExperienciaInimigo(nivelInimigo: number, boss: boolean = false): number {
+    if (!Number.isFinite(nivelInimigo) || nivelInimigo < 1) {
+      throw new BatalhaInvalidaError("O nível do inimigo para cálculo de experiência é inválido.");
+    }
+    const nivel = Math.max(
+      1,
+      Math.min(ProgressaoJogador.NIVEL_MAXIMO, Math.round(nivelInimigo))
+    );
+    const progresso = nivel - 1;
+    const base = Math.round(55 + progresso * 24 + progresso * progresso * 2.2);
+    return boss ? Math.round(base * 3.5) : base;
+  }
+
   get experienciaParaProximoNivel(): number {
-    return this._nivel >= ProgressaoJogador.NIVEL_MAXIMO
-      ? 0
-      : 80 + (this._nivel - 1) * 20;
+    return ProgressaoJogador.calcularExperienciaParaNivel(this._nivel);
   }
 
   get nivelMaximoAlcancado(): boolean {
@@ -154,6 +177,12 @@ export class ProgressaoJogador {
     this._marcoLojaPendente = null;
   }
 
+  private evoluirAliadoParaNivelAtual(aliado: Personagem): void {
+    for (let nivelSim = 2; nivelSim <= this._nivel; nivelSim += 1) {
+      this.aplicarEvolucaoNivel(aliado, nivelSim);
+    }
+  }
+
   /**
    * Recruta um aliado evoluindo seus atributos para o mesmo nível atual do herói.
    */
@@ -167,13 +196,47 @@ export class ProgressaoJogador {
       throw new BatalhaInvalidaError("Um aliado derrotado não pode ser recrutado.");
     }
 
-    for (let nivelSim = 2; nivelSim <= this._nivel; nivelSim += 1) {
-      this.aplicarEvolucaoNivel(aliadoBase, nivelSim);
-    }
+    this.evoluirAliadoParaNivelAtual(aliadoBase);
 
     this._marcosAliadosPendentes.shift();
     this._aliados.push(aliadoBase);
     return aliadoBase;
+  }
+
+  /**
+   * Recruta automaticamente um aliado aleatório no marco pendente, garantindo ao menos um Clérigo curandeiro no grupo.
+   */
+  recrutarAliadoAutomatico(gerador: () => number = Math.random): Personagem {
+    if (this._marcosAliadosPendentes.length === 0) {
+      throw new BatalhaInvalidaError(
+        "Nenhum marco de recrutamento de aliado está disponível no momento."
+      );
+    }
+
+    const marco = this._marcosAliadosPendentes[0];
+    const possuiCurandeiro =
+      this._heroi instanceof Clerigo ||
+      this._aliados.some((aliado) => aliado instanceof Clerigo);
+
+    if (!possuiCurandeiro) {
+      return this.recrutarAliado(
+        new Clerigo("Aliado Clérigo", `aliado-auto-${marco}-c`)
+      );
+    }
+
+    const bruto = gerador();
+    const sorteio = Number.isFinite(bruto)
+      ? Math.min(0.999999999, Math.max(0, bruto))
+      : 0;
+    const opcoes: ReadonlyArray<() => Personagem> = [
+      () => new Guerreiro("Aliado Guerreiro", `aliado-auto-${marco}-g`),
+      () => new Mago("Aliado Mago", `aliado-auto-${marco}-m`),
+      () => new Arqueiro("Aliado Arqueiro", `aliado-auto-${marco}-a`),
+      () => new Paladino("Aliado Paladino", `aliado-auto-${marco}-p`),
+      () => new Clerigo("Aliado Clérigo", `aliado-auto-${marco}-c`),
+    ];
+    const indice = Math.floor(sorteio * opcoes.length);
+    return this.recrutarAliado(opcoes[indice]());
   }
 
   dispensarRecrutamentoPendente(): void {
@@ -218,9 +281,7 @@ export class ProgressaoJogador {
       const classesAliados = estado.aliados.slice(0, 3);
       classesAliados.forEach((classeAliado, indice) => {
         const aliado = this.instanciarAliadoPorClasse(classeAliado, indice + 1);
-        for (let nivelSim = 2; nivelSim <= this._nivel; nivelSim += 1) {
-          this.aplicarEvolucaoNivel(aliado, nivelSim);
-        }
+        this.evoluirAliadoParaNivelAtual(aliado);
         aliado.restaurarVidaCompleta();
         aliado.regenerarEnergia(aliado.energiaMaxima);
         this._aliados.push(aliado);

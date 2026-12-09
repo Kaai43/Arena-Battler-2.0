@@ -53,8 +53,6 @@ export class DungeonView {
   private _emBatalha = false;
   private _emLoja = false;
   private _modoAutomaticoAtivo = false;
-  private _indiceDirecaoAutoFarm = 0;
-  private _tempoDirecaoAutoFarm = 0;
   private _batalhaView: BatalhaView | null = null;
   private _lojaView: LojaView | null = null;
   private _hudNivel: HTMLElement | null = null;
@@ -144,8 +142,12 @@ export class DungeonView {
     btnModoAuto.textContent = "Modo Automático: OFF";
     btnModoAuto.setAttribute("aria-pressed", "false");
     btnModoAuto.addEventListener("click", () => {
-      this._modoAutomaticoAtivo = !this._modoAutomaticoAtivo;
-      this.atualizarHud();
+      try {
+        this._modoAutomaticoAtivo = !this._modoAutomaticoAtivo;
+        this.atualizarHud();
+      } catch (erro: unknown) {
+        this.exibirErro(erro);
+      }
     });
     this._btnModoAutomatico = btnModoAuto;
 
@@ -255,7 +257,7 @@ export class DungeonView {
     this.adicionarListenersTeclado();
     this._ultimoTimestamp = performance.now();
     this.desenhar();
-    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+    this._idFrame = window.requestAnimationFrame(this._atualizarQuadro);
     void this.carregarRecursos();
   }
 
@@ -336,7 +338,7 @@ export class DungeonView {
     return this._exploracao.movimento.posicao;
   }
 
-  private readonly atualizarQuadro = (timestamp: number): void => {
+  private readonly _atualizarQuadro = (timestamp: number): void => {
     if (!this._canvas || this._emBatalha || this._emLoja) {
       return;
     }
@@ -349,8 +351,10 @@ export class DungeonView {
         let { eixoX, eixoY } = this.lerDirecaoTeclado();
         const controleManual = eixoX !== 0 || eixoY !== 0;
 
-        if (!controleManual && this._modoAutomaticoAtivo) {
-          const autoDir = this.calcularDirecaoAutoFarm(deltaSegundos);
+        if (controleManual) {
+          this._exploracao.invalidarRotaAutomatica();
+        } else if (this._modoAutomaticoAtivo) {
+          const autoDir = this._exploracao.obterDirecaoAutomaticaAteChefe();
           eixoX = autoDir.eixoX;
           eixoY = autoDir.eixoY;
         }
@@ -358,8 +362,7 @@ export class DungeonView {
         const resultado = this._exploracao.mover(eixoX, eixoY, deltaSegundos);
 
         if (!controleManual && this._modoAutomaticoAtivo && resultado.distanciaPercorrida < 0.5) {
-          this._indiceDirecaoAutoFarm = (this._indiceDirecaoAutoFarm + 1) % 4;
-          this._tempoDirecaoAutoFarm = 0;
+          this._exploracao.invalidarRotaAutomatica();
         }
 
         if (resultado.bossAcionado) {
@@ -372,10 +375,10 @@ export class DungeonView {
         }
       }
       this.desenhar();
-      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+      this._idFrame = window.requestAnimationFrame(this._atualizarQuadro);
     } catch (erro: unknown) {
       this.exibirErro(erro);
-      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+      this._idFrame = window.requestAnimationFrame(this._atualizarQuadro);
     }
   };
 
@@ -394,7 +397,7 @@ export class DungeonView {
     this._ultimoTimestamp = performance.now();
     this.desenhar();
     if (this._idFrame === null) {
-      this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+      this._idFrame = window.requestAnimationFrame(this._atualizarQuadro);
     }
   }
 
@@ -414,7 +417,8 @@ export class DungeonView {
         this._modoAutomaticoAtivo,
         (ativo) => {
           this._modoAutomaticoAtivo = ativo;
-        }
+        },
+        this._exploracao.obterNivelAreaAtual()
       );
       this._batalhaView = batalha;
       this._emBatalha = true;
@@ -437,7 +441,8 @@ export class DungeonView {
         this._modoAutomaticoAtivo,
         (ativo) => {
           this._modoAutomaticoAtivo = ativo;
-        }
+        },
+        boss.nivel
       );
       this._batalhaView = batalha;
       this._emBatalha = true;
@@ -472,75 +477,83 @@ export class DungeonView {
   }
 
   private fecharLoja(): void {
-    this._lojaView = null;
-    this._emLoja = false;
-    ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
-    document.body.classList.add("em-dungeon");
-    if (this._telaExploracao) {
-      this._container.replaceChildren(this._telaExploracao);
-    }
-    if (this._status) {
-      this._status.textContent = "Compras concluídas na Loja! Continue explorando os corredores.";
-    }
-    this.atualizarHud();
+    try {
+      this._lojaView = null;
+      this._emLoja = false;
+      ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
+      document.body.classList.add("em-dungeon");
+      if (this._telaExploracao) {
+        this._container.replaceChildren(this._telaExploracao);
+      }
+      if (this._status) {
+        this._status.textContent = "Compras concluídas na Loja! Continue explorando os corredores.";
+      }
+      this.atualizarHud();
 
-    // No Modo Automático, sempre que a loja for liberada (a cada 10 níveis), entra, escolhe 1 item aleatório e volta a jogar.
-    if (this._modoAutomaticoAtivo && this._progressao.lojaDisponivel) {
-      this.abrirLoja();
-      return;
-    }
+      // No Modo Automático, sempre que a loja for liberada (a cada 10 níveis), entra, escolhe 1 item aleatório e volta a jogar.
+      if (this._modoAutomaticoAtivo && this._progressao.lojaDisponivel) {
+        this.abrirLoja();
+        return;
+      }
 
-    this.adicionarListenersTeclado();
-    this._ultimoTimestamp = performance.now();
-    this.desenhar();
-    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+      this.adicionarListenersTeclado();
+      this._ultimoTimestamp = performance.now();
+      this.desenhar();
+      this._idFrame = window.requestAnimationFrame(this._atualizarQuadro);
+    } catch (erro: unknown) {
+      this.retomarExploracaoAposFalha(erro);
+    }
   }
 
   private finalizarEncontro(vitoria: boolean, boss: boolean): void {
-    this._batalhaView?.desmontar();
-    this._batalhaView = null;
-    if (!vitoria) {
-      ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
-      if (this._aoTentarNovamente) {
-        this._aoTentarNovamente(this._modoAutomaticoAtivo);
-      } else {
-        this._aoVoltarModos();
+    try {
+      this._batalhaView?.desmontar();
+      this._batalhaView = null;
+      if (!vitoria) {
+        ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
+        if (this._aoTentarNovamente) {
+          this._aoTentarNovamente(this._modoAutomaticoAtivo);
+        } else {
+          this._aoVoltarModos();
+        }
+        return;
       }
-      return;
-    }
 
-    // Ao vencer uma luta na Dungeon, a vida do herói (e dos aliados vivos) volta a 100%.
-    this._heroi.restaurarVidaCompleta();
-    for (const aliado of this._progressao.aliadosVivos) {
-      aliado.restaurarVidaCompleta();
-    }
-    ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
+      // Ao vencer uma luta na Dungeon, a vida do herói (e dos aliados vivos) volta a 100%.
+      this._heroi.restaurarVidaCompleta();
+      for (const aliado of this._progressao.aliadosVivos) {
+        aliado.restaurarVidaCompleta();
+      }
+      ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
 
-    if (boss) {
-      this._exploracao.marcarBossDerrotado();
-    }
-    this._emBatalha = false;
-    document.body.classList.add("em-dungeon");
-    if (this._telaExploracao) {
-      this._container.replaceChildren(this._telaExploracao);
-    }
-    if (this._status) {
-      this._status.textContent = boss
-        ? "Dungeon concluída! O Anjo Boss foi derrotado e sua vida foi restaurada a 100%."
-        : `Vitória! Vida restaurada a 100% · Nível ${this._progressao.nivel} · Zona: Inimigos Nv. ${this._exploracao.obterNivelAreaAtual()}.`;
-    }
-    this.atualizarHud();
+      if (boss) {
+        this._exploracao.marcarBossDerrotado();
+      }
+      this._emBatalha = false;
+      document.body.classList.add("em-dungeon");
+      if (this._telaExploracao) {
+        this._container.replaceChildren(this._telaExploracao);
+      }
+      if (this._status) {
+        this._status.textContent = boss
+          ? "Dungeon concluída! O Anjo Boss foi derrotado e sua vida foi restaurada a 100%."
+          : `Vitória! Vida restaurada a 100% · Nível ${this._progressao.nivel} · Zona: Inimigos Nv. ${this._exploracao.obterNivelAreaAtual()}.`;
+      }
+      this.atualizarHud();
 
-    // No Modo Automático, sempre que a loja for liberada (a cada 10 níveis), entra, escolhe 1 item aleatório e volta a jogar.
-    if (this._modoAutomaticoAtivo && this._progressao.lojaDisponivel) {
-      this.abrirLoja();
-      return;
-    }
+      // No Modo Automático, sempre que a loja for liberada (a cada 10 níveis), entra, escolhe 1 item aleatório e volta a jogar.
+      if (this._modoAutomaticoAtivo && this._progressao.lojaDisponivel) {
+        this.abrirLoja();
+        return;
+      }
 
-    this.adicionarListenersTeclado();
-    this._ultimoTimestamp = performance.now();
-    this.desenhar();
-    this._idFrame = window.requestAnimationFrame(this.atualizarQuadro);
+      this.adicionarListenersTeclado();
+      this._ultimoTimestamp = performance.now();
+      this.desenhar();
+      this._idFrame = window.requestAnimationFrame(this._atualizarQuadro);
+    } catch (erro: unknown) {
+      this.retomarExploracaoAposFalha(erro);
+    }
   }
 
   private atualizarHud(): void {
@@ -593,6 +606,7 @@ export class DungeonView {
       }
     }
 
+    this.processarRecrutamentoAutomaticoSeNecessario();
     this.atualizarPainelRecrutamento();
 
     const necessaria = this._progressao.experienciaParaProximoNivel;
@@ -687,41 +701,18 @@ export class DungeonView {
     this._painelAliado.replaceChildren(texto, botoes);
   }
 
-  private calcularDirecaoAutoFarm(deltaSegundos: number): {
-    eixoX: number;
-    eixoY: number;
-  } {
-    const direcoes: ReadonlyArray<[number, number]> = [
-      [1, 0],
-      [0, -1],
-      [-1, 0],
-      [0, 1],
-    ];
-    this._tempoDirecaoAutoFarm += deltaSegundos;
-    if (this._tempoDirecaoAutoFarm >= 1.1) {
-      this._tempoDirecaoAutoFarm = 0;
-      this._indiceDirecaoAutoFarm = (this._indiceDirecaoAutoFarm + 1) % direcoes.length;
-    }
-
-    const posAtual = this._exploracao.movimento.posicao;
-    for (let tentativa = 0; tentativa < direcoes.length; tentativa += 1) {
-      const idx = (this._indiceDirecaoAutoFarm + tentativa) % direcoes.length;
-      const [dx, dy] = direcoes[idx];
-      const prevista = new Coordenada(posAtual.x + dx * 22, posAtual.y + dy * 22);
-      const centroPrevisto = new Coordenada(
-        prevista.x + ExploracaoDungeon.TAMANHO_JOGADOR / 2,
-        prevista.y + ExploracaoDungeon.TAMANHO_JOGADOR / 2
-      );
-      if (
-        this._exploracao.mapa.podeOcupar(prevista, ExploracaoDungeon.TAMANHO_JOGADOR) &&
-        !this._exploracao.mapa.estaNaAreaFinal(centroPrevisto)
-      ) {
-        this._indiceDirecaoAutoFarm = idx;
-        return { eixoX: dx, eixoY: dy };
+  private processarRecrutamentoAutomaticoSeNecessario(): void {
+    try {
+      while (this._modoAutomaticoAtivo && this._progressao.recrutamentoAliadoDisponivel) {
+        const aliado = this._progressao.recrutarAliadoAutomatico();
+        ProgressoStorage.salvar(this._heroi.classe, this._progressao.exportarEstado());
+        if (this._status) {
+          this._status.textContent = `${aliado.nome} (Nv. ${this._progressao.nivel}) juntou-se automaticamente ao grupo!`;
+        }
       }
+    } catch (erro: unknown) {
+      this.exibirErro(erro);
     }
-
-    return { eixoX: 0, eixoY: 0 };
   }
 
   private lerDirecaoTeclado(): { eixoX: number; eixoY: number } {

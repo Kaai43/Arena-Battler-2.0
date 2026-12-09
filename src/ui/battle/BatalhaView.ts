@@ -62,6 +62,7 @@ export class BatalhaView {
   private _progressaoDungeon: ProgressaoJogador | null = null;
   private _aoFinalizarDungeon: ((vitoria: boolean) => void) | null = null;
   private _encontroBoss = false;
+  private _nivelInimigoEncontro = 1;
   private _recompensaAplicada = false;
   private _modoAutomaticoAtivo = false;
   private _aoAlternarModoAutomatico: ((ativo: boolean) => void) | null = null;
@@ -112,7 +113,8 @@ export class BatalhaView {
     aoFinalizar: (vitoria: boolean) => void,
     encontroBoss: boolean = false,
     modoAutomaticoInicial: boolean = false,
-    aoAlternarModoAutomatico?: (ativo: boolean) => void
+    aoAlternarModoAutomatico?: (ativo: boolean) => void,
+    nivelInimigo: number = 1
   ): void {
     this.limparTimersEListeners();
     this._origem = "dungeon";
@@ -120,6 +122,7 @@ export class BatalhaView {
     this._progressaoDungeon = progressao;
     this._aoFinalizarDungeon = aoFinalizar;
     this._encontroBoss = encontroBoss;
+    this._nivelInimigoEncontro = Math.max(1, Math.round(nivelInimigo));
     this._recompensaAplicada = false;
     this._modoAutomaticoAtivo = modoAutomaticoInicial;
     this._aoAlternarModoAutomatico = aoAlternarModoAutomatico ?? null;
@@ -1562,20 +1565,24 @@ export class BatalhaView {
     btnRevanche.className = "btn-menu";
     btnRevanche.textContent = "Revanche";
     btnRevanche.addEventListener("click", () => {
-      if (this._ultimoCadastroPvP) {
-        const p1 = this.instanciarPersonagemPvP(
-          this._ultimoCadastroPvP.nomeEsq,
-          this._ultimoCadastroPvP.classeEsq,
-          "pvp-esquerda"
-        );
-        const p2 = this.instanciarPersonagemPvP(
-          this._ultimoCadastroPvP.nomeDir,
-          this._ultimoCadastroPvP.classeDir,
-          "pvp-direita"
-        );
-        this.iniciarDueloPvP(p1, p2);
-      } else {
-        this.montarRegistroPvP();
+      try {
+        if (this._ultimoCadastroPvP) {
+          const p1 = this.instanciarPersonagemPvP(
+            this._ultimoCadastroPvP.nomeEsq,
+            this._ultimoCadastroPvP.classeEsq,
+            "pvp-esquerda"
+          );
+          const p2 = this.instanciarPersonagemPvP(
+            this._ultimoCadastroPvP.nomeDir,
+            this._ultimoCadastroPvP.classeDir,
+            "pvp-direita"
+          );
+          this.iniciarDueloPvP(p1, p2);
+        } else {
+          this.montarRegistroPvP();
+        }
+      } catch (erro: unknown) {
+        this.exibirErro(erro);
       }
     });
 
@@ -1624,7 +1631,10 @@ export class BatalhaView {
 
       let mensagem = "Seu personagem caiu em combate.";
       if (vitoria && this._progressaoDungeon && !this._recompensaAplicada) {
-        const experiencia = this._encontroBoss ? 500 : 120;
+        const experiencia = ProgressaoJogador.calcularExperienciaInimigo(
+          this._nivelInimigoEncontro,
+          this._encontroBoss
+        );
         const ouroGanho = this._encontroBoss
           ? 250
           : 35 + this._progressaoDungeon.nivel * 2;

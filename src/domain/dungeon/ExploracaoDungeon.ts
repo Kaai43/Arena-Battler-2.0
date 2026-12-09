@@ -39,6 +39,8 @@ export class ExploracaoDungeon {
   private _distanciaDesdeUltimoEncontro = 0;
   private _bossAcionado = false;
   private _bossDerrotado = false;
+  private _rotaAteChefe: Coordenada[] = [];
+  private _indiceRotaAteChefe = 0;
 
   constructor(
     dificuldade: DificuldadeDungeon,
@@ -121,6 +123,101 @@ export class ExploracaoDungeon {
   private sortearNormalizado(): number {
     const valor = this._geradorAleatorio();
     return Number.isFinite(valor) ? Math.min(0.999999999, Math.max(0, valor)) : 0;
+  }
+
+  invalidarRotaAutomatica(): void {
+    this._rotaAteChefe = [];
+    this._indiceRotaAteChefe = 0;
+  }
+
+  /**
+   * Calcula a direção automática passo a passo seguindo o caminho válido até a sala do chefe.
+   */
+  obterDirecaoAutomaticaAteChefe(): { eixoX: number; eixoY: number } {
+    if (this._bossAcionado || this._bossDerrotado) {
+      return { eixoX: 0, eixoY: 0 };
+    }
+
+    const pos = this._movimento.posicao;
+    const precisaRecalcular =
+      this._rotaAteChefe.length === 0 ||
+      this._indiceRotaAteChefe >= this._rotaAteChefe.length ||
+      pos.calcularDistancia(this._rotaAteChefe[this._indiceRotaAteChefe]) > 32;
+
+    if (precisaRecalcular) {
+      this._rotaAteChefe = this._mapa.calcularCaminhoAteChefe(
+        pos,
+        ExploracaoDungeon.TAMANHO_JOGADOR
+      );
+      this._indiceRotaAteChefe = 0;
+    }
+
+    while (this._indiceRotaAteChefe < this._rotaAteChefe.length) {
+      const atual = this._rotaAteChefe[this._indiceRotaAteChefe];
+      const distAtual = pos.calcularDistancia(atual);
+      const proximo = this._rotaAteChefe[this._indiceRotaAteChefe + 1];
+      if (
+        distAtual <= 8 ||
+        (proximo !== undefined &&
+          distAtual <= 16 &&
+          pos.calcularDistancia(proximo) <= distAtual)
+      ) {
+        this._indiceRotaAteChefe += 1;
+      } else {
+        break;
+      }
+    }
+
+    const alvo =
+      this._rotaAteChefe[this._indiceRotaAteChefe] ??
+      new Coordenada(
+        this._mapa.centroAreaFinal.x - ExploracaoDungeon.TAMANHO_JOGADOR / 2,
+        this._mapa.centroAreaFinal.y - ExploracaoDungeon.TAMANHO_JOGADOR / 2
+      );
+
+    const dx = alvo.x - pos.x;
+    const dy = alvo.y - pos.y;
+    let eixoX = Math.abs(dx) > 0.5 ? Math.sign(dx) : 0;
+    let eixoY = Math.abs(dy) > 0.5 ? Math.sign(dy) : 0;
+
+    const podeMoverEm = (cx: number, cy: number, dist: number): boolean => {
+      if (cx === 0 && cy === 0) {
+        return false;
+      }
+      const fator = cx !== 0 && cy !== 0 ? 1 / Math.SQRT2 : 1;
+      const candidata = new Coordenada(
+        pos.x + cx * fator * dist,
+        pos.y + cy * fator * dist
+      );
+      return this._mapa.podeOcupar(candidata, ExploracaoDungeon.TAMANHO_JOGADOR);
+    };
+
+    if (eixoX !== 0 && Math.abs(dx) <= 2 && eixoY !== 0 && podeMoverEm(0, eixoY, 4)) {
+      eixoX = 0;
+    } else if (eixoY !== 0 && Math.abs(dy) <= 2 && eixoX !== 0 && podeMoverEm(eixoX, 0, 4)) {
+      eixoY = 0;
+    }
+
+    if (
+      !podeMoverEm(eixoX, eixoY, 2) &&
+      !podeMoverEm(eixoX, 0, 2) &&
+      !podeMoverEm(0, eixoY, 2)
+    ) {
+      this._rotaAteChefe = this._mapa.calcularCaminhoAteChefe(
+        pos,
+        ExploracaoDungeon.TAMANHO_JOGADOR
+      );
+      this._indiceRotaAteChefe = 0;
+      const novoAlvo = this._rotaAteChefe[0];
+      if (novoAlvo) {
+        const ndx = novoAlvo.x - pos.x;
+        const ndy = novoAlvo.y - pos.y;
+        eixoX = Math.abs(ndx) > 0.5 ? Math.sign(ndx) : 0;
+        eixoY = Math.abs(ndy) > 0.5 ? Math.sign(ndy) : 0;
+      }
+    }
+
+    return { eixoX, eixoY };
   }
 
   /**

@@ -1141,6 +1141,242 @@ registrarTeste(
   }
 );
 
+// Teste 48: ProgressaoJogador.calcularExperienciaParaNivel() - curva escalada quadrática até Nv 99
+registrarTeste(
+  "48. ProgressaoJogador.calcularExperienciaParaNivel(): curva estritamente crescente (1..98), quadrática, 0 no Nv 99 e erros",
+  () => {
+    const xpNv1 = ProgressaoJogador.calcularExperienciaParaNivel(1);
+    const xpNv10 = ProgressaoJogador.calcularExperienciaParaNivel(10);
+    const xpNv50 = ProgressaoJogador.calcularExperienciaParaNivel(50);
+    const xpNv98 = ProgressaoJogador.calcularExperienciaParaNivel(98);
+    const xpNv99 = ProgressaoJogador.calcularExperienciaParaNivel(99);
+
+    assertEqual(xpNv1, 100, "XP base no nível 1");
+    assertEqual(xpNv99, 0, "nível 99 retorna 0 para próximo nível");
+
+    // Estritamente crescente de 1 até 98
+    for (let nivel = 1; nivel < 98; nivel += 1) {
+      const atual = ProgressaoJogador.calcularExperienciaParaNivel(nivel);
+      const proximo = ProgressaoJogador.calcularExperienciaParaNivel(nivel + 1);
+      assertCondition(
+        proximo > atual,
+        `XP do nível ${nivel + 1} (${proximo}) deve superar nível ${nivel} (${atual})`
+      );
+    }
+
+    // Escalamento quadrático rumo ao nível 99
+    assertCondition(xpNv50 > xpNv10 * 10, "nível 50 exige muito mais XP que nível 10");
+    assertCondition(
+      xpNv98 - xpNv50 > xpNv50 - xpNv1,
+      "acréscimo de XP cresce quadraticamente rumo ao nível 99"
+    );
+    assertCondition(xpNv98 > 80000, "nível 98 exige mais de 80.000 XP");
+
+    // Entradas inválidas
+    for (const invalido of [0, -1, NaN, Infinity, -Infinity]) {
+      assertThrows(
+        () => ProgressaoJogador.calcularExperienciaParaNivel(invalido),
+        (e) => e instanceof BatalhaInvalidaError,
+        `nível inválido (${invalido}) deve lançar BatalhaInvalidaError`
+      );
+    }
+  }
+);
+
+// Teste 49: ProgressaoJogador.calcularExperienciaInimigo() - recompensa de XP escalando com o nível e bônus de chefe
+registrarTeste(
+  "49. ProgressaoJogador.calcularExperienciaInimigo(): escala Nv 1 < Nv 25 < Nv 50 < Nv 99, bônus de chefe e erros",
+  () => {
+    const xpNv1 = ProgressaoJogador.calcularExperienciaInimigo(1);
+    const xpNv25 = ProgressaoJogador.calcularExperienciaInimigo(25);
+    const xpNv50 = ProgressaoJogador.calcularExperienciaInimigo(50);
+    const xpNv99 = ProgressaoJogador.calcularExperienciaInimigo(99);
+
+    assertCondition(xpNv1 > 0, "XP de inimigo nível 1 positiva");
+    assertCondition(
+      xpNv1 < xpNv25 && xpNv25 < xpNv50 && xpNv50 < xpNv99,
+      `XP deve escalar estritamente: Nv1(${xpNv1}) < Nv25(${xpNv25}) < Nv50(${xpNv50}) < Nv99(${xpNv99})`
+    );
+
+    const bossNv50 = ProgressaoJogador.calcularExperienciaInimigo(50, true);
+    const bossNv99 = ProgressaoJogador.calcularExperienciaInimigo(99, true);
+    assertCondition(bossNv50 > xpNv50 * 3, "chefe Nv 50 concede bônus expressivo de XP");
+    assertCondition(bossNv99 > xpNv99 * 3, "chefe Nv 99 concede bônus expressivo de XP");
+    assertCondition(bossNv99 > bossNv50, "chefe Nv 99 concede mais XP que chefe Nv 50");
+
+    for (const invalido of [0, -5, NaN, Infinity]) {
+      assertThrows(
+        () => ProgressaoJogador.calcularExperienciaInimigo(invalido),
+        (e) => e instanceof BatalhaInvalidaError,
+        `nível de inimigo inválido (${invalido}) deve lançar BatalhaInvalidaError`
+      );
+    }
+  }
+);
+
+// Teste 50: ProgressaoJogador.recrutarAliadoAutomatico() - garante Clérigo primeiro e sorteia 5 classes depois
+registrarTeste(
+  "50. ProgressaoJogador.recrutarAliadoAutomatico(): garante Clérigo sem curandeiro, sorteia 5 classes após e rejeita sem marco",
+  () => {
+    const avancarAteNivel = (progressao: ProgressaoJogador, alvo: number): void => {
+      while (progressao.nivel < alvo) {
+        if (progressao.lojaDisponivel) {
+          progressao.marcarLojaVisitada();
+        }
+        progressao.adicionarExperiencia(progressao.experienciaParaProximoNivel);
+      }
+    };
+
+    // Sem marco pendente -> erro
+    const progSemMarco = new ProgressaoJogador(new Guerreiro("Sem Marco", "g-sem-marco"));
+    assertThrows(
+      () => progSemMarco.recrutarAliadoAutomatico(),
+      (e) => e instanceof BatalhaInvalidaError,
+      "recrutamento automático sem marco pendente deve lançar BatalhaInvalidaError"
+    );
+
+    // 1) Herói Guerreiro sem curandeiro -> força Clérigo no marco 25 mesmo se gerador indicar 0.0 (Guerreiro)
+    const progGuerreiro = new ProgressaoJogador(new Guerreiro("Líder", "g-auto-ally"));
+    avancarAteNivel(progGuerreiro, 25);
+    const aliado25 = progGuerreiro.recrutarAliadoAutomatico(() => 0.0);
+    assertCondition(
+      aliado25 instanceof Clerigo,
+      "marco 25 sem curandeiro no grupo deve garantir Clérigo automaticamente"
+    );
+    assertCondition(aliado25.vidaMaxima > 200, "Clérigo recrutado automaticamente escalado ao nível 25");
+
+    // 2) Já possui Clérigo -> marcos 50 e 99 usam o gerador injetado entre as 5 classes
+    avancarAteNivel(progGuerreiro, 50);
+    const aliado50 = progGuerreiro.recrutarAliadoAutomatico(() => 0.25); // índice 1 => Mago
+    assertCondition(aliado50 instanceof Mago, "gerador 0.25 após já ter Clérigo deve recrutar Mago");
+
+    avancarAteNivel(progGuerreiro, 99);
+    const aliado99 = progGuerreiro.recrutarAliadoAutomatico(() => 0.65); // índice 3 => Paladino
+    assertCondition(aliado99 instanceof Paladino, "gerador 0.65 após já ter Clérigo deve recrutar Paladino");
+    assertEqual(progGuerreiro.aliados.length, 3, "total de 3 aliados recrutados automaticamente");
+
+    // 3) Herói já é Clérigo -> sorteia as 5 classes já no marco 25 (testa todas as faixas: 0.0, 0.2, 0.4, 0.6, 0.85)
+    const esperadoPorGerador: Array<[number, string]> = [
+      [0.0, "Guerreiro"],
+      [0.2, "Mago"],
+      [0.4, "Arqueiro"],
+      [0.6, "Paladino"],
+      [0.85, "Clérigo"],
+    ];
+    for (const [valorGerador, classeEsperada] of esperadoPorGerador) {
+      const progClerigo = new ProgressaoJogador(new Clerigo("Sacerdotisa", `c-${valorGerador}`));
+      avancarAteNivel(progClerigo, 25);
+      const sorteado = progClerigo.recrutarAliadoAutomatico(() => valorGerador);
+      assertEqual(
+        sorteado.classe,
+        classeEsperada,
+        `herói Clérigo com gerador ${valorGerador} deve sortear ${classeEsperada}`
+      );
+    }
+
+    // Após consumir marco, nova chamada deve lançar erro
+    assertThrows(
+      () => progGuerreiro.recrutarAliadoAutomatico(),
+      (e) => e instanceof BatalhaInvalidaError,
+      "não há mais marcos após nível 99"
+    );
+  }
+);
+
+// Teste 51: Navegação direta do Modo Automático até o chefe (NORMAL e DIFICIL)
+registrarTeste(
+  "51. MapaDungeon.calcularCaminhoAteChefe() e ExploracaoDungeon.obterDirecaoAutomaticaAteChefe(): chega ao chefe em NORMAL e DIFICIL sem andar em círculos",
+  () => {
+    const dificuldades: DificuldadeDungeon[] = ["NORMAL", "DIFICIL"];
+
+    for (const dif of dificuldades) {
+      const mapa = new MapaDungeon(dif);
+      const caminho = mapa.calcularCaminhoAteChefe(
+        mapa.inicio,
+        ExploracaoDungeon.TAMANHO_JOGADOR
+      );
+      assertCondition(caminho.length > 0, `${dif}: caminho calculado até o chefe não pode ser vazio`);
+
+      const ultimoPasso = caminho[caminho.length - 1];
+      const centroUltimo = new Coordenada(
+        ultimoPasso.x + ExploracaoDungeon.TAMANHO_JOGADOR / 2,
+        ultimoPasso.y + ExploracaoDungeon.TAMANHO_JOGADOR / 2
+      );
+      assertCondition(
+        mapa.estaNaAreaFinal(centroUltimo),
+        `${dif}: último ponto da rota deve estar dentro da área final do chefe`
+      );
+
+      const exploracao = new ExploracaoDungeon(
+        dif,
+        new ProgressaoJogador(new Guerreiro(`Auto-${dif}`, `auto-${dif}`)),
+        () => 0.99 // evita encontros aleatórios para validar navegação contínua
+      );
+
+      let bossAcionado = false;
+      let passos = 0;
+      const limitePassos = 800;
+      const posicoesVisitadas = new Set<string>();
+      let passosSemProgresso = 0;
+
+      while (!bossAcionado && passos < limitePassos) {
+        const dir = exploracao.obterDirecaoAutomaticaAteChefe();
+        assertCondition(
+          dir.eixoX !== 0 || dir.eixoY !== 0,
+          `${dif}: direção automática deve permanecer ativa antes de alcançar o chefe (passo ${passos})`
+        );
+
+        const res = exploracao.mover(dir.eixoX, dir.eixoY, 0.05);
+        passos += 1;
+
+        if (res.distanciaPercorrida < 0.5) {
+          passosSemProgresso += 1;
+          exploracao.invalidarRotaAutomatica();
+        } else {
+          passosSemProgresso = 0;
+        }
+        assertCondition(
+          passosSemProgresso < 10,
+          `${dif}: navegação automática não deve travar em paredes`
+        );
+
+        const pos = exploracao.movimento.posicao;
+        const bucket = `${Math.round(pos.x / 10)},${Math.round(pos.y / 10)}`;
+        posicoesVisitadas.add(bucket);
+
+        if (res.bossAcionado) {
+          bossAcionado = true;
+        }
+      }
+
+      assertCondition(
+        bossAcionado,
+        `${dif}: modo automático deve acionar bossAcionado = true (passos=${passos})`
+      );
+      assertCondition(
+        posicoesVisitadas.size >= 15,
+        `${dif}: trajetória automática percorreu o mapa até a sala do chefe`
+      );
+
+      const dirPosBoss = exploracao.obterDirecaoAutomaticaAteChefe();
+      assertEqual(dirPosBoss.eixoX, 0, `${dif}: eixoX zera após acionar chefe`);
+      assertEqual(dirPosBoss.eixoY, 0, `${dif}: eixoY zera após acionar chefe`);
+
+      // Casos de borda do cálculo de caminho
+      assertEqual(
+        mapa.calcularCaminhoAteChefe(new Coordenada(0, 0), ExploracaoDungeon.TAMANHO_JOGADOR).length,
+        0,
+        `${dif}: origem bloqueada retorna caminho vazio`
+      );
+      assertThrows(
+        () => mapa.calcularCaminhoAteChefe(mapa.inicio, 0),
+        (e) => e instanceof BatalhaInvalidaError,
+        `${dif}: tamanho de jogador inválido lança BatalhaInvalidaError`
+      );
+    }
+  }
+);
+
 function executarSuiteDeTestes(): void {
   const resultados: ResultadoTeste[] = [];
   for (const teste of testesRegistrados) {

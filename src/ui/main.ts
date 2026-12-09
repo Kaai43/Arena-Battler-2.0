@@ -104,10 +104,19 @@ function renderizarFichaSubmenu(
   let nivelExibido = 1;
   let ouroExibido = 60;
   if (salvo) {
-    const prog = new ProgressaoJogador(personagem);
-    prog.restaurarEstado(salvo);
-    nivelExibido = prog.nivel;
-    ouroExibido = prog.ouro;
+    try {
+      const prog = new ProgressaoJogador(personagem);
+      prog.restaurarEstado(salvo);
+      nivelExibido = prog.nivel;
+      ouroExibido = prog.ouro;
+    } catch (erro: unknown) {
+      ProgressoStorage.limparClasse(personagem.classe);
+      exibirErroVisual(
+        erro instanceof Error
+          ? `Progresso salvo corrompido (${erro.message}). Reiniciado para Nível 1.`
+          : "Progresso salvo inválido. Reiniciado para Nível 1."
+      );
+    }
   }
 
   const resumo = personagem.obterResumoHabilidade();
@@ -299,6 +308,9 @@ function inicializarNavegacaoSpa(): void {
       molduraImg.append(img);
 
       const salvo = ProgressoStorage.carregar(opcao.amostra.classe);
+      const info = document.createElement("div");
+      info.className = "personagem-retangulo-info";
+
       const badgeNivel = document.createElement("span");
       badgeNivel.className = "personagem-nivel-badge";
       badgeNivel.textContent = `Nv. ${salvo?.nivel ?? 1}`;
@@ -307,9 +319,18 @@ function inicializarNavegacaoSpa(): void {
       rotulo.className = "personagem-retangulo-nome";
       rotulo.textContent = opcao.nomeExibicao;
 
-      retangulo.append(molduraImg, badgeNivel, rotulo);
+      info.append(rotulo, badgeNivel);
+      retangulo.append(molduraImg, info);
       retangulo.addEventListener("click", () => {
-        abrirSubmenuPara(indice);
+        try {
+          abrirSubmenuPara(indice);
+        } catch (erro: unknown) {
+          exibirErroVisual(
+            erro instanceof Error
+              ? `Erro ao abrir ficha do personagem: ${erro.message}`
+              : "Erro inesperado ao abrir ficha do personagem."
+          );
+        }
       });
       return retangulo;
     });
@@ -345,17 +366,26 @@ function inicializarNavegacaoSpa(): void {
           }
           const escolhida = personagensDisponiveis[indiceSelecionado];
           const iniciarDungeon = (modoAutomaticoInicial: boolean = false): void => {
-            desmontarViewsAtivas();
-            mostrarTela("ativa");
-            dungeonView = new DungeonView(
-              telaAtiva,
-              escolhida.fabrica,
-              dificuldade,
-              () => mostrarTela("menu"),
-              (modoAuto) => iniciarDungeon(modoAuto),
-              modoAutomaticoInicial
-            );
-            dungeonView.montar();
+            try {
+              desmontarViewsAtivas();
+              mostrarTela("ativa");
+              dungeonView = new DungeonView(
+                telaAtiva,
+                escolhida.fabrica,
+                dificuldade,
+                () => mostrarTela("menu"),
+                (modoAuto) => iniciarDungeon(modoAuto),
+                modoAutomaticoInicial
+              );
+              dungeonView.montar();
+            } catch (erro: unknown) {
+              mostrarTela("menu");
+              exibirErroVisual(
+                erro instanceof Error
+                  ? `Erro ao iniciar Dungeon: ${erro.message}`
+                  : "Erro inesperado ao iniciar Dungeon."
+              );
+            }
           };
           iniciarDungeon(false);
         } catch (erro: unknown) {

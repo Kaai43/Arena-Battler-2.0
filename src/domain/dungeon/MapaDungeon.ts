@@ -216,4 +216,78 @@ export class MapaDungeon {
   estaNaAreaFinal(posicaoCentro: Coordenada): boolean {
     return posicaoCentro.calcularDistancia(this._centroAreaFinal) <= this._raioAreaFinal;
   }
+
+  /**
+   * Calcula a menor rota caminhável da posição atual até a sala do chefe usando busca em largura.
+   */
+  calcularCaminhoAteChefe(origem: Coordenada, tamanhoJogador: number): Coordenada[] {
+    if (!Number.isFinite(tamanhoJogador) || tamanhoJogador <= 0) {
+      throw new BatalhaInvalidaError("O tamanho do jogador para cálculo de rota é inválido.");
+    }
+    if (!this.podeOcupar(origem, tamanhoJogador)) {
+      return [];
+    }
+
+    const passo = 10;
+    const chave = (x: number, y: number): string =>
+      `${Math.round(x / passo)},${Math.round(y / passo)}`;
+    const chaveOrigem = chave(origem.x, origem.y);
+
+    const fila: Array<{ x: number; y: number }> = [{ x: origem.x, y: origem.y }];
+    const visitados = new Set<string>([chaveOrigem]);
+    const pais = new Map<string, { x: number; y: number; px: number; py: number }>();
+    let destino: { x: number; y: number } | null = null;
+    let cabeca = 0;
+
+    while (cabeca < fila.length) {
+      const atual = fila[cabeca];
+      cabeca += 1;
+
+      const centro = new Coordenada(
+        atual.x + tamanhoJogador / 2,
+        atual.y + tamanhoJogador / 2
+      );
+      if (this.estaNaAreaFinal(centro)) {
+        destino = atual;
+        break;
+      }
+
+      for (const [dx, dy] of [
+        [passo, 0],
+        [-passo, 0],
+        [0, passo],
+        [0, -passo],
+      ]) {
+        const nx = atual.x + dx;
+        const ny = atual.y + dy;
+        const k = chave(nx, ny);
+        if (visitados.has(k)) {
+          continue;
+        }
+        if (!this.podeOcupar(new Coordenada(nx, ny), tamanhoJogador)) {
+          continue;
+        }
+        visitados.add(k);
+        pais.set(k, { x: nx, y: ny, px: atual.x, py: atual.y });
+        fila.push({ x: nx, y: ny });
+      }
+    }
+
+    if (!destino) {
+      return [];
+    }
+
+    const caminho: Coordenada[] = [];
+    let cursor = destino;
+    while (chave(cursor.x, cursor.y) !== chaveOrigem) {
+      caminho.push(new Coordenada(cursor.x, cursor.y));
+      const info = pais.get(chave(cursor.x, cursor.y));
+      if (!info) {
+        break;
+      }
+      cursor = { x: info.px, y: info.py };
+    }
+    caminho.reverse();
+    return caminho;
+  }
 }
